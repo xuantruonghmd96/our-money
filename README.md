@@ -1,13 +1,13 @@
 # Our Money
 
-The M0 scaffold contains an empty ASP.NET Core host, a standalone Angular app and an Android-only Flutter app. The host returns HTTP 404 for every path. Both clients intentionally open to a blank screen.
+M0 Foundation provides an EF Core model for PostgreSQL, a health check and email/password authentication through ASP.NET Core Identity. The Angular and Android shells still open to blank screens.
 
 | Directory | Contents |
 | --- | --- |
-| [backend](backend/) | .NET solution, API host and startup test |
+| [backend](backend/) | .NET solution, API controllers, EF Core model and tests |
 | [web](web/) | Angular app and component test |
 | [mobile](mobile/) | Flutter app, Android project and widget test |
-| [shared](shared/) | Reserved locations for the [OpenAPI contract](shared/openapi/) and [report fixtures](shared/fixtures/reports/) |
+| [shared](shared/) | [OpenAPI contract](shared/openapi/our-money.yaml) and a placeholder for [report fixtures](shared/fixtures/reports/) |
 | [docs](docs/) | [Plan](docs/PLAN.md), [design guide](docs/DESIGN.md) and [decisions](docs/DECISIONS.md) |
 | [design](design/) | [Screen gallery](design/index.html) and [design tokens](design/tokens.css) |
 
@@ -17,7 +17,7 @@ Install the tools for the projects you want to run. Start each command block at 
 
 | Project | Required tools |
 | --- | --- |
-| Backend | [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.400 from [global.json](global.json) |
+| Backend | [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.400 from [global.json](global.json), PostgreSQL 18 and Docker for Testcontainers or a local PostgreSQL test server |
 | Web | Node.js 24.21.0 from [.nvmrc](.nvmrc) with npm 11.19.0. `npm ci` installs Angular 22.3.3 and CLI 22.3.1 locally. |
 | Android | [Flutter](https://docs.flutter.dev/install/archive) 3.50.0 from [.flutter-version](.flutter-version) with Dart 3.14.0. For APKs, install JDK 17, [Android SDK](https://docs.flutter.dev/platform-integration/android/setup) platform 36, build tools, platform tools and command-line tools. |
 
@@ -26,10 +26,39 @@ If you use nvm, run `nvm install` and `nvm use` at the root. For Android, check 
 ## Install dependencies
 
 ```sh
-(cd backend && dotnet restore --locked-mode)
+(cd backend && dotnet restore --locked-mode && dotnet tool restore)
 (cd web && npm ci)
 (cd mobile && flutter pub get --enforce-lockfile)
 ```
+
+## Set up the backend database
+
+Use a local PostgreSQL 18 development database or a Neon development branch. The repository owner manages migrations separately. The API does not change the schema on startup. Apply a schema matching `MoneyDbContext`, including Identity's user fields and supporting tables.
+
+The migration must include the PostgreSQL triggers demonstrated in [ApiFixture.cs](backend/tests/OurMoney.Api.Tests/ApiFixture.cs). EF cannot infer their bodies from the model.
+
+- Set `updated_at` with `clock_timestamp()` before insert and update on users, wallets, categories and transactions.
+- Reject updates and deletes of system categories and prevent ownership changes on custom categories.
+- On transaction insert or a change to `category_id` or `owner_id`, require a shared category or one owned by the transaction owner. The wallet still uses a composite foreign key.
+
+EF seeds the eight shared categories during database initialization or `dotnet ef database update`. It inserts missing keys and preserves existing IDs. When upgrading a database with per-account system categories, consolidate each key into one ownerless row and repoint existing transaction references before enforcing global uniqueness.
+
+The default launch profile runs the API in Development on port 5080. [appsettings.Development.json](backend/src/OurMoney.Api/appsettings.Development.json) selects `our_money` on `localhost:5432`. [Npgsql uses the OS username by default](https://www.npgsql.org/doc/connection-string-parameters.html). To override the connection for the API or EF tools, set `ConnectionStrings__OurMoney` in your shell.
+
+```sh
+export ConnectionStrings__OurMoney="Host=localhost;Port=5432;Database=our_money;Username=$USER"
+```
+
+For Neon, set `ConnectionStrings__OurMoney` to the branch's Npgsql connection string in your environment.
+
+Git ignores both `.env.example` and `.env`. To reuse local settings, create the template and copy it without replacing an existing configuration.
+
+```sh
+test -f .env.example || printf '%s\n' 'ASPNETCORE_ENVIRONMENT=Development' 'ConnectionStrings__OurMoney="Host=localhost;Port=5432;Database=our_money;Username=$USER"' > .env.example
+cp -n .env.example .env
+```
+
+The host does not read dotenv files automatically. To load a trusted `.env`, run `set -a && . ./.env && set +a` before the migration or run commands. Keep credentials out of tracked files.
 
 ## Run locally
 
@@ -37,30 +66,37 @@ Run each project in its own terminal. The clients run independently of the API.
 
 | Project | Command from the root | Destination |
 | --- | --- | --- |
-| Backend | `dotnet run --project backend/src/OurMoney.Api -- --urls http://localhost:5080` | [localhost:5080](http://localhost:5080) |
+| Backend | `dotnet run --project backend/src/OurMoney.Api` | [localhost:5080](http://localhost:5080) |
 | Web | `npm --prefix web start` | [localhost:4200](http://localhost:4200) |
 | Android | `cd mobile && flutter run` | A running emulator or connected Android device. Use `flutter devices` to list targets. |
 
-### Optional local environment
+### Foundation endpoints
 
-The scaffold requires no credentials, database or migrations. PostgreSQL 18 on Neon is planned for the database milestone.
+- `GET /health` checks the API process and returns `Healthy`. It works without a database.
+- `POST /api/v1/auth/signup` creates an account. All accounts share the same eight read-only system categories. Send JSON with `email` and `password` fields. New passwords must contain 15 to 128 characters.
+- `POST /api/v1/auth/login` accepts the same fields. Both auth endpoints return a user ID and a bearer access token valid for 15 minutes.
 
-Git ignores both `.env.example` and `.env`. On a fresh clone, recreate the optional local template and copy it without replacing an existing configuration.
-
-```sh
-test -f .env.example || printf '%s\n' 'ASPNETCORE_URLS=http://localhost:5080' > .env.example
-cp -n .env.example .env
-```
-
-To use the port from your own trusted `.env`, export its values before starting the backend. The host does not automatically read dotenv files.
-
-```sh
-(set -a && . ./.env && dotnet run --project backend/src/OurMoney.Api)
-```
+The controllers validate JSON request models automatically. Invalid requests return HTTP 400 with `application/problem+json` and an `errors` object keyed by field or JSON path. See the [OpenAPI contract](shared/openapi/our-money.yaml) for response formats and error statuses.
 
 ## Run the pull request checks
 
 After installing dependencies, run the same checks as [CI](.github/workflows/ci.yml).
+
+Unit tests run without PostgreSQL. Integration tests start PostgreSQL 18.6 with Testcontainers by default. To use a local server, set `export OUR_MONEY_TEST_POSTGRES="Host=localhost;Port=5432;Username=$USER"` with a role that can create databases. For a persistent local setting in the IDE and CLI, put the following in the git-ignored `backend/tests/OurMoney.Api.Tests/.env.runsettings`. The shell variable takes precedence.
+
+```xml
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <OUR_MONEY_TEST_POSTGRES>Host=localhost;Port=5432</OUR_MONEY_TEST_POSTGRES>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>
+```
+
+The build copies `.env.runsettings` beside the test assembly. The fixture reads it directly so running an individual test in the IDE uses the same local server as `dotnet test`. Rebuild the test project after changing the file.
+
+The fixture replaces any supplied database name with a unique `our_money_test_…` name on the local server and drops that database after the run. It applies migrations when available. In their absence, it creates the test schema from the EF model and installs the required test triggers.
 
 ```sh
 cd backend

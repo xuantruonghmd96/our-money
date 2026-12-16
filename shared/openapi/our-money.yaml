@@ -1,0 +1,153 @@
+openapi: 3.0.4
+info:
+  title: Our Money API
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      operationId: checkHealth
+      summary: Check that the API process is running
+      responses:
+        '200':
+          description: The host is running.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Healthy
+        '503':
+          description: A registered health check is unhealthy.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: Unhealthy
+  /api/v1/auth/signup:
+    post:
+      operationId: signUp
+      summary: Create an account and sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/Authenticated'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '409':
+          description: Email already registered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/auth/login:
+    post:
+      operationId: logIn
+      summary: Sign in using email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Authenticated'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          description: Invalid credentials.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: Matching ignores case and surrounding whitespace.
+    SignUpRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          type: string
+          format: password
+          minLength: 15
+          maxLength: 128
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+    ProblemDetails:
+      type: object
+      required: [status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+    ValidationProblemDetails:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+              example:
+                email: ["The email field is required."]
+    Session:
+      type: object
+      required: [userId, tokenType, accessToken, expiresIn]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        tokenType:
+          type: string
+          enum: [Bearer]
+        accessToken:
+          type: string
+          description: Opaque access token for the Authorization header.
+        expiresIn:
+          type: integer
+          description: Access token lifetime in seconds.
+          example: 900
+  responses:
+    Authenticated:
+      description: Signed in.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Session'
+    InvalidRequest:
+      description: Malformed request, invalid email or invalid password length.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblemDetails'
