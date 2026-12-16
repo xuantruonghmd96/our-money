@@ -1,0 +1,65 @@
+# Design guide
+
+Source of truth: the screens in design/screens/ (open design/index.html for a gallery) and the tokens in design/tokens.css. The mockups use placeholder sample data (VND amounts, names). Amounts and totals are illustrative.
+
+## Language
+Mobile-first and responsive; modern, minimal, functional; simple and intuitive navigation; smooth and meaningful motion; subtle separation (spacing, tone and hairlines instead of heavy borders or shadows); strong typography hierarchy; restrained accent colors. Mobile app is offline-first; the web app is online-first and designed for portrait mobile.
+
+## Foundations
+- Font: Inter (400, 500, 600) with a system fallback. Amounts use tabular numbers.
+- Sizes: screen title 28/600, sheet title 20/600, body 16, secondary 13, tab labels 13 uppercase with 0.4px tracking, big amounts 30-40/600.
+- Spacing: 8, 12, 16, 20 px. Radius: 12 (controls), 14-16 (cards, buttons), full for avatars and the add button.
+- Bottom bar: 80 px high with four tabs (Transactions, Budget, Debt, Account) and a 68 px round add button raised in the middle.
+- Rows: 56-64 px high, 40 px round category avatars (white icon on a colored circle), hairline dividers, 8 px gray bands between sections.
+- Color cues: inflow blue, outflow red, accent green for actions. Also use signs or words so color is never the only cue.
+- Themes: see tokens. Light, Dark, Image (uploaded blurred picture under a soft dark scrim, white text, faint glass panels). Image blur level and the image sync with the account.
+
+## Behaviors
+- Transactions screen shows one period at a time (day, week, month, quarter, year, date range, all). Swipe left/right moves to the previous/next period. The strip shows previous, current and next (This month reads "THIS MONTH", previous "LAST MONTH", earlier ones like 09/2026, the one tab to the right "FUTURE"). A floating icon-only button jumps back to the current period when far from it. Tapping the current period or "Select period" in the three-dot menu opens the period picker (a minimal label-only list at the menu position).
+- Pull down on the transactions screen to sync. No sync button.
+- The inflow/outflow/net summary has a "View report" link next to the net value and opens the report.
+- Three-dot menu (next to search): Select period, Edit balance (selected wallet), Transfer money (from that wallet).
+- Add transaction types: Expense, Income, Debt. Transfers start from the wallet menu and use the same form style.
+- Destructive actions confirm and show counts and affected wallets.
+- Language is a dropdown in Settings. Effects is one switch whose sub line names the current seasonal effect.
+
+## Screens
+| Screen | File | Milestone |
+|---|---|---|
+| Transactions · month | design/screens/Main.html | M0 |
+| Transactions · far period | design/screens/TransactionsFar.html | M1 |
+| Add transaction | design/screens/AddTransaction.html | M0 |
+| Transactions · menu | design/screens/TransactionsMenu.html | M1 |
+| Transfer money | design/screens/TransferMoney.html | M1 |
+| Edit balance | design/screens/EditBalance.html | M1 |
+| Period picker | design/screens/PeriodSheet.html | M1 |
+| Wallets | design/screens/WalletsList.html | M0 |
+| Add wallet | design/screens/WalletForm.html | M1 |
+| Categories | design/screens/CategoriesList.html | M1 |
+| Add category | design/screens/CategoryForm.html | M1 |
+| Account | design/screens/Account.html | M1 |
+| Edit wallet | design/screens/EditWallet.html | M1 |
+| Edit category | design/screens/EditCategory.html | M1 |
+| Category · wallets | design/screens/CategoryWallets.html | M1 |
+| Debt | design/screens/DebtList.html | M1 |
+| Debt · person | design/screens/DebtPerson.html | M1 |
+| Budget | design/screens/BudgetList.html | M3 |
+| Add budget | design/screens/AddBudget.html | M3 |
+| Budget · detail | design/screens/BudgetDetail.html | M3 |
+| Budget · finished | design/screens/BudgetFinished.html | M3 |
+| Events | design/screens/EventsList.html | M1 |
+| Add event | design/screens/EventForm.html | M1 |
+| Participants | design/screens/ParticipantsList.html | M1 |
+| Participant picker · no contacts access | design/screens/ParticipantForm.html | M2 |
+| Participant picker · contacts | design/screens/ParticipantContacts.html | M2 |
+| Participant picker · typing | design/screens/ParticipantFilter.html | M2 |
+| Settings | design/screens/Settings.html | M1 |
+| Settings · theme | design/screens/Theme.html | M4 |
+| Report | design/screens/Report.html | M0 |
+| Transactions · month · dark | design/screens/MainDark.html | M4 |
+| Transactions · month · image | design/screens/MainImage.html | M4 |
+| Report · dark | design/screens/ReportDark.html | M4 |
+| Report · image | design/screens/ReportImage.html | M4 |
+
+## Not designed yet
+Sign up and login, email verification and reset, base currency picker, week-start choice, category and wallet pickers, budget category picker, edit versions of events, rename/delete participant, dark and image versions of most screens (only Transactions month and Report have them), disabled Effects state, empty/error/offline states, Vietnamese long-label pass. Ask before inventing these; follow the closest existing screen.

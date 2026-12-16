@@ -1,0 +1,63 @@
+# AGENTS.md — Our Money (family expense manager)
+
+Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.md and the screens in design/screens/ (open design/index.html for a gallery). If this file and PLAN.md disagree, ask before choosing. Record choices the docs do not cover in docs/DECISIONS.md.
+
+## Scope
+- Current target is **V1**: every personal feature, an offline-first Android app with sync, and the web app.
+- **Do not build** V2 (import/export) or V3 (family sharing: groups, invites, share links, roles). Keep the code ready for them (owner column on every object, one "what can this user see" filter, versioned API) but add no sharing, group, import or export code.
+- Also out of V1: iOS app, Apple sign-in, push notifications, recurring transactions, bank/SMS sync, receipt OCR, CSV import/export, budget rollover, trash/restore, real-time sync, app lock, widgets, category archive.
+- Work one milestone at a time (M0 to M4 in PLAN.md). Do not start the next one until the current exit criteria hold. For anything larger than a small change, write a short plan first (files, schema, endpoints, tests) and wait for approval.
+- No time estimates in any document you write.
+
+## Stack (pin exact versions in the repo; check current docs for any library instead of relying on memory)
+- Server: ASP.NET Core on .NET 10 LTS, EF Core 10 with Npgsql, PostgreSQL 18 on Neon (Singapore), Neon Object Storage (S3 API) for photos and the APK.
+- Mobile: Flutter 3.50 (fall back to 3.47 if key plugins lag), Android only in V1, local SQLite (Drift), offline-first.
+- Web: Angular 22, online-first, designed for a portrait mobile display (also responsive).
+- Monorepo: /server, /web, /mobile, /shared (OpenAPI contract and report test fixtures), /docs, /design.
+- API is contract-first: an OpenAPI document generates the typed clients for Angular and Dart.
+- UI languages: English and Vietnamese. No hard-coded UI strings; system categories are stored as keys and translated on the client.
+
+## Data conventions (every synced table)
+- Client-generated UUIDv7 primary keys, `client_updated_at`, `updated_at` set by a DB trigger on insert and update (`clock_timestamp()`), soft-delete marker that keeps all fields, owner id.
+- Money is an integer in the currency's minor unit (VND has 0 decimals). Never use floats. FX rates are high-precision decimals.
+- A transaction stores the UTC instant plus the local date it was entered under; reports group by that local date.
+- All mutations go through application services (one write path). All queries go through one access filter (until V3 it returns only the user's own rows).
+
+## Domain rules
+- Wallet: Regular or Credit; type and currency are fixed after creation; negative balance allowed with no warning; Credit has an optional limit and shows amount owed and available credit; wallets can be archived. The opening balance is an ordinary transaction in the system "Other" category (income if positive, expense for a credit amount owed) with note "Opening balance" and the report flag excluded.
+- Category: type expense, income or debt; two levels; children only under expense or income; assignable to chosen wallets or all wallets; system categories are seeded and locked. Expense: Sent money, Withdraw, Lost, Other. Income: Received money, Deposit, Profit, Other. Debt: Lend, Collect, Borrow, Repay. No custom debt categories. A transaction's category is mandatory. No category archive. A category with live transactions cannot be deleted (offer merge). Deleting a parent promotes its children. Merge only within the same type; the source stays.
+- Transaction: positive amount; direction comes from the category type; note; up to 5 photos; optional event and participant; a include/exclude-in-report flag (default excluded for debt and transfers; re-applied when the category changes unless the user toggled it).
+- Transfer: two paired transactions (Sent money / Received money); cross-currency needs both amounts typed and stores the rate; default notes "Transfer to <wallet>" and "Transfer from <wallet>". Edit, delete or flag change asks whether to apply to the paired transaction. Optional transfer fee: a separate expense in system "Other" on the sending wallet with note "Transfer fee from <A> to <B>".
+- Edit balance: user enters the new balance; the app records the difference as an income or expense in "Other", report flag excluded, note "Balance adjustment".
+- Debt: participant optional (empty shows "Someone"); per-person balances derive from all debt transactions regardless of the report flag.
+- Delete is soft everywhere. Deleting a wallet hides its transactions with a read-time filter (no cascade). Confirmations show counts and affected wallets. Account deletion is the one hard purge (14-day grace).
+- Budgets: amount in the account currency; period weekly, monthly, yearly or custom range; repeatable (not for custom); one or more categories (each includes its children) or all expense categories; one wallet or all; counts only expense transactions flagged to include; no rollover. States: normal below 80%, warning 80-99%, over from 100%. Optional name.
+- Events: name, icon, optional date range, note. Participants: name, optional avatar. Participants are created inside the add-transaction picker (type a new name, choose an existing one, or pick from contacts, which needs the contacts read permission). Picker order: existing participants newest first, then contact names that are not already participants; both filter while typing.
+- Reports: periods day, week, month, quarter, year, custom range, all. Totals in the user's base currency at the latest cached rate, labeled with the rate date; a missing rate excludes that currency with a note. Debt is shown separately, never in inflow/outflow.
+- FX: the server fetches rates daily; apps get them through sync.
+
+## Sync rules
+- Push first, then pull. Push sends everything in one request; the server orders parents before children, commits in small chunks and returns a result per record. Last write wins by `client_updated_at` (clamped to server time; a tie keeps the existing row).
+- Pull returns rows with `updated_at` >= cursor minus a configurable window (default 5 seconds), all entity types, gzip, no pagination. The cursor is the maximum `updated_at` returned and stays unchanged when nothing comes back.
+- The client overwrites local rows with server data except rows with unsynced local changes.
+- A rejected record is reported to the user (amount, date, wallet, reason). There is no retry list. A Full resync button lives under Account.
+
+## Auth
+- Email and password (verification email, reset by email) and Google sign-in (basic scopes only; verify the ID token on the server). Link accounts by verified email. Refresh tokens last about 90 days. The first sign-in needs internet; the Android app then works offline indefinitely. Logout warns about unsynced changes, then wipes the local database.
+
+## Photos
+- Client resizes (about 1600 px, quality about 80), up to 5 per transaction, separate upload queue after sync. Server re-encodes, strips EXIF/GPS, makes a thumbnail. Private bucket; photo files are deleted 30 days after the transaction, attachment or wallet is soft-deleted. The custom theme background image is also uploaded (one per user).
+
+## Design rules
+- Follow design/screens and docs/DESIGN.md exactly for layout, spacing and tokens; the sample data in mockups is placeholder.
+- Three themes (Light, Dark, Image) must work on every screen; use tokens from design/tokens.css, never hard-coded colors. Do not rely on color alone for meaning. WCAG AA contrast.
+- One Effects switch in Settings (off by default): the app enables one seasonal animation; respect reduce motion.
+
+## Quality bar
+- Backend: unit tests for rules and integration tests on real PostgreSQL (Testcontainers). Shared report fixtures in /shared run against server, mobile and web. Sync tests simulate offline, conflicts, tombstones, clock skew and interrupted pushes. Every bug in balances, sync or permissions gets a regression test first.
+- Run build, tests and lint before you finish a task. Keep changes small and commit with clear messages.
+- Never commit secrets (Neon connection strings, keys). Use environment variables and a git-ignored .env; Google client IDs are not secrets.
+- Do not guess open items: see docs/DECISIONS.md and ask.
+
+## Commands
+(Fill in after scaffolding: install, run server, run web, run mobile, test, lint, migrate.)

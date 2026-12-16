@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transactions dark</title>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib{width:44px;height:44px;border:0;background:none;color:#F2F3F5;display:flex;align-items:center;justify-content:center;border-radius:12px}
+.pill{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:0;border-radius:20px;background:#2A2D32;color:#F2F3F5;font-size:15px;font-weight:600}
+.tabs{display:flex;position:relative;padding:0 28px;border-bottom:1px solid #2F3237}
+.tab{flex:1;white-space:nowrap;height:44px;border:0;background:none;font-size:13px;font-weight:600;letter-spacing:.4px;color:#A3A7AE;position:relative;display:flex;align-items:center;justify-content:center;gap:4px}
+.tab.on{color:#F2F3F5}
+.tab.on:after{content:"";position:absolute;left:22%;right:22%;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--ac)}
+.rep{display:block;width:100%;box-sizing:border-box;border:0;background:none;text-align:left;padding:0;color:inherit}.rl{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 0;font-size:13px;font-weight:600;color:var(--ac)}.sum{display:grid;grid-template-columns:1fr auto;row-gap:6px;padding:10px 20px 6px;font-size:15px;color:#A3A7AE}
+.sum b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.net{display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px 10px}.net .vr{border-top:0;min-width:0;display:flex;align-items:center;gap:2px;padding-top:8px;color:var(--ac);font-size:14px;font-weight:600;text-align:left;font-variant-numeric:normal}
+.net span{border-top:1px solid #2F3237;padding-top:8px;min-width:160px;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.in{color:#6AA9FF}.out{color:#FF7A70}
+.band{height:8px;background:#101113}
+.dh{display:flex;align-items:center;gap:12px;padding:12px 20px 8px;border-bottom:1px solid #2A2D32}
+.dh strong{font-size:30px;font-weight:500;line-height:1;width:40px;letter-spacing:-1px}
+.dh div{flex:1;font-size:13px;line-height:1.35;color:#A3A7AE}.dh div b{display:block;font-size:14px;color:#F2F3F5;font-weight:600}
+.dh em{font-style:normal;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:56px}
+.av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:500}.t span{display:block;font-size:13px;color:#A3A7AE;margin-top:1px}
+.a{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.a small{display:block;font-size:11px;font-weight:400;color:#A3A7AE;margin-top:1px}
+.nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;font-size:11px;color:#A3A7AE;min-height:48px;min-width:64px}
+</style>
+</helmet>
+<div style="--ac:#4CC38A;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#1B1D21;font-family:Inter,system-ui,sans-serif;color:#F2F3F5">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 8px 0">
+<div style="width:88px"></div>
+<button class="pill"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l12-3v3M17 14h.01"/></svg>All wallets<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+<div style="width:88px;display:flex;justify-content:flex-end"><button class="ib" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="ib" aria-label="More options"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" style="fill:currentColor;stroke:none"/><circle cx="12" cy="12" r="1.6" style="fill:currentColor;stroke:none"/><circle cx="12" cy="19" r="1.6" style="fill:currentColor;stroke:none"/></svg></button></div>
+</div>
+<div style="text-align:center;padding:6px 20px 10px"><div style="font-size:13px;color:#A3A7AE">Balance</div><div style="font-size:30px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums;margin-top:2px">9,456,000 ₫</div></div>
+<div class="tabs" role="tablist" aria-label="Period"><button class="tab" role="tab" aria-selected="false">LAST MONTH</button><button class="tab on" role="tab" aria-selected="true">THIS MONTH</button><button class="tab" role="tab" aria-selected="false">FUTURE</button></div>
+<button class="rep" aria-label="Open report for this period"><span class="sum"><span>Inflow</span><b class="in">12,400,000</b><span>Outflow</span><b class="out">444,000</b></span><span class="net"><span class="vr">View report<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><span>11,956,000</span></span></button>
+<div class="band"></div>
+<div class="dh"><strong>29</strong><div><b>Today</b>November 2026</div><em class="out">−80,000</em></div>
+<div class="row"><div class="av" style="background:#C2680A"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg></div><div class="t"><b>Food &amp; drink</b><span>Cash · Lunch</span></div><div class="a out">80,000</div></div>
+<div class="band"></div>
+<div class="dh"><strong>27</strong><div><b>Friday</b>November 2026</div><em class="out">−364,000</em></div>
+<div class="row"><div class="av" style="background:#C2680A"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg></div><div class="t"><b>Food &amp; drink</b><span>Cash · Breakfast</span></div><div class="a out">35,000</div></div>
+<div class="row"><div class="av" style="background:#0F7A78"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z"/></svg></div><div class="t"><b>Health</b><span>Bank · Clinic visit</span></div><div class="a out">329,000</div></div>
+<div class="band"></div>
+<div class="dh"><strong>26</strong><div><b>Thursday</b>November 2026</div><em class="in">+12,400,000</em></div>
+<div class="row"><div class="av" style="background:#2F6FD0"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div><div class="t"><b>Deposit</b><span>Bank · Salary</span></div><div class="a in">12,400,000</div></div>
+<div class="row"><div class="av" style="background:#6B6F76"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></div><div class="t"><b>Lend</b><span>Cash · Someone</span></div><div class="a" style="color:#A3A7AE">500,000<small>Not in reports</small></div></div>
+<nav aria-label="Main" style="position:absolute;left:0;right:0;bottom:0;height:80px;background:#1B1D21;border-top:1px solid #2A2D32;display:flex;justify-content:space-around;align-items:center;padding-bottom:10px">
+<button class="nav" style="color:var(--ac);font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transactions</button>
+<button class="nav"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>Budget</button>
+<button aria-label="Add transaction" style="width:68px;height:68px;border-radius:50%;border:0;background:var(--ac);color:#0B1F15;display:flex;align-items:center;justify-content:center;margin-top:-36px;box-shadow:0 6px 16px rgba(0,0,0,.5)"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<button class="nav"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H7M10 4L7 7l3 3M7 17h10M14 14l3 3-3 3"/></svg>Debt</button>
+<button class="nav"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</button>
+</nav>
+</div>
+</x-dc>
+</body>
+</html>
