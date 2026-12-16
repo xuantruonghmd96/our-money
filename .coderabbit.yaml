@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+  auto_approvals:
+    enabled: false
+  path_filters:
+    - "!**/*.g.dart"
+    - "!**/*.freezed.dart"
+    - "!**/generated/**"
+  path_instructions:
+    - path: "backend/**"
+      instructions: >-
+        Check integer money amounts, owner filtering, soft deletes and the single
+        application-service write path. Look for missing regression tests for
+        balances, permissions and sync.
+    - path: "web/**"
+      instructions: >-
+        Check accessible Angular templates, externalized strings, design tokens
+        and consistency with the OpenAPI contract.
+    - path: "mobile/**"
+      instructions: >-
+        Check offline behavior, preservation of unsynced edits, externalized
+        strings and consistency with the OpenAPI contract.
+    - path: "shared/**"
+      instructions: >-
+        Flag incompatible contract changes and report fixtures that disagree
+        on minor currency units, local dates or excluded transactions.
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - AGENTS.md
+      - docs/DESIGN.md

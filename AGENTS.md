@@ -13,7 +13,7 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 - Server: ASP.NET Core on .NET 10 LTS, EF Core 10 with Npgsql, PostgreSQL 18 on Neon (Singapore), Neon Object Storage (S3 API) for photos and the APK.
 - Mobile: Flutter 3.50 (fall back to 3.47 if key plugins lag), Android only in V1, local SQLite (Drift), offline-first.
 - Web: Angular 22, online-first, designed for a portrait mobile display (also responsive).
-- Monorepo: /server, /web, /mobile, /shared (OpenAPI contract and report test fixtures), /docs, /design.
+- Monorepo: /backend, /web, /mobile, /shared (OpenAPI contract and report test fixtures), /docs, /design.
 - API is contract-first: an OpenAPI document generates the typed clients for Angular and Dart.
 - UI languages: English and Vietnamese. No hard-coded UI strings; system categories are stored as keys and translated on the client.
 
@@ -55,9 +55,18 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 
 ## Quality bar
 - Backend: unit tests for rules and integration tests on real PostgreSQL (Testcontainers). Shared report fixtures in /shared run against server, mobile and web. Sync tests simulate offline, conflicts, tombstones, clock skew and interrupted pushes. Every bug in balances, sync or permissions gets a regression test first.
-- Run build, tests and lint before you finish a task. Keep changes small and commit with clear messages.
+- Run build, tests and lint before you finish a task. Keep changes small.
+- Only the user may stage or commit changes on any branch. Never run `git add`, `git commit`, or equivalent operations. Leave the staging area untouched.
 - Never commit secrets (Neon connection strings, keys). Use environment variables and a git-ignored .env; Google client IDs are not secrets.
 - Do not guess open items: see docs/DECISIONS.md and ask.
 
 ## Commands
-(Fill in after scaffolding: install, run server, run web, run mobile, test, lint, migrate.)
+Run each row from the named directory. See [README.md](README.md) for SDK pins and setup.
+
+| Directory | Install | Run | Lint | Build | Test |
+| --- | --- | --- | --- | --- | --- |
+| `backend/` | `dotnet restore --locked-mode` | `dotnet run --project src/OurMoney.Api -- --urls http://localhost:5080` | `dotnet format --verify-no-changes --no-restore` | `dotnet build -c Release --no-restore` | `dotnet test -c Release --no-build` |
+| `web/` | `npm ci` | `npm start` | `npm run lint` | `npm run build` | `npm test` |
+| `mobile/` | `flutter pub get --enforce-lockfile` | `flutter run` | `dart format --output=none --set-exit-if-changed lib test` and `flutter analyze` | `flutter build apk --debug` | `flutter test` |
+
+Build the backend before using `--no-build`. Add the migration command when the first database migration exists.

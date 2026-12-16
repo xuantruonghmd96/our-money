@@ -22,7 +22,7 @@ A milestone is done when its exit criteria hold, not on a date. Not yet schedule
 
 These are baked in at M0 so later milestones extend the code instead of rewriting it.
 
-- **Repository:** one GitHub monorepo with /server (ASP.NET Core), /web (Angular), /mobile (Flutter), /shared (report test fixtures and the OpenAPI contract) and /docs (short decision notes).
+- **Repository:** one GitHub monorepo with /backend (ASP.NET Core), /web (Angular), /mobile (Flutter), /shared (report test fixtures and the OpenAPI contract), /docs (short decision notes) and /design (screens and tokens).
 - **Pinned versions:** .NET 10 LTS, Angular 22.x, PostgreSQL 18 on Neon (confirm it is selectable), Flutter 3.50 (fall back to 3.47 if key plugins lag). Pin exact versions in the repo and check each library’s current docs when first adopting it.
 - **Contract first:** the API is described by an OpenAPI document, and typed clients for Angular and Dart are generated from it, so the three codebases cannot drift apart.
 - **Database conventions on every synced table:** client-generated UUIDv7 primary key; client\_updated\_at; updated\_at set by a trigger on insert and update (A1a); a soft-delete marker that keeps all fields; an owner id; created-by and last-edited-by on transactions; an index on updated\_at.

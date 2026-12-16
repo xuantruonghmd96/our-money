@@ -1,0 +1,81 @@
+# Local environment and editor files
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.history/
+.idea/
+.vscode/
+*.iml
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+
+# Certificates and private keys
+*.pfx
+*.p12
+*.key
+
+# Local databases and SQLite sidecar files
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# .NET
+/backend/**/bin/
+/backend/**/obj/
+/backend/artifacts/
+.vs/
+*.suo
+*.user
+*.nupkg
+*.snupkg
+appsettings.Local.json
+TestResults/
+
+# Angular
+node_modules/
+.angular/
+/web/dist/
+/web/coverage/
+/web/out-tsc/
+/web/tmp/
+.eslintcache
+.sass-cache/
+*.tsbuildinfo
+npm-debug.log*
+
+# Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/mobile/.fvm/
+/mobile/.widget_preview/
+/mobile/migrate_working_dir/
+/mobile/build/
+/mobile/coverage/
+app.*.symbols
+app.*.map.json
+
+# Android
+/mobile/android/**/build/
+/mobile/android/app/debug/
+/mobile/android/app/profile/
+/mobile/android/app/release/
+*.apk
+*.aab
+.gradle/
+.kotlin/
+local.properties
+key.properties
+*.keystore
+*.jks
