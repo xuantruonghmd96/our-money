@@ -242,6 +242,78 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CannotDeleteCategoryWithLiveTransactions(bool saveAsync, bool trackTransaction)
+    {
+        var (owner, categoryId) = await CreateCategorizedTransactionAsync();
+        await using var db = api.OpenDatabase(owner);
+        var category = await db.Categories.SingleAsync(c => c.Id == categoryId);
+        Assert.Empty(db.Transactions.Local);
+        if (trackTransaction)
+        {
+            var transaction = await db.Transactions.SingleAsync();
+            Assert.Equal(EntityState.Unchanged, db.Entry(transaction).State);
+        }
+
+        category.IsDeleted = true;
+        if (saveAsync)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+        }
+        else
+        {
+            Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
+        }
+
+        Assert.Equal(categoryId, (await db.Transactions.AsNoTracking().Include(t => t.Category).SingleAsync()).Category.Id);
+    }
+
+    [Fact]
+    public async Task TransactionsHiddenByWalletDeletionStillPreventCategoryDeletion()
+    {
+        var (owner, categoryId) = await CreateCategorizedTransactionAsync();
+        await using var db = api.OpenDatabase(owner);
+        await db.Wallets.ExecuteUpdateAsync(setters => setters.SetProperty(w => w.IsDeleted, true));
+        var categories = db.Categories.Where(c => c.Id == categoryId);
+        var category = await categories.SingleAsync();
+        category.IsDeleted = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+
+        var deletion = await Assert.ThrowsAsync<PostgresException>(() => categories
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsDeleted, true)));
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, deletion.SqlState);
+    }
+
+    [Fact]
+    public async Task DatabaseRejectsTransactionIfCategoryIsDeletedAfterValidation()
+    {
+        var (owner, categoryId) = await CreateCategorizedTransactionAsync();
+        await using var db = api.OpenDatabase(owner);
+        var previous = await db.Transactions.SingleAsync();
+        previous.IsDeleted = true;
+        await db.SaveChangesAsync();
+
+        using var other = api.OpenDatabase(owner);
+        var category = await other.Categories.SingleAsync(c => c.Id == categoryId);
+        category.IsDeleted = true;
+        // EF raises SavingChanges after our category check and before the INSERT.
+        db.SavingChanges += (_, _) => other.SaveChanges();
+        db.Transactions.Add(NewTransaction(owner, previous.WalletId, categoryId));
+        await AssertDatabaseErrorAsync(db, PostgresErrorCodes.ForeignKeyViolation);
+
+        Assert.False(await other.Categories.AnyAsync(c => c.Id == categoryId));
+        var deleted = other.Transactions.IgnoreQueryFilters(["Live"]);
+        var transaction = await deleted.SingleAsync();
+        transaction.IsDeleted = false;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => other.SaveChangesAsync());
+        var restore = await Assert.ThrowsAsync<PostgresException>(() => deleted
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.IsDeleted, false)));
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, restore.SqlState);
+    }
+
     [Fact]
     public async Task DatabaseRejectsSystemCategoryUpdatesDeletesAndDuplicateKeys()
     {
@@ -456,6 +528,24 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             await AssertDatabaseErrorAsync(db, PostgresErrorCodes.CheckViolation);
             db.ChangeTracker.Clear();
         }
+    }
+
+    private async Task<(Guid Owner, Guid CategoryId)> CreateCategorizedTransactionAsync()
+    {
+        var owner = (await RegisterAsync()).UserId;
+        await using var db = api.OpenDatabase(owner);
+        var wallet = NewWallet(owner);
+        var category = new Category
+        {
+            Id = Guid.CreateVersion7(),
+            OwnerId = owner,
+            Name = "Lunch",
+            Type = "expense",
+            ClientUpdatedAt = DateTime.UnixEpoch
+        };
+        db.AddRange(wallet, category, NewTransaction(owner, wallet.Id, category.Id));
+        await db.SaveChangesAsync();
+        return (owner, category.Id);
     }
 
     private static Wallet NewWallet(Guid owner, Guid? id = null) => new()

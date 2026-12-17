@@ -35,11 +35,12 @@ If you use nvm, run `nvm install` and `nvm use` at the root. For Android, check 
 
 Use a local PostgreSQL 18 development database or a Neon development branch. The repository owner manages migrations separately. The API does not change the schema on startup. Apply a schema matching `MoneyDbContext`, including Identity's user fields and supporting tables.
 
-The migration must include the PostgreSQL triggers demonstrated in [ApiFixture.cs](backend/tests/OurMoney.Api.Tests/ApiFixture.cs). EF cannot infer their bodies from the model.
+The migration must include the PostgreSQL triggers and live-category constraint shown in [ApiFixture.cs](backend/tests/OurMoney.Api.Tests/ApiFixture.cs). EF does not generate them from the model.
 
 - Set `updated_at` with `clock_timestamp()` before insert and update on users, wallets, categories and transactions.
 - Reject updates and deletes of system categories and prevent ownership changes on custom categories.
 - On transaction insert or a change to `category_id` or `owner_id`, require a shared category or one owned by the transaction owner. The wallet still uses a composite foreign key.
+- Keep the category ID foreign key and add `fk_transactions_live_category` with its generated column and unique key. This prevents a live transaction from referencing a deleted category, even during concurrent writes. Resolve any existing violations before adding the constraint.
 
 EF seeds the eight shared categories during database initialization or `dotnet ef database update`. It inserts missing keys and preserves existing IDs. When upgrading a database with per-account system categories, consolidate each key into one ownerless row and repoint existing transaction references before enforcing global uniqueness.
 

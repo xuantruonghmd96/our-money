@@ -6,8 +6,9 @@ public sealed partial class MoneyDbContext
 {
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        var ids = ValidateCategoryWrites();
-        if (ids.Length > 0 && Categories.Count(c => ids.Contains(c.Id)) != ids.Length)
+        var (references, deletions) = ValidateCategoryWrites();
+        if ((references.Length > 0 && Categories.Count(c => references.Contains(c.Id)) != references.Length)
+            || (deletions.Length > 0 && LiveReferences(deletions).Any()))
         {
             throw new InvalidOperationException("A transaction references an unavailable category.");
         }
@@ -16,23 +17,31 @@ public sealed partial class MoneyDbContext
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        var ids = ValidateCategoryWrites();
-        if (ids.Length > 0 && await Categories.CountAsync(c => ids.Contains(c.Id), cancellationToken) != ids.Length)
+        var (references, deletions) = ValidateCategoryWrites();
+        if ((references.Length > 0 && await Categories.CountAsync(c => references.Contains(c.Id), cancellationToken) != references.Length)
+            || (deletions.Length > 0 && await LiveReferences(deletions).AnyAsync(cancellationToken)))
         {
             throw new InvalidOperationException("A transaction references an unavailable category.");
         }
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    // Check existing references in one query through the normal owner and soft-delete filters.
-    private Guid[] ValidateCategoryWrites()
+    // A deleted wallet hides its transactions without deleting them. Keep the Owner and Live filters.
+    private IQueryable<Transaction> LiveReferences(Guid[] categoryIds) =>
+        Transactions.IgnoreQueryFilters(["VisibleWallet"]).Where(t => categoryIds.Contains(t.CategoryId));
+
+    private (Guid[] References, Guid[] Deletions) ValidateCategoryWrites()
     {
         var owner = CurrentOwnerId;
         var references = new HashSet<Guid>();
+        var deletions = new List<Guid>();
         foreach (var entry in ChangeTracker.Entries<Transaction>())
         {
-            if (entry.State != EntityState.Added && !entry.Property(t => t.CategoryId).IsModified
-                && !entry.Property(t => t.OwnerId).IsModified)
+            var writesReference = entry.State == EntityState.Added
+                || entry.Property(t => t.CategoryId).IsModified
+                || entry.Property(t => t.OwnerId).IsModified
+                || (entry.Property(t => t.IsDeleted).IsModified && !entry.Entity.IsDeleted);
+            if (!writesReference)
             {
                 continue;
             }
@@ -62,9 +71,13 @@ public sealed partial class MoneyDbContext
             {
                 throw new InvalidOperationException("Only the owner can change a custom category.");
             }
-            if (references.Contains(category.Id) && (category.IsDeleted || entry.State == EntityState.Deleted))
+            if (category.IsDeleted || entry.State == EntityState.Deleted)
             {
-                throw new InvalidOperationException("A transaction references an unavailable category.");
+                if (references.Contains(category.Id))
+                {
+                    throw new InvalidOperationException("A transaction references an unavailable category.");
+                }
+                deletions.Add(category.Id);
             }
             if (entry.State == EntityState.Added)
             {
@@ -73,6 +86,6 @@ public sealed partial class MoneyDbContext
             }
         }
 
-        return references.ToArray();
+        return (references.ToArray(), deletions.ToArray());
     }
 }

@@ -128,6 +128,14 @@ public sealed class ApiFixture : IAsyncLifetime
             $$;
             CREATE TRIGGER check_transaction_category BEFORE INSERT OR UPDATE OF category_id, owner_id ON transactions
                 FOR EACH ROW EXECUTE FUNCTION check_transaction_category();
+
+            -- Live transactions require a live category. Deleted transactions keep only the original ID reference.
+            ALTER TABLE categories ADD UNIQUE (id, is_deleted);
+            ALTER TABLE transactions
+                ADD COLUMN required_category_is_deleted boolean
+                    GENERATED ALWAYS AS (CASE WHEN NOT is_deleted THEN false END) STORED,
+                ADD CONSTRAINT fk_transactions_live_category FOREIGN KEY (category_id, required_category_is_deleted)
+                    REFERENCES categories (id, is_deleted);
             """);
         await db.Database.EnsureCreatedAsync();
     }
