@@ -73,6 +73,8 @@ Run each project in its own terminal. The clients run independently of the API.
 
 ### Foundation endpoints
 
+In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the shared OpenAPI contract and try API requests.
+
 - `GET /health` checks the API process and returns `Healthy`. It works without a database.
 - `POST /api/v1/auth/signup` creates an account. All accounts share the same eight read-only system categories. Send JSON with `email` and `password` fields. New passwords must contain 15 to 128 characters.
 - `POST /api/v1/auth/login` accepts the same fields. Both auth endpoints return a user ID and a bearer access token valid for 15 minutes.

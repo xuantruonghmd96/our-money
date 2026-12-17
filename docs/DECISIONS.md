@@ -31,3 +31,4 @@
 - The bearer response uses Identity's principal and ASP.NET Core Data Protection to issue a 15-minute access token. Refresh tokens wait until M1.
 - The repository owner handles migrations. Integration tests use a disposable PostgreSQL 18 database through Testcontainers or a local server. While migrations are absent, only the test fixture creates a schema from the EF model and supplies PostgreSQL triggers.
 - The Development profile defaults to `our_money` on `localhost:5432` with the OS username. Integration tests run in Testing and can opt into local PostgreSQL through `OUR_MONEY_TEST_POSTGRES` or a git-ignored `.env.runsettings` file.
+- Serve Swagger UI and the bundled `shared/openapi/our-money.yaml` contract in Development only. Swagger UI uses the same contract as client generation.

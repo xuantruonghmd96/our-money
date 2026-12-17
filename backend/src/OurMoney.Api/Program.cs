@@ -34,6 +34,19 @@ builder.Services.AddDbContext<MoneyDbContext>(options =>
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/openapi/our-money.yaml", () => Results.Stream(
+        typeof(Program).Assembly.GetManifestResourceStream("OurMoney.Api.OpenApi.our-money.yaml")!,
+        contentType: "application/yaml"));
+
+    app.UseSwaggerUI(options =>
+    {
+        options.DocumentTitle = "Our Money API";
+        options.SwaggerEndpoint("../openapi/our-money.yaml", "Our Money API v1");
+    });
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
