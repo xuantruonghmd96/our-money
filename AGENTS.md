@@ -4,7 +4,7 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 
 ## Scope
 - Current target is **V1**: every personal feature, an offline-first Android app with sync, and the web app.
-- **Do not build** V2 (import/export) or V3 (family sharing: groups, invites, share links, roles). Keep the code ready for them (owner column on every object, one "what can this user see" filter, versioned API) but add no sharing, group, import or export code.
+- **Do not build** V2 (import/export) or V3 (family sharing: groups, invites, share links, roles). Keep the code ready for them (owner column on domain objects, one "what can this user see" filter, versioned API) but add no sharing, group, import or export code.
 - Also out of V1: iOS app, Apple sign-in, push notifications, recurring transactions, bank/SMS sync, receipt OCR, CSV import/export, budget rollover, trash/restore, real-time sync, app lock, widgets, category archive.
 - Work one milestone at a time (M0 to M4 in PLAN.md). Do not start the next one until the current exit criteria hold. For anything larger than a small change, write a short plan first (files, schema, endpoints, tests) and wait for approval.
 - No time estimates in any document you write.
@@ -18,10 +18,10 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 - UI languages: English and Vietnamese. No hard-coded UI strings; system categories are stored as keys and translated on the client.
 
 ## Data conventions (every synced table)
-- Client-generated UUIDv7 primary keys, `client_updated_at`, `updated_at` set by a DB trigger on insert and update (`clock_timestamp()`), soft-delete marker that keeps all fields, owner id.
+- Client-generated UUIDv7 primary keys, `client_updated_at`, `updated_at` set by a DB trigger on insert and update (`clock_timestamp()`), soft-delete marker that keeps all fields, owner id on domain rows.
 - Money is an integer in the currency's minor unit (VND has 0 decimals). Never use floats. FX rates are high-precision decimals.
 - A transaction stores the UTC instant plus the local date it was entered under; reports group by that local date.
-- All mutations go through application services (one write path). All queries go through one access filter (until V3 it returns only the user's own rows).
+- All mutations go through application services (one write path). Domain queries use one access filter. Until V3, signed-in users can read their own rows and shared system categories.
 
 ## Domain rules
 - Wallet: Regular or Credit; type and currency are fixed after creation; negative balance allowed with no warning; Credit has an optional limit and shows amount owed and available credit; wallets can be archived. The opening balance is an ordinary transaction in the system "Other" category (income if positive, expense for a credit amount owed) with note "Opening balance" and the report flag excluded.
@@ -43,6 +43,7 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 - A rejected record is reported to the user (amount, date, wallet, reason). There is no retry list. A Full resync button lives under Account.
 
 ## Auth
+- Identity accounts use `User.Id` and have no `OwnerId` or owner filter. The `Live` filter hides deleted accounts. Scope profile queries explicitly to the authenticated user's ID.
 - Email and password (verification email, reset by email) and Google sign-in (basic scopes only; verify the ID token on the server). Link accounts by verified email. Refresh tokens last about 90 days. The first sign-in needs internet; the Android app then works offline indefinitely. Logout warns about unsynced changes, then wipes the local database.
 
 ## Photos

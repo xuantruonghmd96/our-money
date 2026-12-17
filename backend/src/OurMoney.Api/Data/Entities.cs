@@ -2,16 +2,15 @@ using Microsoft.AspNetCore.Identity;
 
 namespace OurMoney.Api.Data;
 
-public interface IOwnedRow
+public interface IBaseRow
 {
     Guid Id { get; }
-    Guid? OwnerId { get; }
     DateTime ClientUpdatedAt { get; }
     DateTime UpdatedAt { get; }
     bool IsDeleted { get; }
 }
 
-public abstract class OwnedRow : IOwnedRow
+public abstract class OwnedRow : IBaseRow
 {
     public Guid Id { get; init; }
     public Guid? OwnerId { get; init; }
@@ -20,20 +19,8 @@ public abstract class OwnedRow : IOwnedRow
     public bool IsDeleted { get; set; }
 }
 
-public sealed class User : IdentityUser<Guid>, IOwnedRow
+public sealed class User : IdentityUser<Guid>, IBaseRow
 {
-    // An account owns itself, including when EF assigns its key during Add.
-    public override Guid Id
-    {
-        get => base.Id;
-        set
-        {
-            base.Id = value;
-            OwnerId = value;
-        }
-    }
-
-    public Guid? OwnerId { get; private set; }
     public DateTime ClientUpdatedAt { get; set; }
     public DateTime UpdatedAt { get; private set; }
     public bool IsDeleted { get; set; }

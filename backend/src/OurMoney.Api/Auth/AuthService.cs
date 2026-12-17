@@ -5,7 +5,7 @@ using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Auth;
 
-public sealed class AuthService(MoneyDbContext db, UserManager<User> users, SignInManager<User> signIn, TimeProvider clock)
+public sealed class AuthService(UserManager<User> userManager, SignInManager<User> signIn, TimeProvider clock)
 {
     public async Task<(IdentityResult Result, User? User)> SignUpAsync(
         string email, string password, CancellationToken cancellationToken)
@@ -20,7 +20,7 @@ public sealed class AuthService(MoneyDbContext db, UserManager<User> users, Sign
 
         try
         {
-            var result = await users.CreateAsync(user, password);
+            var result = await userManager.CreateAsync(user, password);
             return (result, result.Succeeded ? user : null);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
@@ -30,17 +30,17 @@ public sealed class AuthService(MoneyDbContext db, UserManager<User> users, Sign
         })
         {
             // Concurrent registrations can both pass the Identity uniqueness checks.
-            return (IdentityResult.Failed(users.ErrorDescriber.DuplicateEmail(email)), null);
+            return (IdentityResult.Failed(userManager.ErrorDescriber.DuplicateEmail(email)), null);
         }
     }
 
     public async Task<User?> LogInAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var user = await users.FindByEmailAsync(email);
+        var user = await userManager.FindByEmailAsync(email);
         if (user is null)
         {
             // Do comparable password work for unknown addresses.
-            users.PasswordHasher.HashPassword(new User(), password);
+            userManager.PasswordHasher.HashPassword(new User(), password);
             return null;
         }
 
@@ -51,8 +51,9 @@ public sealed class AuthService(MoneyDbContext db, UserManager<User> users, Sign
         }
 
         // Identity can rehash during verification. Reject a concurrent account change before issuing a token.
-        var current = await db.LoginByEmail(user.NormalizedEmail!)
-            .AnyAsync(u => u.Id == user.Id && u.ConcurrencyStamp == user.ConcurrencyStamp, cancellationToken);
+        var current = await userManager.Users.AnyAsync(u =>
+            u.Id == user.Id && u.NormalizedEmail == user.NormalizedEmail &&
+            u.ConcurrencyStamp == user.ConcurrencyStamp, cancellationToken);
         return current ? user : null;
     }
 }

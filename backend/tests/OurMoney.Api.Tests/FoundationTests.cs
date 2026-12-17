@@ -60,7 +60,6 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var user = new User { ClientUpdatedAt = DateTime.UtcNow };
         db.Users.Add(user);
         Assert.Equal(7, user.Id.Version);
-        Assert.Equal(user.Id, user.OwnerId);
 
         var category = new Category
         {
@@ -94,8 +93,8 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(session.UserId, signedIn!.UserId);
         Assert.True((await AuthenticateAsync(signedIn.AccessToken)).Succeeded);
 
-        await using var db = api.OpenDatabase(session.UserId);
-        var user = await db.Users.SingleAsync();
+        await using var db = api.OpenDatabase();
+        var user = await db.Users.SingleAsync(u => u.Id == session.UserId);
         Assert.NotEqual(Password, user.PasswordHash);
         Assert.Equal(email, user.Email);
         Assert.Equal(email, user.UserName);
@@ -106,7 +105,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task OnlyCategoriesAllowOwnerlessRows()
+    public async Task OnlyDomainTablesHaveOwnerIdsAndOnlyCategoriesAllowNull()
     {
         await using var db = api.OpenDatabase();
         var owners = await db.Database.SqlQueryRaw<string>("""
@@ -117,7 +116,30 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             ORDER BY table_name
             """).ToListAsync();
 
-        Assert.Equal(["categories:YES", "transactions:NO", "users:NO", "wallets:NO"], owners);
+        Assert.Equal(["categories:YES", "transactions:NO", "wallets:NO"], owners);
+    }
+
+    [Fact]
+    public async Task UserQueriesFindLiveAccountsRegardlessOfCurrentOwner()
+    {
+        const string email = "lookup@example.com";
+        var account = await RegisterAsync(email);
+        var other = await RegisterAsync();
+        await using var otherContext = api.OpenDatabase(other.UserId);
+        Assert.True(await otherContext.Users.AnyAsync(u => u.Id == account.UserId));
+
+        using var scope = api.Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        Assert.Equal(account.UserId, (await users.FindByEmailAsync(email))?.Id);
+        Assert.Equal(account.UserId, (await users.FindByNameAsync(email))?.Id);
+
+        await using var db = api.OpenDatabase(account.UserId);
+        var user = await db.Users.SingleAsync(u => u.Id == account.UserId);
+        user.IsDeleted = true;
+        await db.SaveChangesAsync();
+        Assert.False(await otherContext.Users.AnyAsync(u => u.Id == account.UserId));
+        Assert.Null(await users.FindByEmailAsync(email));
+        Assert.Null(await users.FindByNameAsync(email));
     }
 
     [Fact]
@@ -258,7 +280,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         const string email = "upgrade@example.com";
         var session = await RegisterAsync(email);
         await using var db = api.OpenDatabase(session.UserId);
-        var user = await db.Users.SingleAsync();
+        var user = await db.Users.SingleAsync(u => u.Id == session.UserId);
         var previous = new PasswordHasher<string>(Options.Create(new PasswordHasherOptions { IterationCount = 100_000 }));
         var oldHash = previous.HashPassword(user.NormalizedEmail!, Password);
         user.PasswordHash = oldHash;
@@ -316,7 +338,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("application/problem+json", wrong.Content.Headers.ContentType?.MediaType);
 
         await using var db = api.OpenDatabase(session.UserId);
-        var user = await db.Users.SingleAsync();
+        var user = await db.Users.SingleAsync(u => u.Id == session.UserId);
         user.IsDeleted = true;
         await db.SaveChangesAsync();
         using var deleted = await client.PostAsJsonAsync(Login, new { email, password = Password });
@@ -368,7 +390,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task OwnersCannotSeeOrReferenceAnotherAccountsRows()
+    public async Task OwnersCannotSeeOrReferenceAnotherAccountsDomainRows()
     {
         var alice = (await RegisterAsync()).UserId;
         var bob = (await RegisterAsync()).UserId;
@@ -388,11 +410,9 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         first.AddRange(wallet, NewTransaction(alice, wallet.Id, categoryId));
         await first.SaveChangesAsync();
 
-        Assert.Empty(await anonymous.Users.ToListAsync());
         Assert.Empty(await anonymous.Wallets.ToListAsync());
         Assert.Empty(await anonymous.Transactions.ToListAsync());
         Assert.Empty(await anonymous.Categories.ToListAsync());
-        Assert.Equal(bob, (await second.Users.SingleAsync()).Id);
         Assert.Empty(await second.Wallets.ToListAsync());
         Assert.Empty(await second.Transactions.ToListAsync());
         Assert.False(await second.Categories.AnyAsync(c => c.Id == categoryId));

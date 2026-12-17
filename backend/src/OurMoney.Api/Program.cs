@@ -25,7 +25,7 @@ builder.Services.AddIdentityCore<User>(options =>
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
 })
-    .AddUserStore<MoneyUserStore>()
+    .AddEntityFrameworkStores<MoneyDbContext>()
     .AddSignInManager();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddHttpContextAccessor();

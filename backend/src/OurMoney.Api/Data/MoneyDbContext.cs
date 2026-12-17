@@ -20,16 +20,12 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     protected override void OnConfiguring(DbContextOptionsBuilder options) =>
         options.UseSeeding(SystemCategories.Seed).UseAsyncSeeding(SystemCategories.SeedAsync);
 
-    // Identity needs an exact match before authentication. Never disable the live-row filter.
-    internal IQueryable<User> LoginByEmail(string normalizedEmail) =>
-        Users.IgnoreQueryFilters(["Owner"]).Where(u => u.NormalizedEmail == normalizedEmail);
-
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
-        var users = ConfigureOwnedRow<User>(model, "users");
-        users.ToTable(t => t.HasCheckConstraint("ck_users_self_owned", "owner_id = id"));
-        users.Property(u => u.Id).UsePropertyAccessMode(PropertyAccessMode.Property);
+
+        // Identity can look up any live account. Scope profile queries to the authenticated user's ID.
+        var users = ConfigureBaseRow<User>(model, "users");
         users.Property(u => u.Email).HasColumnName("email").HasMaxLength(254).IsRequired();
         users.Property(u => u.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(254).IsRequired();
         users.Property(u => u.UserName).HasColumnName("user_name").HasMaxLength(254).IsRequired();
@@ -99,25 +95,29 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         transactions.HasOne<User>().WithMany().HasForeignKey(x => x.LastEditedBy).OnDelete(DeleteBehavior.Restrict);
     }
 
-    private EntityTypeBuilder<T> ConfigureOwnedRow<T>(ModelBuilder model, string table, bool allowSystemRows = false)
-        where T : class, IOwnedRow
+    private static EntityTypeBuilder<T> ConfigureBaseRow<T>(ModelBuilder model, string table)
+        where T : class, IBaseRow
     {
         var row = model.Entity<T>();
         row.ToTable(table, t => t.HasCheckConstraint($"ck_{table}_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7"));
         row.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
-        row.Property(x => x.OwnerId).HasColumnName("owner_id")
-            .IsRequired(!allowSystemRows).IsConcurrencyToken(allowSystemRows);
         row.Property(x => x.ClientUpdatedAt).HasColumnName("client_updated_at");
         row.Property(x => x.UpdatedAt).HasColumnName("updated_at").ValueGeneratedOnAddOrUpdate();
         row.Property(x => x.IsDeleted).HasColumnName("is_deleted");
         row.HasIndex(x => x.UpdatedAt);
         row.HasQueryFilter("Live", x => !x.IsDeleted);
+        return row;
+    }
+
+    private EntityTypeBuilder<T> ConfigureOwnedRow<T>(ModelBuilder model, string table, bool allowSystemRows = false)
+        where T : OwnedRow
+    {
+        var row = ConfigureBaseRow<T>(model, table);
+        row.Property(x => x.OwnerId).HasColumnName("owner_id")
+            .IsRequired(!allowSystemRows).IsConcurrencyToken(allowSystemRows);
         row.HasQueryFilter("Owner", x =>
             CurrentOwnerId != null && (x.OwnerId == CurrentOwnerId || (allowSystemRows && x.OwnerId == null)));
-        if (typeof(T) != typeof(User))
-        {
-            row.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
-        }
+        row.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
         return row;
     }
 }
