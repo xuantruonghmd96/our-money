@@ -36,6 +36,7 @@ public sealed class AuthService(UserManager<User> userManager, SignInManager<Use
 
     public async Task<User?> LogInAsync(string email, string password, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var user = await userManager.FindByEmailAsync(email);
         if (user is null)
         {
@@ -45,15 +46,6 @@ public sealed class AuthService(UserManager<User> userManager, SignInManager<Use
         }
 
         var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: false);
-        if (!result.Succeeded)
-        {
-            return null;
-        }
-
-        // Identity can rehash during verification. Reject a concurrent account change before issuing a token.
-        var current = await userManager.Users.AnyAsync(u =>
-            u.Id == user.Id && u.NormalizedEmail == user.NormalizedEmail &&
-            u.ConcurrencyStamp == user.ConcurrencyStamp, cancellationToken);
-        return current ? user : null;
+        return result.Succeeded ? user : null;
     }
 }
