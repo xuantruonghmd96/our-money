@@ -1,4 +1,4 @@
 # API contract
 
-Define the versioned OpenAPI contract here before implementing the first endpoint.
-The Angular and Dart clients will be generated from this contract.
+[our-money.yaml](our-money.yaml) defines the API for the Angular and Dart clients.
+Update the contract before changing an endpoint. Business endpoints use `/api/v1`.
