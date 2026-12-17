@@ -174,17 +174,9 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             Assert.Equal(ids[0], (await db.Transactions.Include(t => t.Category).SingleAsync()).Category.Id);
         }
 
-        // Re-running either EF initialization path must preserve the referenced IDs.
-        if (setup.Database.GetMigrations().Any())
-        {
-            setup.Database.Migrate();
-            await setup.Database.MigrateAsync();
-        }
-        else
-        {
-            setup.Database.EnsureCreated();
-            await setup.Database.EnsureCreatedAsync();
-        }
+        // Re-running either migration path must preserve the referenced IDs.
+        setup.Database.Migrate();
+        await setup.Database.MigrateAsync();
         Assert.Equal(ids, await setup.Categories.IgnoreQueryFilters(["Owner"])
             .Where(c => c.SystemKey != null).OrderBy(c => c.SystemKey).Select(c => c.Id).ToArrayAsync());
     }

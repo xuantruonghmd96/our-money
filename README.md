@@ -33,9 +33,9 @@ If you use nvm, run `nvm install` and `nvm use` at the root. For Android, check 
 
 ## Set up the backend database
 
-Use a local PostgreSQL 18 development database or a Neon development branch. The repository owner manages migrations separately. The API does not change the schema on startup. Apply a schema matching `MoneyDbContext`, including Identity's user fields and supporting tables.
+Use a local PostgreSQL 18 development database or a Neon development branch. The repository owner applies migrations separately. The API does not change the schema on startup.
 
-The migration must include the PostgreSQL triggers and live-category constraint shown in [ApiFixture.cs](backend/tests/OurMoney.Api.Tests/ApiFixture.cs). EF does not generate them from the model.
+The migrations install the PostgreSQL triggers and live-category constraint before EF runs the seeder.
 
 - Set `updated_at` with `clock_timestamp()` before insert and update on users, wallets, categories and transactions.
 - Reject updates and deletes of system categories and prevent ownership changes on custom categories.
@@ -60,6 +60,12 @@ cp -n .env.example .env
 ```
 
 The host does not read dotenv files automatically. To load a trusted `.env`, run `set -a && . ./.env && set +a` before the migration or run commands. Keep credentials out of tracked files.
+
+Apply the migrations from the repository root.
+
+```sh
+(cd backend && dotnet ef database update --project src/OurMoney.Api)
+```
 
 ## Run locally
 
@@ -99,7 +105,7 @@ Unit tests run without PostgreSQL. Integration tests start PostgreSQL 18.6 with 
 
 The build copies `.env.runsettings` beside the test assembly. The fixture reads it directly so running an individual test in the IDE uses the same local server as `dotnet test`. Rebuild the test project after changing the file.
 
-The fixture replaces any supplied database name with a unique `our_money_test_…` name on the local server and drops that database after the run. It applies migrations when available. In their absence, it creates the test schema from the EF model and installs the required test triggers.
+The fixture replaces any supplied database name with a unique `our_money_test_…` name on the local server, applies the migrations and drops that database after the run.
 
 ```sh
 cd backend
