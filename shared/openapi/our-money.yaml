@@ -1,10 +1,13 @@
 openapi: 3.0.4
 info:
   title: Our Money API
-  version: 1.0.0
+  version: 1.1.0
+security:
+  - bearerAuth: []
 paths:
   /health:
     get:
+      security: []
       operationId: checkHealth
       summary: Check that the API process is running
       responses:
@@ -24,6 +27,7 @@ paths:
                 example: Unhealthy
   /api/v1/auth/signup:
     post:
+      security: []
       operationId: signUp
       summary: Create an account and sign in
       requestBody:
@@ -45,6 +49,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
   /api/v1/auth/login:
     post:
+      security: []
       operationId: logIn
       summary: Sign in using email and password
       requestBody:
@@ -64,12 +69,311 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/wallets:
+    get:
+      operationId: listWallets
+      responses:
+        '200':
+          description: Regular wallets with all-time balances in each wallet’s currency.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Wallet' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createWallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWalletRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Wallet' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/wallets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getWallet
+      responses:
+        '200': { $ref: '#/components/responses/Wallet' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateWallet
+      summary: Rename a wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Wallet' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteWallet
+      summary: Soft-delete a wallet and hide its transactions
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/categories:
+    get:
+      operationId: listCategories
+      responses:
+        '200':
+          description: Read-only system keys and the signed-in user’s custom categories.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Category' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getCategory
+      responses:
+        '200': { $ref: '#/components/responses/Category' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateCategory
+      summary: Rename a custom category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Category' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/LockedCategory' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteCategory
+      summary: Soft-delete an unused custom category
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/LockedCategory' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/transactions:
+    get:
+      operationId: listTransactions
+      parameters:
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/WalletId'
+      responses:
+        '200':
+          description: Transactions by local date, newest first, including entries excluded from reports.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: createTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getTransaction
+      responses:
+        '200': { $ref: '#/components/responses/Transaction' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateTransaction
+      summary: Edit a transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteTransaction
+      summary: Soft-delete a transaction
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/reports/monthly:
+    get:
+      operationId: getMonthlyReport
+      summary: Income and expenses by category for one local calendar month
+      parameters:
+        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/WalletId'
+        - in: query
+          name: currency
+          description: Required for all wallets. For a single wallet, omit or supply its currency.
+          schema: { $ref: '#/components/schemas/Currency' }
+      responses:
+        '200':
+          description: Totals for included transactions without exchange-rate conversion.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MonthlyReport' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Month:
+      name: month
+      in: query
+      required: true
+      schema: { type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-12' }
+    WalletId:
+      name: walletId
+      in: query
+      schema: { type: string, format: uuid }
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
   schemas:
+    Currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      example: VND
+    CategoryType:
+      type: string
+      enum: [income, expense]
+    Name:
+      type: string
+      pattern: '\S'
+      description: Trimmed before saving.
+    RenameRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+    CreateWalletRequest:
+      type: object
+      additionalProperties: false
+      required: [name, currency]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        type: { type: string, enum: [regular], default: regular }
+        currency: { $ref: '#/components/schemas/Currency' }
+    Wallet:
+      type: object
+      required: [id, name, type, currency, balanceMinor, transactionCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/Name' }
+        type: { type: string, enum: [regular] }
+        currency: { $ref: '#/components/schemas/Currency' }
+        balanceMinor: { type: integer, description: All live income minus expenses regardless of report inclusion. }
+        transactionCount: { type: integer, minimum: 0 }
+    CreateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        type: { $ref: '#/components/schemas/CategoryType' }
+    Category:
+      type: object
+      required: [id, type, name, systemKey]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/CategoryType' }
+        name: { type: string, nullable: true }
+        systemKey: { type: string, nullable: true, description: Translation key for a locked system category. }
+    TransactionRequest:
+      type: object
+      additionalProperties: false
+      required: [walletId, categoryId, amountMinor, occurredAt, localDate]
+      properties:
+        walletId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        amountMinor: { type: integer, format: int64, minimum: 1 }
+        occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
+        localDate: { type: string, format: date, description: Calendar date used for monthly grouping. }
+        note: { type: string, nullable: true }
+        includeInReports: { type: boolean, description: Defaults to true on creation. Omit to preserve on edit. }
+    Transaction:
+      type: object
+      required: [id, walletId, categoryId, amountMinor, occurredAt, localDate, note, includeInReports, currency, type]
+      properties:
+        id: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        amountMinor: { type: integer, format: int64, minimum: 1 }
+        occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
+        localDate: { type: string, format: date, description: Calendar date used for monthly grouping. }
+        note: { type: string, nullable: true }
+        includeInReports: { type: boolean }
+        currency: { $ref: '#/components/schemas/Currency' }
+        type: { $ref: '#/components/schemas/CategoryType' }
+    MonthlyReport:
+      type: object
+      required: [month, currency, inflowMinor, outflowMinor, netMinor, categories, omittedCurrencies]
+      properties:
+        month: { type: string, example: '2026-12' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        inflowMinor: { type: integer, minimum: 0 }
+        outflowMinor: { type: integer, minimum: 0 }
+        netMinor: { type: integer }
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryTotal' }
+        omittedCurrencies:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Currency' }
+    CategoryTotal:
+      type: object
+      required: [categoryId, type, amountMinor]
+      properties:
+        categoryId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/CategoryType' }
+        amountMinor: { type: integer, minimum: 1 }
     Email:
       type: string
       format: email
@@ -139,6 +443,32 @@ components:
           description: Access token lifetime in seconds.
           example: 900
   responses:
+    Wallet:
+      description: Wallet details.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Wallet' }
+    Category:
+      description: Category details.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Category' }
+    Transaction:
+      description: Transaction details.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Transaction' }
+    Unauthorized:
+      description: A valid access token is required.
+    LockedCategory:
+      description: A system category cannot be changed.
+    NotFound:
+      description: The resource or a referenced wallet or category is unavailable.
+    Conflict:
+      description: A category is still in use or a concurrent change prevented the write.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
     Authenticated:
       description: Signed in.
       content:
@@ -146,7 +476,7 @@ components:
           schema:
             $ref: '#/components/schemas/Session'
     InvalidRequest:
-      description: Malformed request, invalid email or invalid password length.
+      description: Request validation failed.
       content:
         application/problem+json:
           schema:

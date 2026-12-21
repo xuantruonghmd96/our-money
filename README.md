@@ -33,7 +33,7 @@ If you use nvm, run `nvm install` and `nvm use` at the root. For Android, check 
 
 ## Set up the backend database
 
-Use a local PostgreSQL 18 development database or a Neon development branch. The repository owner applies migrations separately. The API does not change the schema on startup.
+Use a local PostgreSQL 18 development database or a Neon development branch. Apply EF Core migrations explicitly before starting the API. The API leaves the schema unchanged on startup.
 
 The migrations install the PostgreSQL triggers and live-category constraint before EF runs the seeder.
 
@@ -86,6 +86,35 @@ In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the s
 - `POST /api/v1/auth/login` accepts the same fields. Both auth endpoints return a user ID and a bearer access token valid for 15 minutes.
 
 The controllers validate JSON request models automatically. Invalid requests return HTTP 400 with `application/problem+json` and an `errors` object keyed by field or JSON path. See the [OpenAPI contract](shared/openapi/our-money.yaml) for response formats and error statuses.
+
+### Core API
+
+Use the sign-up or login access token in Swagger UI's **Authorize** dialog or send the `Authorization: Bearer <accessToken>` header. The endpoints below use the `/api/v1` prefix.
+
+| Path | Operations |
+| --- | --- |
+| `/wallets` | GET balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
+| `/categories` | GET system keys and custom categories. POST a name and type (`income` or `expense`) to create a custom category. |
+| `/transactions` | GET with `?month=2026-12` and an optional `walletId`. POST a transaction using the example below. |
+| `/reports/monthly` | GET with `?month=2026-12&currency=VND` for all wallets or `?month=2026-12&walletId=<id>` for one wallet. |
+
+Append `/{id}` to the first three paths for GET, PUT and DELETE. PUT renames wallets and custom categories or edits a transaction. DELETE soft-deletes the record. Deleting a wallet hides its transactions. A live transaction still blocks category deletion when its wallet is hidden.
+
+Use IDs returned by the wallet and category endpoints in this example.
+
+```json
+{
+  "walletId": "019aa400-0000-7000-8000-000000000001",
+  "categoryId": "019aa400-0000-7000-8000-000000000002",
+  "amountMinor": 80000,
+  "occurredAt": "2026-11-30T18:00:00Z",
+  "localDate": "2026-12-01",
+  "note": "Lunch",
+  "includeInReports": true
+}
+```
+
+Enter a positive integer in the wallet currency's minor unit. The selected category determines the direction. The example belongs to December by local date. Excluding a transaction from reports still affects the wallet balance. All-wallet reports list other currencies in `omittedCurrencies` until exchange rates are available.
 
 ## Run the pull request checks
 

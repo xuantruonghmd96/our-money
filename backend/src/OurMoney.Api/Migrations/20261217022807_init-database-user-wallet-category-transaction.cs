@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace OurMoney.Api.Migrations
 {
     /// <inheritdoc />
-    public partial class initdatabaseuserwalletcategorytransaction : Migration
+    public partial class InitDatabaseUserWalletCategoryTransaction : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

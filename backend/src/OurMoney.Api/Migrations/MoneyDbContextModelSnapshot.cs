@@ -98,6 +98,7 @@ namespace OurMoney.Api.Migrations
                         .HasColumnName("client_updated_at");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
@@ -172,6 +173,7 @@ namespace OurMoney.Api.Migrations
                         .HasColumnName("include_in_reports");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
@@ -216,7 +218,7 @@ namespace OurMoney.Api.Migrations
 
                     b.HasIndex("OwnerId", "LocalDate");
 
-                    b.HasIndex("OwnerId", "WalletId");
+                    b.HasIndex("OwnerId", "WalletId", "LocalDate");
 
                     b.ToTable("transactions", null, t =>
                         {
@@ -349,6 +351,7 @@ namespace OurMoney.Api.Migrations
                         .HasColumnName("currency");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 

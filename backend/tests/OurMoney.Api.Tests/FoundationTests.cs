@@ -231,7 +231,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         var wallet = NewWallet(owner);
         db.AddRange(wallet, NewTransaction(owner, wallet.Id, category.Id));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<CategoryReferenceException>(() => db.SaveChangesAsync());
     }
 
     [Theory]
@@ -253,11 +253,11 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         category.IsDeleted = true;
         if (saveAsync)
         {
-            await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            await Assert.ThrowsAsync<CategoryReferenceException>(() => db.SaveChangesAsync());
         }
         else
         {
-            Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
+            Assert.Throws<CategoryReferenceException>(() => db.SaveChanges());
         }
 
         Assert.Equal(categoryId, (await db.Transactions.AsNoTracking().Include(t => t.Category).SingleAsync()).Category.Id);
@@ -272,7 +272,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var categories = db.Categories.Where(c => c.Id == categoryId);
         var category = await categories.SingleAsync();
         category.IsDeleted = true;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAsync<CategoryReferenceException>(() => db.SaveChangesAsync());
 
         var deletion = await Assert.ThrowsAsync<PostgresException>(() => categories
             .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsDeleted, true)));
@@ -300,7 +300,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var deleted = other.Transactions.IgnoreQueryFilters(["Live"]);
         var transaction = await deleted.SingleAsync();
         transaction.IsDeleted = false;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => other.SaveChangesAsync());
+        await Assert.ThrowsAsync<CategoryReferenceException>(() => other.SaveChangesAsync());
         var restore = await Assert.ThrowsAsync<PostgresException>(() => deleted
             .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.IsDeleted, false)));
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, restore.SqlState);
@@ -489,7 +489,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         await AssertDatabaseErrorAsync(second, PostgresErrorCodes.ForeignKeyViolation);
         second.ChangeTracker.Clear();
         second.Transactions.Add(NewTransaction(bob, otherWallet.Id, categoryId));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => second.SaveChangesAsync());
+        await Assert.ThrowsAsync<CategoryReferenceException>(() => second.SaveChangesAsync());
         second.ChangeTracker.Clear();
 
         second.Transactions.Add(NewTransaction(bob, otherWallet.Id, otherCategoryId));

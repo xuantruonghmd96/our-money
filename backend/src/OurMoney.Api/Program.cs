@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Auth;
+using OurMoney.Api.Core;
 using OurMoney.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +29,10 @@ builder.Services.AddIdentityCore<User>(options =>
     .AddEntityFrameworkStores<MoneyDbContext>()
     .AddSignInManager();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<WalletService>();
+builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<TransactionService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<MoneyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("OurMoney"), postgres => postgres.SetPostgresVersion(18, 0)));
