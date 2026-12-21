@@ -26,7 +26,8 @@ export const en = {
   transactions: 'Transactions', addTransaction: 'Add transaction', editTransaction: 'Edit transaction',
   deleteTransaction: 'Delete transaction', confirmDelete: 'Delete this transaction?', delete: 'Delete',
   empty: 'No transactions this month', emptyHelp: 'Add your first income or expense for this month.',
-  emptyMonth: 'No transactions for the selected month',
+  emptyMonth: 'No transactions for the selected month', emptyFuture: 'No future transactions',
+  projectedBalance: 'Projected balance',
   type: 'Transaction type', expense: 'Expense', income: 'Income', note: 'Note', noteHint: 'Write note',
   amount: 'Amount', invalidAmount: 'Enter a positive amount with the correct number of decimal places.',
   category: 'Category', chooseCategory: 'Select category', addCategory: 'Add category',
@@ -37,7 +38,7 @@ export const en = {
   report: 'Report', viewReport: 'View report', inflow: 'Inflow', outflow: 'Outflow',
   net: 'Net', totalsIn: 'Totals in', omitted: 'Excluded currencies', reportCurrency: 'Reporting currency',
   noExpense: 'No expenses in this report', noIncome: 'No income in this report',
-  otherMonth: 'This date is outside the selected month. The transaction will only affect the balance here.',
+  otherPeriod: 'This transaction will appear in the period that includes its date.',
   dayTotal: 'Daily total', changeWallet: 'Choose wallet',
 };
 

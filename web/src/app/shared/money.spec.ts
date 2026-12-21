@@ -21,10 +21,12 @@ describe('currency minor units', () => {
 
   it('never combines balances in different currencies', () => {
     const base = { id: 'cash', name: 'Cash', type: 'regular' as const };
-    const totals = balances(['USD', 'VND', 'USD'].map(currency =>
-      ({ ...base, currency, balanceMinor: 100n, transactionCount: 1 })));
-    expect(totals.get('VND')).toBe(100n);
-    expect(totals.get('USD')).toBe(200n);
+    const wallets = ['USD', 'VND', 'USD'].map(currency =>
+      ({ ...base, currency, balanceMinor: 100n, projectedBalanceMinor: 75n, transactionCount: 2 }));
+    expect(balances(wallets).get('USD')).toBe(200n);
+    expect(balances(wallets).get('VND')).toBe(100n);
+    expect(balances(wallets, 'projectedBalanceMinor').get('USD')).toBe(150n);
+    expect(balances(wallets, 'projectedBalanceMinor').get('VND')).toBe(75n);
   });
 });
 

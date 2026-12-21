@@ -19,6 +19,7 @@ export type Wallet = {
   type: "regular";
   currency: Currency;
   balanceMinor: bigint;
+  projectedBalanceMinor: bigint;
   transactionCount: number;
 };
 export type CreateCategoryRequest = {
@@ -52,8 +53,9 @@ export type Transaction = {
   currency: Currency;
   type: CategoryType;
 };
-export type MonthlyReport = {
-  month: string;
+export type Report = {
+  from: string | null;
+  to: string | null;
   currency: Currency;
   inflowMinor: bigint;
   outflowMinor: bigint;
@@ -106,16 +108,16 @@ export class ApiClient {
     return this.transport.request<Session>('POST', `/api/v1/auth/login`, { body });
   }
 
-  listWallets() {
-    return this.transport.request<Array<Wallet>>('GET', `/api/v1/wallets`, {});
+  listWallets(query: { asOf?: string }) {
+    return this.transport.request<Array<Wallet>>('GET', `/api/v1/wallets`, { query });
   }
 
   createWallet(body: CreateWalletRequest) {
     return this.transport.request<Wallet>('POST', `/api/v1/wallets`, { body });
   }
 
-  getWallet(id: string) {
-    return this.transport.request<Wallet>('GET', `/api/v1/wallets/${encodeURIComponent(id)}`, {});
+  getWallet(id: string, query: { asOf?: string }) {
+    return this.transport.request<Wallet>('GET', `/api/v1/wallets/${encodeURIComponent(id)}`, { query });
   }
 
   updateWallet(id: string, body: RenameRequest) {
@@ -146,7 +148,7 @@ export class ApiClient {
     return this.transport.request<void>('DELETE', `/api/v1/categories/${encodeURIComponent(id)}`, {});
   }
 
-  listTransactions(query: { month: string; walletId?: string }) {
+  listTransactions(query: { from?: string; to?: string; walletId?: string }) {
     return this.transport.request<Array<Transaction>>('GET', `/api/v1/transactions`, { query });
   }
 
@@ -166,7 +168,7 @@ export class ApiClient {
     return this.transport.request<void>('DELETE', `/api/v1/transactions/${encodeURIComponent(id)}`, {});
   }
 
-  getMonthlyReport(query: { month: string; walletId?: string; currency?: Currency }) {
-    return this.transport.request<MonthlyReport>('GET', `/api/v1/reports/monthly`, { query });
+  getReport(query: { from?: string; to?: string; walletId?: string; currency?: Currency }) {
+    return this.transport.request<Report>('GET', `/api/v1/reports`, { query });
   }
 }

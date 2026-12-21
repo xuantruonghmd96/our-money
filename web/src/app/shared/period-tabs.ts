@@ -19,8 +19,12 @@ export class PeriodTabs {
   private readonly strip = viewChild.required<ElementRef<HTMLDivElement>>('strip');
   readonly t = en;
   readonly current = computed(() => monthIndex(this.ledger.currentMonth()));
-  readonly selected = computed(() => monthIndex(this.ledger.month()));
+  readonly selected = computed(() => this.ledger.future() ? this.current() + 1 : monthIndex(this.ledger.period()));
   readonly center = linkedSignal(this.selected);
+
+  private key(index: number) {
+    return index === this.current() + 1 ? 'future' : monthKey(index);
+  }
 
   // The scroll range covers the calendar, but only render nearby months and the active tab.
   readonly tabs = computed(() => {
@@ -30,7 +34,7 @@ export class PeriodTabs {
     if (this.selected() < start) indexes.unshift(this.selected());
     if (this.selected() > end) indexes.push(this.selected());
     return indexes.map(index => {
-      const key = monthKey(index);
+      const key = this.key(index);
       const offset = index - this.current();
       const label = offset === 1 ? en.future : offset === 0 ? en.thisMonth :
         offset === -1 ? en.lastMonth : key.slice(5) + '/' + key.slice(0, 4);
@@ -70,7 +74,7 @@ export class PeriodTabs {
 
   select(index: number) {
     if (index === this.selected()) this.centerOn(index);
-    else this.ledger.selectMonth(monthKey(index));
+    else this.ledger.selectPeriod(this.key(index));
   }
 
   jumpToCurrent() {
@@ -83,7 +87,7 @@ export class PeriodTabs {
     // The target may be outside the previously rendered window.
     this.center.set(index);
     afterNextRender({
-      write: () => strip.querySelector<HTMLButtonElement>('#month-' + monthKey(index))?.focus({ preventScroll: true }),
+      write: () => strip.querySelector<HTMLButtonElement>('#period-' + this.key(index))?.focus({ preventScroll: true }),
     }, { injector: this.injector });
   }
 

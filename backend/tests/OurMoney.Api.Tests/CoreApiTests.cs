@@ -15,9 +15,9 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     private const string Wallets = "/api/v1/wallets";
     private const string Categories = "/api/v1/categories";
     private const string Transactions = "/api/v1/transactions";
-    private const string Reports = "/api/v1/reports/monthly";
-    private const string Month = "2026-12";
-    private const string Monthly = Reports + "?month=" + Month;
+    private const string Reports = "/api/v1/reports";
+    private const string December = "?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z";
+    private const string Monthly = Reports + December;
     private const string Password = "a long test passphrase";
 
     [Fact]
@@ -49,19 +49,20 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
 
         using var fresh = await SignInAsync(email, login: true);
-        var reloaded = Assert.Single((await fresh.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        var reloaded = Assert.Single((await fresh.GetFromJsonAsync<WalletResponse[]>(Wallets + "?asOf=2026-12-31"))!);
         var expected = fixture.Expected;
         Assert.Equal(expected.BalanceMinor, reloaded.BalanceMinor);
         Assert.Equal(5, reloaded.TransactionCount);
-        var entries = await fresh.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?month={fixture.Month}");
+        var entries = await fresh.GetFromJsonAsync<TransactionResponse[]>(Transactions + December);
         Assert.Equal(fixture.Transactions.OrderByDescending(t => t.LocalDate).ThenByDescending(t => t.OccurredAt)
             .Select(t => t.AmountMinor), entries!.Select(t => t.AmountMinor));
         Assert.False(entries![0].IncludeInReports);
         Assert.Equal("income", entries[^1].Type);
 
-        var report = await fresh.GetFromJsonAsync<JsonElement>($"{Reports}?month={fixture.Month}&currency={fixture.Currency}");
+        var report = await fresh.GetFromJsonAsync<JsonElement>($"{Monthly}&currency={fixture.Currency}");
         Assert.Equal(fixture.Currency, report.GetProperty("currency").GetString());
-        Assert.Equal(fixture.Month, report.GetProperty("month").GetString());
+        Assert.Equal(fixture.Month, report.GetProperty("from").GetDateTimeOffset().ToString("yyyy-MM"));
+        Assert.Equal(new DateTime(2027, 1, 1), report.GetProperty("to").GetDateTimeOffset().Date);
         Assert.Equal(expected.InflowMinor, report.GetProperty("inflowMinor").GetInt64());
         Assert.Equal(expected.OutflowMinor, report.GetProperty("outflowMinor").GetInt64());
         Assert.Equal(expected.NetMinor, report.GetProperty("netMinor").GetInt64());
@@ -73,7 +74,94 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
             Assert.Equal(amount, totals[ids[category]]);
         }
         Assert.Empty(report.GetProperty("omittedCurrencies").EnumerateArray());
-        Assert.Empty((await fresh.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?month=2026-11"))!);
+        Assert.Empty((await fresh.GetFromJsonAsync<TransactionResponse[]>(Transactions + "?to=2026-12-01T00:00:00Z"))!);
+    }
+
+    [Fact]
+    public async Task TodayAndFutureSplitAtLocalMidnightAndOnlyFutureUsesTheProjectedBalance()
+    {
+        using var client = await SignInAsync();
+        var cash = await CreateWalletAsync(client);
+        var food = await CreateExpenseAsync(client);
+        var income = await SystemCategoryAsync(client, "income.other");
+        await CreateAsync<TransactionResponse>(client, Transactions, Entry(cash.Id, food.Id, 10));
+        var tomorrow = await CreateAsync<TransactionResponse>(client, Transactions, new
+        {
+            walletId = cash.Id,
+            categoryId = food.Id,
+            amountMinor = 20,
+            occurredAt = "2026-12-14T18:00:00Z",
+            localDate = "2026-12-15"
+        });
+        var distant = await CreateAsync<TransactionResponse>(client, Transactions, new
+        {
+            walletId = cash.Id,
+            categoryId = income.Id,
+            amountMinor = 100,
+            occurredAt = "2032-02-29T05:00:00Z",
+            localDate = "2032-02-29"
+        });
+        var excluded = await CreateAsync<TransactionResponse>(client, Transactions, new
+        {
+            walletId = cash.Id,
+            categoryId = food.Id,
+            amountMinor = 30,
+            includeInReports = false,
+            occurredAt = "2027-01-01T05:00:00Z",
+            localDate = "2027-01-01"
+        });
+
+        var wallet = await client.GetFromJsonAsync<JsonElement>($"{Wallets}/{cash.Id}?asOf=2026-12-14");
+        Assert.Equal(-10, wallet.GetProperty("balanceMinor").GetInt64());
+        Assert.Equal(40, wallet.GetProperty("projectedBalanceMinor").GetInt64());
+        Assert.Equal(4, wallet.GetProperty("transactionCount").GetInt32());
+        var next = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>($"{Wallets}?asOf=2026-12-15"))!);
+        Assert.Equal(-30, next.BalanceMinor);
+
+        const string midnight = "2026-12-15T00:00:00%2B07:00";
+        var future = $"?from={midnight}&walletId={cash.Id}";
+        var rows = await client.GetFromJsonAsync<TransactionResponse[]>(Transactions + future);
+        Assert.Equal(new[] { distant.Id, excluded.Id, tomorrow.Id }, rows!.Select(t => t.Id));
+        var past = await client.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?to={midnight}");
+        Assert.Equal(10, Assert.Single(past!).AmountMinor);
+        Assert.Equal(4, (await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!.Length);
+        var report = await client.GetFromJsonAsync<JsonElement>(Reports + future);
+        Assert.Equal(80, report.GetProperty("netMinor").GetInt64());
+        Assert.Equal(TimeSpan.FromHours(7), report.GetProperty("from").GetDateTimeOffset().Offset);
+        Assert.Equal(JsonValueKind.Null, report.GetProperty("to").ValueKind);
+        Assert.Equal(2, report.GetProperty("categories").GetArrayLength());
+        var all = await client.GetFromJsonAsync<ReportResponse>($"{Reports}?currency=VND");
+        Assert.Equal(70, all!.NetMinor);
+        Assert.Null(all.From);
+        Assert.Null(all.To);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Transactions}/{distant.Id}")).StatusCode);
+        var after = await client.GetFromJsonAsync<JsonElement>(Reports + future);
+        Assert.Equal(-20, after.GetProperty("netMinor").GetInt64());
+    }
+
+    [Fact]
+    public async Task WalletBalanceDefaultsToTodayWhileProjectionIncludesTomorrow()
+    {
+        using var client = await SignInAsync();
+        var cash = await CreateWalletAsync(client);
+        var income = await SystemCategoryAsync(client, "income.other");
+        var today = DateOnly.FromDateTime(api.Clock.GetUtcNow().UtcDateTime);
+        foreach (var date in new[] { today, today.AddDays(1) })
+        {
+            await CreateAsync<TransactionResponse>(client, Transactions, new
+            {
+                walletId = cash.Id,
+                categoryId = income.Id,
+                amountMinor = 75,
+                occurredAt = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                localDate = date,
+                includeInReports = false
+            });
+        }
+        var wallet = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        Assert.Equal(75, wallet.BalanceMinor);
+        Assert.Equal(150, wallet.ProjectedBalanceMinor);
+        Assert.Equal(wallet, await client.GetFromJsonAsync<WalletResponse>($"{Wallets}/{cash.Id}"));
     }
 
     [Fact]
@@ -102,15 +190,17 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("income", saved!.Type);
         Assert.Equal("January payroll", saved.Note);
         Assert.Equal(0, (await GetWalletAsync(client, cash.Id)).BalanceMinor);
-        Assert.Equal(720, (await GetWalletAsync(client, bank.Id)).BalanceMinor);
-        Assert.Empty((await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND"))!.Categories);
-        var january = $"{Reports}?month=2027-01&walletId={bank.Id}";
-        Assert.Equal(720, (await client.GetFromJsonAsync<MonthlyReport>(january))!.NetMinor);
+        var bankBalance = await GetWalletAsync(client, bank.Id);
+        Assert.Equal(0, bankBalance.BalanceMinor);
+        Assert.Equal(720, bankBalance.ProjectedBalanceMinor);
+        Assert.Empty((await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.Categories);
+        var january = $"{Reports}?from=2027-01-01T00:00:00Z&to=2027-02-01T00:00:00Z&walletId={bank.Id}";
+        Assert.Equal(720, (await client.GetFromJsonAsync<ReportResponse>(january))!.NetMinor);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync(url)).StatusCode);
         Assert.Equal(0, (await GetWalletAsync(client, bank.Id)).BalanceMinor);
-        Assert.Equal(0, (await client.GetFromJsonAsync<MonthlyReport>(january))!.NetMinor);
+        Assert.Equal(0, (await client.GetFromJsonAsync<ReportResponse>(january))!.NetMinor);
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Categories}/{food.Id}")).StatusCode);
 
         await using var db = api.OpenDatabase();
@@ -132,16 +222,16 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var food = await CreateExpenseAsync(client);
         await CreateAsync<TransactionResponse>(client, Transactions, Entry(vnd.Id, food.Id, 11000));
         await CreateAsync<TransactionResponse>(client, Transactions, Entry(usd.Id, food.Id, 123));
-        var report = await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND");
+        var report = await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND");
         Assert.Equal(-11000, report!.NetMinor);
         Assert.Equal("USD", Assert.Single(report.OmittedCurrencies));
         Assert.Equal(11000, Assert.Single(report.Categories).AmountMinor);
 
-        var one = await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&walletId={usd.Id}");
+        var one = await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&walletId={usd.Id}");
         Assert.Equal("USD", one!.Currency);
         Assert.Equal(-123, one.NetMinor);
         Assert.Empty(one.OmittedCurrencies);
-        var filtered = await client.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?month={Month}&walletId={usd.Id}");
+        var filtered = await client.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}{December}&walletId={usd.Id}");
         Assert.Equal(usd.Id, Assert.Single(filtered!).WalletId);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{Monthly}&walletId={usd.Id}&currency=VND")).StatusCode);
     }
@@ -166,8 +256,8 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(categoryUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Transactions}/{item.Id}")).StatusCode);
         Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
-        Assert.Empty((await client.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?month={Month}"))!);
-        Assert.Empty((await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND"))!.Categories);
+        Assert.Empty((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions + December))!);
+        Assert.Empty((await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.Categories);
         using var rejected = await client.PostAsJsonAsync(Transactions, Entry(wallet.Id, food.Id));
         Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
         await using var db = api.OpenDatabase();
@@ -194,8 +284,8 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsJsonAsync(Transactions, Entry(cash.Id, otherCategory.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsJsonAsync(Transactions, Entry(otherWallet.Id, food.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"{Monthly}&walletId={cash.Id}")).StatusCode);
-        Assert.Empty((await bob.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND"))!.Categories);
-        Assert.Empty((await bob.GetFromJsonAsync<TransactionResponse[]>($"{Transactions}?month={Month}"))!);
+        Assert.Empty((await bob.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.Categories);
+        Assert.Empty((await bob.GetFromJsonAsync<TransactionResponse[]>(Transactions + December))!);
         Assert.Equal(otherWallet.Id, Assert.Single((await bob.GetFromJsonAsync<WalletResponse[]>(Wallets))!).Id);
         Assert.DoesNotContain((await bob.GetFromJsonAsync<CategoryResponse[]>(Categories))!, c => c.Id == food.Id);
         Assert.Equal(-item.AmountMinor, (await GetWalletAsync(alice, cash.Id)).BalanceMinor);
@@ -250,7 +340,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         using var renameCategory = await client.PutAsJsonAsync(category, new { name = " Pay " });
         Assert.Equal(HttpStatusCode.OK, renameWallet.StatusCode);
         Assert.Equal(HttpStatusCode.OK, renameCategory.StatusCode);
-        Assert.Equal(cash with { Name = "Bank", BalanceMinor = 500, TransactionCount = 1 }, await GetWalletAsync(client, cash.Id));
+        Assert.Equal(cash with { Name = "Bank", BalanceMinor = 500, ProjectedBalanceMinor = 500, TransactionCount = 1 }, await GetWalletAsync(client, cash.Id));
         Assert.Equal(income with { Name = "Pay" }, await client.GetFromJsonAsync<CategoryResponse>(category));
     }
 
@@ -263,9 +353,10 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         await AssertFieldErrorAsync(await client.PostAsJsonAsync(Wallets, new { name = "Cash", currency = "US" }), "currency");
         await AssertFieldErrorAsync(await client.PostAsJsonAsync(Categories, new { name = "Loan", type = "debt" }), "type");
         await AssertFieldErrorAsync(await client.GetAsync(Monthly), "currency");
-        await AssertFieldErrorAsync(await client.GetAsync(Transactions), "month");
-        await AssertFieldErrorAsync(await client.GetAsync($"{Transactions}?month=2026-13"), "month");
-        await AssertFieldErrorAsync(await client.GetAsync($"{Reports}?month=0000-01&currency=VND"), "month");
+        await AssertFieldErrorAsync(await client.GetAsync($"{Transactions}?from=invalid"), "from");
+        await AssertFieldErrorAsync(await client.GetAsync($"{Transactions}?from=2026-12-01T00:00:00Z&to=2026-12-01T00:00:00Z"), "to");
+        await AssertFieldErrorAsync(await client.GetAsync($"{Reports}?from=2026-02-29T00:00:00Z&currency=VND"), "from");
+        await AssertFieldErrorAsync(await client.GetAsync($"{Wallets}?asOf=invalid"), "asOf");
         Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
 
         var wallet = await CreateWalletAsync(client);
@@ -310,7 +401,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var extra = await CreateAsync<TransactionResponse>(client, Transactions, Entry(wallet.Id, income.Id, 1));
         const decimal total = (decimal)long.MaxValue + 1;
         Assert.Equal(total, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
-        Assert.Equal(total, (await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND"))!.NetMinor);
+        Assert.Equal(total, (await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.NetMinor);
 
         var url = $"{Transactions}/{extra.Id}";
         var excluded = new
@@ -324,7 +415,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         };
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(url, excluded)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(url, Entry(wallet.Id, income.Id, 3))).StatusCode);
-        Assert.Equal(long.MaxValue, (await client.GetFromJsonAsync<MonthlyReport>($"{Monthly}&currency=VND"))!.NetMinor);
+        Assert.Equal(long.MaxValue, (await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.NetMinor);
         Assert.Equal(total + 2, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
     }
 
@@ -378,7 +469,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         CreateAsync<WalletResponse>(client, Wallets, new { name, currency });
 
     private static async Task<WalletResponse> GetWalletAsync(HttpClient client, Guid id) =>
-        (await client.GetFromJsonAsync<WalletResponse>($"{Wallets}/{id}"))!;
+        (await client.GetFromJsonAsync<WalletResponse>($"{Wallets}/{id}?asOf=2026-12-31"))!;
 
     private static Task<CategoryResponse> CreateExpenseAsync(HttpClient client) =>
         CreateAsync<CategoryResponse>(client, Categories, new { name = "Food", type = "expense" });

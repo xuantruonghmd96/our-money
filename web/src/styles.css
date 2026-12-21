@@ -62,7 +62,7 @@ app-icon svg { display: block; }
 .segments button { height: 44px; flex: 1; font-size: 14px; font-weight: 500; border-radius: 0; }
 .segments button + button { border-left: 1px solid var(--divider-strong); }
 .segments button[aria-pressed=true] { color: var(--accent); background: var(--selected); font-weight: 600; }
-#month-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#period-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 @media (hover: hover) {
   button.row:hover, a.row:hover, .icon:hover, .circle:hover { background: var(--pill); }
   .primary:hover { filter: brightness(.93); }

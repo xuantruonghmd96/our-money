@@ -84,8 +84,8 @@ Angular proxies `/api` requests to port 5080. To use another local API, set `OUR
 1. Open [Our Money](http://localhost:4200), select **Create account** and register with an email address and a password of at least 6 characters.
 2. Create a VND wallet. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
 3. Tap a transaction to edit or delete it. Exclude an expense from reports and reload. It still reduces the wallet balance.
-4. Scroll the month tabs to the left to find older months. Tap a month to load it, or use the arrow keys and press Enter. **Future** opens next month. The wallet balance includes every month.
-5. Open **View report** to see the selected month and switch between income and expense totals. Use the wallet selector to filter transactions or choose the currency for all-wallet totals.
+4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
+5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.
 
 The session survives reloads in the same tab until the 15-minute access token expires. Sign out under **Account**.
 
@@ -111,10 +111,20 @@ Use the sign-up or login access token in Swagger UI's **Authorize** dialog or se
 
 | Path | Operations |
 | --- | --- |
-| `/wallets` | GET balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
+| `/wallets` | GET current and projected balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
 | `/categories` | GET system keys and custom categories. POST a name and type (`income` or `expense`) to create a custom category. |
-| `/transactions` | GET with `?month=2026-12` and an optional `walletId`. POST a transaction using the example below. |
-| `/reports/monthly` | GET with `?month=2026-12&currency=VND` for all wallets or `?month=2026-12&walletId=<id>` for one wallet. |
+| `/transactions` | GET with optional `from`, `to` and `walletId`. POST a transaction using the example below. |
+| `/reports` | GET with the same date bounds and either `currency=VND` for all wallets or `walletId=<id>` for one wallet. |
+
+Both queries use the recorded local date. Supply ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive. Omit either bound to leave that side open, or omit both for all time. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
+
+```http
+GET /api/v1/transactions?from=2026-12-01T00:00:00%2B07:00&to=2026-12-22T00:00:00%2B07:00
+GET /api/v1/reports?from=2026-12-22T00:00:00%2B07:00&currency=VND
+GET /api/v1/wallets?asOf=2026-12-21
+```
+
+Both wallet GET endpoints accept an inclusive `asOf` date. The web app supplies today's local date. Without it, the API uses the current UTC date. `balanceMinor` includes entries through that day. `projectedBalanceMinor` and `transactionCount` cover all live entries. Report exclusions still affect both balances.
 
 Append `/{id}` to the first three paths for GET, PUT and DELETE. PUT renames wallets and custom categories or edits a transaction. DELETE soft-deletes the record. Deleting a wallet hides its transactions. A live transaction still blocks category deletion when its wallet is hidden.
 

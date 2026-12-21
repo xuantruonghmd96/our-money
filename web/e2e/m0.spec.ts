@@ -138,7 +138,7 @@ test('small-screen validation, multiple currencies, account isolation and expiry
   await expect(page.locator('main a.row')).toHaveCount(1);
   await noOverflow();
   await page.screenshot({ path: info.outputPath('wide.png') });
-  await page.route('**/api/v1/wallets', route => route.fulfill({ status: 401 }));
+  await page.route('**/api/v1/wallets?*', route => route.fulfill({ status: 401 }));
   await page.reload();
   await expect(page.getByText(/session expired/)).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);

@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { MonthlyReport } from '../core/api/client';
+import { Report } from '../core/api/client';
 import { money } from './money';
 import { en } from './english';
 import { Icon } from './icon';
@@ -34,7 +34,7 @@ import { Icon } from './icon';
   `,
 })
 export class Summary {
-  readonly report = input.required<MonthlyReport>();
+  readonly report = input.required<Report>();
   readonly link = input(false);
   readonly money = money;
   readonly t = en;

@@ -6,10 +6,10 @@ namespace OurMoney.Api.Controllers;
 [Route("api/v1/reports")]
 public sealed class ReportsController(ReportService reports) : MoneyController
 {
-    [HttpGet("monthly")]
-    public async Task<ActionResult<MonthlyReport>> Monthly([FromQuery] ReportQuery query, CancellationToken ct)
+    [HttpGet]
+    public async Task<ActionResult<ReportResponse>> Get([FromQuery] ReportQuery query, CancellationToken ct)
     {
-        var report = await reports.GetMonthlyAsync(query, ct);
+        var report = await reports.GetAsync(query, ct);
         if (report is null)
         {
             return NotFound();

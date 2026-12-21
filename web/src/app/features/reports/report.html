@@ -5,8 +5,8 @@
     <h1>{{ t.report }}</h1>
   </header>
   <app-period-tabs />
-  <div id="month-panel" role="tabpanel" [attr.aria-labelledby]="'month-' + ledger.month()" [attr.aria-busy]="ledger.loadingMonth()">
-    @if (ledger.loadingMonth()) {
+  <div id="period-panel" role="tabpanel" [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+    @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
     } @else if (view.report; as report) {
       <app-summary class="card" [report]="report" />

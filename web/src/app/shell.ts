@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Ledger } from './core/ledger';
@@ -31,7 +31,11 @@ export class Shell {
   readonly t = en;
   readonly message = errorMessage;
 
+  private midnight?: ReturnType<typeof setTimeout>;
+
   constructor() {
+    this.checkDay();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.midnight));
     // Refresh read screens on navigation while keeping an open transaction draft intact.
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationEnd && !event.urlAfterRedirects.startsWith('/transactions/')
@@ -41,5 +45,11 @@ export class Shell {
     });
   }
 
-  checkDay() { this.ledger.today.set(localDate()); }
+  checkDay() {
+    const now = new Date();
+    if (this.ledger.today() !== localDate(now)) this.ledger.refresh();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    clearTimeout(this.midnight);
+    this.midnight = setTimeout(() => this.checkDay(), tomorrow.getTime() - now.getTime());
+  }
 }

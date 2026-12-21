@@ -20,16 +20,16 @@
       }
     </div>
     <div class="hero">
-      <p class="sub">{{ t.balance }}</p>
-      <p class="balance">{{ money(view.balance, view.currency, true) }}</p>
+      <p class="sub">{{ ledger.future() ? t.projectedBalance : t.balance }}</p>
+      <p class="balance">{{ money(ledger.balance(), view.currency, true) }}</p>
       @if (!view.wallet && view.totals.size > 1) {
         <button class="link" (click)="picker.open()">{{ t.reportCurrency }} · {{ view.currency }}<app-icon name="down" [size]="16" /></button>
       }
     </div>
     <app-period-tabs />
   </header>
-  <div id="month-panel" role="tabpanel" [attr.aria-labelledby]="'month-' + ledger.month()" [attr.aria-busy]="ledger.loadingMonth()">
-    @if (ledger.loadingMonth()) {
+  <div id="period-panel" role="tabpanel" [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+    @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
     } @else {
       @if (view.report; as report) {
@@ -74,9 +74,9 @@
         } @empty {
           <section class="empty">
             <span class="emblem"><app-icon [name]="filter() ? 'search' : 'list'" [size]="28" /></span>
-            <h2>{{ filter() ? t.noMatches : ledger.month() === ledger.currentMonth() ? t.empty : t.emptyMonth }}</h2>
+            <h2>{{ filter() ? t.noMatches : ledger.future() ? t.emptyFuture : ledger.period() === ledger.currentMonth() ? t.empty : t.emptyMonth }}</h2>
             @if (!filter()) {
-              @if (ledger.month() === ledger.currentMonth()) { <p>{{ t.emptyHelp }}</p> }
+              @if (ledger.period() === ledger.currentMonth()) { <p>{{ t.emptyHelp }}</p> }
               <a class="link" routerLink="/transactions/new">{{ t.addTransaction }}</a>
             }
           </section>

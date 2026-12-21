@@ -51,7 +51,7 @@ export class Editor {
     walletId: this.original?.walletId ?? this.initialWallet?.id ?? '',
     amount: [this.original ? money(this.original.amountMinor, this.original.currency) : '', Validators.required],
     note: this.original?.note ?? '',
-    date: [this.original?.localDate ?? this.ledger.today(), Validators.required],
+    date: [this.original?.localDate ?? (this.ledger.future() ? this.ledger.range().from : this.ledger.today()), Validators.required],
     excluded: this.original?.includeInReports === false,
   });
   readonly fields = this.form.controls;

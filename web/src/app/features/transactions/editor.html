@@ -49,7 +49,7 @@
           <button type="button" class="circle" [attr.aria-label]="t.nextDay" (click)="changeDate(1)"><app-icon name="right" [size]="18" /></button>
         </div>
         @if (submitted() && fields.date.invalid) { <p role="alert" class="error">{{ t.dateRequired }}</p> }
-        @if (date() && !date().startsWith(ledger.month())) { <p class="sub warning">{{ t.otherMonth }}</p> }
+        @if (date() && !ledger.contains(date())) { <p class="sub warning">{{ t.otherPeriod }}</p> }
       </section>
       <label class="row card exclude">
         <input type="checkbox" formControlName="excluded" />

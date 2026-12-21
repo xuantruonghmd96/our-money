@@ -25,13 +25,13 @@ describe('OpenAPI client', () => {
   });
 
   it('reads empty-wallet aggregates and large balances exactly', async () => {
-    const results = firstValueFrom(api.listWallets());
-    http.expectOne('/api/v1/wallets').flush('[{"balanceMinor":0.0},{"balanceMinor":9223372036854775808}]');
-    expect((await results).map(w => w.balanceMinor)).toEqual([0n, 9223372036854775808n]);
+    const results = firstValueFrom(api.listWallets({ asOf: '2026-12-21' }));
+    http.expectOne('/api/v1/wallets?asOf=2026-12-21').flush('[{"balanceMinor":0.0,"projectedBalanceMinor":9223372036854775808}]');
+    expect((await results)[0]).toEqual({ balanceMinor: 0n, projectedBalanceMinor: 9223372036854775808n });
   });
 
   it('rejects fractional minor units', async () => {
-    const results = firstValueFrom(api.listWallets());
+    const results = firstValueFrom(api.listWallets({}));
     http.expectOne('/api/v1/wallets').flush('[{"balanceMinor":3.1}]');
     await expect(results).rejects.toThrow();
   });

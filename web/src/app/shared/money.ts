@@ -30,9 +30,9 @@ export function money(minor: bigint, currency: string, showUnit = false, signed 
   return sign + whole + fraction + unit;
 }
 
-export function balances(wallets: Wallet[]): Map<string, bigint> {
+export function balances(wallets: Wallet[], field: 'balanceMinor' | 'projectedBalanceMinor' = 'balanceMinor'): Map<string, bigint> {
   const sums = new Map<string, bigint>();
-  for (const w of wallets) sums.set(w.currency, (sums.get(w.currency) ?? 0n) + w.balanceMinor);
+  for (const w of wallets) sums.set(w.currency, (sums.get(w.currency) ?? 0n) + w[field]);
   return sums;
 }
 
