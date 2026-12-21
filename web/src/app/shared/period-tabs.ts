@@ -37,7 +37,7 @@ export class PeriodTabs {
       const key = this.key(index);
       const offset = index - this.current();
       const label = offset === 1 ? en.future : offset === 0 ? en.thisMonth :
-        offset === -1 ? en.lastMonth : key.slice(5) + '/' + key.slice(0, 4);
+        offset === -1 ? en.lastMonth : null;
       return { index, key, label };
     });
   });

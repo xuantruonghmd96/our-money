@@ -1,12 +1,16 @@
-:host { display: block; position: relative; background: var(--surface); padding-inline: 28px;
+:host { display: block; position: relative; background: var(--surface); container: periods / inline-size; font-size: .8125rem;
   box-shadow: inset 0 -1px var(--divider-strong); }
-[role=tablist] { position: relative; height: 44px; overflow: auto hidden; overscroll-behavior-x: contain;
+[role=tablist] { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: 28px;
+  overflow: auto hidden; overscroll-behavior-x: contain;
   scrollbar-width: none; scroll-snap-type: x proximity; }
+/* One shared row grows to fit the tallest label without changing the three equal slots. */
+[role=tablist]::before, [role=tab] { grid-area: 1 / 1; }
 /* Leave one slot at each end so even the first and last months can be centered. */
 [role=tablist]::before { content: ''; display: block; width: calc(100% * (var(--last) + 3) / 3); height: 1px; }
-[role=tab] { position: absolute; top: 0; left: calc(100% * (var(--index) + 1) / 3); width: calc(100% / 3);
-  height: 44px; scroll-snap-align: center; color: var(--muted); font-size: 13px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+[role=tab] { position: relative; left: calc(100% * (var(--index) + 1) / 3); width: calc(100% / 3);
+  min-height: 44px; padding-block: 5px; scroll-snap-align: center; color: var(--muted); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .4px; line-height: 1.2; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; }
 [role=tab][aria-selected=true] { color: var(--text); }
 [role=tab][aria-selected=true]::after { content: ''; position: absolute; inset: auto 22% 0; height: 3px;
   border-radius: 3px 3px 0 0; background: var(--accent); }
@@ -14,6 +18,14 @@
   place-items: center; border-radius: 50%; background: var(--text); color: var(--surface);
   box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 25%, transparent); }
 @media (max-width: 359px) {
-  [role=tab] { font-size: 12px; letter-spacing: .1px; }
+  :host { font-size: .75rem; }
+  [role=tab] { letter-spacing: .1px; }
   .jump { right: 0; }
+}
+/* Keep the same total gutter so showing the jump button never changes the scroll offset. */
+@container periods (width < calc(176px + 21ch)) {
+  [role=tablist]:has(+ .jump) { margin-inline: 8px 48px; }
+}
+@container periods (width < calc(56px + 20ch)) {
+  [role=tab] { text-transform: none; letter-spacing: normal; }
 }

@@ -18,6 +18,39 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('No transactions this month')).toBeVisible();
 });
 
+test('large text: periods and bottom navigation fit without clipping labels', async ({ page }) => {
+  const nav = page.getByRole('navigation');
+  const tabs = page.getByRole('tablist');
+  const current = page.getByRole('tab', { name: /this month/i });
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  await page.evaluate(() => document.fonts.ready);
+  await expect(current).toHaveCSS('font-size', '26px');
+  await expect(nav).toHaveCSS('font-size', '22px');
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expect(current).toBeInViewport();
+    await expect(nav).toBeInViewport({ ratio: 1 });
+    for (const controls of [nav, tabs, page.getByRole('button', { name: 'Choose wallet' })]) {
+      const clipped = await controls.evaluate(bar => Array.from(bar.children)
+        .filter(item => item.scrollWidth > item.clientWidth || item.scrollHeight > item.clientHeight)
+        .map(item => item.textContent?.trim()));
+      expect.soft(clipped).toEqual([]);
+    }
+    expect.soft(await nav.evaluate(bar => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+  }
+
+  await nav.getByRole('link', { name: 'Report' }).tap();
+  await page.getByRole('tab', { name: '09/2025' }).tap();
+  const jump = page.getByRole('button', { name: 'Jump to this month' });
+  const next = page.getByRole('tab', { name: '10/2025' });
+  await expect(next).toBeInViewport({ ratio: 0.98 });
+  const bounds = (await next.boundingBox())!;
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual((await jump.boundingBox())!.x);
+  await jump.tap();
+  await expect(current).toHaveAttribute('aria-selected', 'true');
+});
+
 test('browse months without fetching, then select the same period on either screen', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const tabs = page.getByRole('tablist', { name: 'Period' });

@@ -4,7 +4,11 @@
     <button type="button" role="tab" [id]="'period-' + tab.key" [style.--index]="tab.index"
       [attr.aria-selected]="selected() === tab.index" [tabIndex]="selected() === tab.index ? 0 : -1"
       aria-controls="period-panel" (click)="select(tab.index)" (keydown)="navigate($event, tab.index)">
-      {{ tab.label }}
+      @if (tab.label) {
+        {{ tab.label }}
+      } @else {
+        {{ tab.key.slice(5) }}/<wbr>{{ tab.key.slice(0, 4) }}
+      }
     </button>
   }
 </div>
