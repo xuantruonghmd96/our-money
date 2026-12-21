@@ -13,7 +13,7 @@ namespace OurMoney.Api.Migrations
 {
     [DbContext(typeof(MoneyDbContext))]
     [Migration("20261217022807_init-database-user-wallet-category-transaction")]
-    partial class initdatabaseuserwalletcategorytransaction
+    partial class InitDatabaseUserWalletCategoryTransaction
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

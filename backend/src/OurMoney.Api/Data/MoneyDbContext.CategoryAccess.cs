@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace OurMoney.Api.Data;
 
+public sealed class CategoryReferenceException()
+    : InvalidOperationException("A transaction references an unavailable category.");
+
 public sealed partial class MoneyDbContext
 {
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -10,7 +13,7 @@ public sealed partial class MoneyDbContext
         if ((references.Length > 0 && Categories.Count(c => references.Contains(c.Id)) != references.Length)
             || (deletions.Length > 0 && LiveReferences(deletions).Any()))
         {
-            throw new InvalidOperationException("A transaction references an unavailable category.");
+            throw new CategoryReferenceException();
         }
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -21,7 +24,7 @@ public sealed partial class MoneyDbContext
         if ((references.Length > 0 && await Categories.CountAsync(c => references.Contains(c.Id), cancellationToken) != references.Length)
             || (deletions.Length > 0 && await LiveReferences(deletions).AnyAsync(cancellationToken)))
         {
-            throw new InvalidOperationException("A transaction references an unavailable category.");
+            throw new CategoryReferenceException();
         }
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -75,7 +78,7 @@ public sealed partial class MoneyDbContext
             {
                 if (references.Contains(category.Id))
                 {
-                    throw new InvalidOperationException("A transaction references an unavailable category.");
+                    throw new CategoryReferenceException();
                 }
                 deletions.Add(category.Id);
             }

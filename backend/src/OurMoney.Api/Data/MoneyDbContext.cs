@@ -13,6 +13,8 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
 
+    internal Guid OwnerId => CurrentOwnerId ?? throw new InvalidOperationException("An authenticated account is required.");
+
     private Guid? CurrentOwnerId =>
         http.HttpContext?.User is { Identity.IsAuthenticated: true } user &&
         Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
@@ -40,7 +42,6 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         users.Property(u => u.LockoutEnd).HasColumnName("lockout_end");
         users.Property(u => u.LockoutEnabled).HasColumnName("lockout_enabled");
         users.Property(u => u.AccessFailedCount).HasColumnName("access_failed_count");
-        users.Property(u => u.IsDeleted).IsConcurrencyToken();
         users.HasIndex(u => u.NormalizedEmail).IsUnique().HasDatabaseName("ux_users_normalized_email");
         users.HasIndex(u => u.NormalizedUserName).IsUnique().HasDatabaseName("ux_users_normalized_user_name");
 
@@ -83,6 +84,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         transactions.Property(x => x.LastEditedBy).HasColumnName("last_edited_by");
         transactions.ToTable(t => t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0"));
         transactions.HasIndex(x => new { x.OwnerId, x.LocalDate });
+        transactions.HasIndex(x => new { x.OwnerId, x.WalletId, x.LocalDate });
         transactions.HasQueryFilter("VisibleWallet", x => !x.Wallet.IsDeleted);
 
         // Wallets always belong to the transaction owner. A category can also be global.
@@ -103,7 +105,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         row.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
         row.Property(x => x.ClientUpdatedAt).HasColumnName("client_updated_at");
         row.Property(x => x.UpdatedAt).HasColumnName("updated_at").ValueGeneratedOnAddOrUpdate();
-        row.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+        row.Property(x => x.IsDeleted).HasColumnName("is_deleted").IsConcurrencyToken();
         row.HasIndex(x => x.UpdatedAt);
         row.HasQueryFilter("Live", x => !x.IsDeleted);
         return row;

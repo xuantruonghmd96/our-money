@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update=".env.runsettings" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Include="../../../shared/fixtures/reports/*.json" Link="Reports/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/OurMoney.Api/OurMoney.Api.csproj" />
