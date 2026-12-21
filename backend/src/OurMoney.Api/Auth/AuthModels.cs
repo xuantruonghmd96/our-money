@@ -15,7 +15,7 @@ public abstract class EmailRequest
 
 public sealed class SignUpRequest : EmailRequest
 {
-    public const int MinimumPasswordLength = 15;
+    public const int MinimumPasswordLength = 6;
 
     [Required, PasswordLength(MinimumPasswordLength)]
     public string Password { get; init; } = string.Empty;

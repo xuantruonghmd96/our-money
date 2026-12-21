@@ -1,0 +1,19 @@
+:host { display: block; position: relative; background: var(--surface); padding-inline: 28px;
+  box-shadow: inset 0 -1px var(--divider-strong); }
+[role=tablist] { position: relative; height: 44px; overflow: auto hidden; overscroll-behavior-x: contain;
+  scrollbar-width: none; scroll-snap-type: x proximity; }
+/* Leave one slot at each end so even the first and last months can be centered. */
+[role=tablist]::before { content: ''; display: block; width: calc(100% * (var(--last) + 3) / 3); height: 1px; }
+[role=tab] { position: absolute; top: 0; left: calc(100% * (var(--index) + 1) / 3); width: calc(100% / 3);
+  height: 44px; scroll-snap-align: center; color: var(--muted); font-size: 13px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+[role=tab][aria-selected=true] { color: var(--text); }
+[role=tab][aria-selected=true]::after { content: ''; position: absolute; inset: auto 22% 0; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--accent); }
+.jump { position: absolute; right: 4px; bottom: -8px; width: 44px; height: 44px; display: grid;
+  place-items: center; border-radius: 50%; background: var(--text); color: var(--surface);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 25%, transparent); }
+@media (max-width: 359px) {
+  [role=tab] { font-size: 12px; letter-spacing: .1px; }
+  .jump { right: 0; }
+}

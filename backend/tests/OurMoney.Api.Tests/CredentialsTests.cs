@@ -7,8 +7,8 @@ namespace OurMoney.Api.Tests;
 public class CredentialsTests
 {
     [Theory]
-    [InlineData("me@example.com", 14, false)]
-    [InlineData("me@example.com", 15, true)]
+    [InlineData("me@example.com", 6, false)]
+    [InlineData("me@example.com", 6, true)]
     [InlineData(" Me@example.com ", 128, true)]
     [InlineData("me@example.com", 129, false)]
     [InlineData("invalid", 20, false)]

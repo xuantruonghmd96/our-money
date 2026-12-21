@@ -1,0 +1,15 @@
+<div #strip role="tablist" [attr.aria-label]="t.period" [style.--last]="current() + 1"
+  (scroll)="browse()" (wheel)="wheel($event)">
+  @for (tab of tabs(); track tab.index) {
+    <button type="button" role="tab" [id]="'month-' + tab.key" [style.--index]="tab.index"
+      [attr.aria-selected]="selected() === tab.index" [tabIndex]="selected() === tab.index ? 0 : -1"
+      aria-controls="month-panel" (click)="select(tab.index)" (keydown)="navigate($event, tab.index)">
+      {{ tab.label }}
+    </button>
+  }
+</div>
+@if (center() < current() - 2) {
+  <button type="button" class="jump" [attr.aria-label]="t.jumpToMonth" [title]="t.jumpToMonth" (click)="jumpToCurrent()">
+    <app-icon name="jump" [size]="20" />
+  </button>
+}

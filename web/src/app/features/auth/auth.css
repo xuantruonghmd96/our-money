@@ -1,0 +1,31 @@
+.auth { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 100dvh; background: var(--surface); }
+section { width: 100%; max-width: 440px; padding: 28px 24px 24px; text-align: center; }
+.brand { display: flex; align-items: center; justify-content: center; font-weight: 600; gap: 9px; font-size: 20px; letter-spacing: -.6px; }
+.brand span { display: grid; place-items: center; width: 34px; height: 34px; background: var(--accent); color: var(--on-accent); border-radius: 11px; }
+.art {
+  --deep: color-mix(in srgb, var(--accent) 48%, var(--text));
+  --gold: color-mix(in hsl, var(--cat-orange) 76%, var(--on-accent));
+  --mint: color-mix(in srgb, var(--accent) 37%, var(--selected));
+  display: block; width: min(83%, 270px); margin: 24px auto 20px;
+}
+h1 { font-size: 28px; letter-spacing: -.8px; }
+p.muted { margin-top: 7px; font-size: 14px; }
+form { text-align: left; display: grid; gap: 18px; margin: 28px 0 12px; }
+.control { display: flex; align-items: center; gap: 10px; color: var(--muted); padding-right: 4px; }
+.control input { flex: 1; height: 100%; color: var(--text); outline: none; }
+.primary { margin-top: 5px; }
+.switch { font-size: 14px; }
+.switch a { margin-left: 3px; }
+@media (min-width: 540px) {
+  .auth { background: none; padding-block: 28px; }
+  section { border-radius: 24px; padding: 32px 36px 22px; background: var(--surface); border: 1px solid var(--divider-strong);
+    box-shadow: 0 12px 44px color-mix(in srgb, var(--text) 5%, transparent); }
+}
+@media (max-height: 700px) {
+  .art { width: 180px; margin: 12px auto; }
+  form { margin-top: 18px; }
+}
+@media (max-width: 359px) {
+  section { padding-inline: 18px; }
+  h1 { font-size: 25px; }
+}

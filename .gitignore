@@ -46,6 +46,7 @@ node_modules/
 .angular/
 /web/dist/
 /web/coverage/
+/web/test-results/
 /web/out-tsc/
 /web/tmp/
 .eslintcache

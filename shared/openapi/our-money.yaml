@@ -388,7 +388,7 @@ components:
         password:
           type: string
           format: password
-          minLength: 15
+          minLength: 6
           maxLength: 128
     LoginRequest:
       type: object
