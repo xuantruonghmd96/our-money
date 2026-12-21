@@ -1,5 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+
+async function expectTextContrast(control: Locator) {
+  const ratio = await control.evaluate(element => {
+    // These light-theme controls use opaque sRGB text and backgrounds.
+    function luminance(color: string) {
+      const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+      if (!rgb) throw new Error(`Expected opaque RGB, got ${color}`);
+      const [r, g, b] = rgb.slice(1).map(channel => {
+        const value = Number(channel) / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const style = getComputedStyle(element);
+    const text = luminance(style.color);
+    const background = luminance(style.backgroundColor);
+    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+  });
+  expect.soft(ratio, control.toString()).toBeGreaterThanOrEqual(4.5);
+}
 
 test('sign up, create a wallet, record five entries, reload and verify reports', async ({ page }, info) => {
   const errors: string[] = [];
@@ -43,7 +63,12 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
     await expect(dialog).toBeHidden();
     await page.getByLabel('Note').fill(note);
     if (excluded) await page.getByRole('checkbox').check();
-    if (note === 'Lunch') await capture('entry');
+    if (note === 'Lunch') {
+      await expectTextContrast(button('Expense'));
+      await expectTextContrast(page.locator('.date-label'));
+      await expectTextContrast(page.locator('.chip'));
+      await capture('entry');
+    }
     await button('Save').click();
     await expect(page.getByText(note, { exact: false })).toBeVisible();
   }
@@ -64,6 +89,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await capture('report');
   await button('Income').click();
   await expect(page.locator('.ring')).toHaveText('4,000,000,001');
+  await expectTextContrast(button('Income'));
   await page.getByRole('link', { name: 'Back' }).click();
   await page.getByRole('link', { name: 'Wallets' }).click();
   await expect(page.locator('.balance')).toHaveText('3,999,056,001 ₫');
