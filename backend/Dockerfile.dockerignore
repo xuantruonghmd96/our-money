@@ -1,0 +1,12 @@
+**
+!global.json
+!backend/
+!backend/src/
+!backend/src/OurMoney.Api/
+!backend/src/OurMoney.Api/**
+backend/src/OurMoney.Api/bin/
+backend/src/OurMoney.Api/obj/
+**/.env*
+!shared/
+!shared/openapi/
+!shared/openapi/our-money.yaml
