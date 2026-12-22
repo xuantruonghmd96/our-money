@@ -15,7 +15,7 @@ using Xunit;
 
 namespace OurMoney.Api.Tests;
 
-public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
+public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private const string Password = "a long test passphrase";
     private const string Signup = "/api/v1/auth/signup";
@@ -113,11 +113,10 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             SELECT table_name || ':' || is_nullable AS "Value"
             FROM information_schema.columns
             WHERE table_schema = current_schema() AND column_name = 'owner_id'
-                AND table_name IN ('users', 'wallets', 'categories', 'transactions')
             ORDER BY table_name
             """).ToListAsync();
 
-        Assert.Equal(["categories:YES", "transactions:NO", "wallets:NO"], owners);
+        Assert.Equal(["categories:YES", "category_wallets:NO", "events:NO", "participants:NO", "transactions:NO", "wallets:NO"], owners);
     }
 
     [Fact]
@@ -150,15 +149,40 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(await setup.Categories.ToListAsync());
         var categories = await setup.Categories.IgnoreQueryFilters(["Owner"])
             .Where(c => c.SystemKey != null).OrderBy(c => c.SystemKey).ToListAsync();
-        Assert.Equal([
-            "expense.lost", "expense.other", "expense.sent_money", "expense.withdraw",
-            "income.deposit", "income.other", "income.profit", "income.received_money"
-        ], categories.Select(c => c.SystemKey));
+        Assert.Equal(69, categories.Count(c => c.Type == "expense"));
+        Assert.Equal(9, categories.Count(c => c.Type == "income"));
+        Assert.Equal(4, categories.Count(c => c.Type == "debt"));
+        Assert.Equal(54, categories.Count(c => c.ParentId is not null));
+        var byKey = categories.ToDictionary(c => c.SystemKey!);
+        Assert.Contains("expense.transport.vehicle_wash", byKey.Keys);
+        Assert.Contains("expense.bills_and_utilities.house_rental", byKey.Keys);
+        Assert.Contains("income.side_work", byKey.Keys);
         Assert.All(categories, category =>
         {
             Assert.Null(category.OwnerId);
             Assert.Null(category.Name);
             Assert.StartsWith(category.Type + ".", category.SystemKey);
+            var segments = category.SystemKey!.Split('.');
+            if (segments.Length == 3)
+            {
+                Assert.Equal("expense", category.Type);
+                var parent = byKey[string.Join('.', segments[..2])];
+                Assert.Equal(parent.Id, category.ParentId);
+                Assert.Null(parent.ParentId);
+            }
+            else
+            {
+                Assert.Equal(2, segments.Length);
+                Assert.Null(category.ParentId);
+            }
+            Assert.Equal(category.SystemKey switch
+            {
+                "debt.borrow" or "debt.collect" => "inflow",
+                "debt.lend" or "debt.repay" => "outflow",
+                _ => null
+            }, category.DebtDirection);
+            Assert.True(category.AppliesToAllWallets);
+            Assert.False(category.IsDeleted);
             Assert.Equal(7, category.Id.Version);
             Assert.NotEqual(default, category.UpdatedAt);
         });
@@ -220,12 +244,12 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         };
         db.Categories.Add(category);
         await db.SaveChangesAsync();
-        Assert.Equal(9, await db.Categories.CountAsync());
+        Assert.Equal(83, await db.Categories.CountAsync());
         category.Name = "Dinner";
         await db.SaveChangesAsync();
         category.IsDeleted = true;
         await db.SaveChangesAsync();
-        Assert.Equal(8, await db.Categories.CountAsync());
+        Assert.Equal(82, await db.Categories.CountAsync());
         Assert.False(await db.Categories.AnyAsync(c => c.Id == category.Id));
         Assert.Equal("Dinner", await db.Categories.IgnoreQueryFilters(["Live"])
             .Where(c => c.Id == category.Id).Select(c => c.Name).SingleAsync());

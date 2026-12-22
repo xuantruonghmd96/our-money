@@ -32,7 +32,7 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
         var walletId = request.WalletId!.Value;
         var categoryId = request.CategoryId!.Value;
         if (!await db.Wallets.AnyAsync(w => w.Id == walletId, ct)
-            || !await db.Categories.AnyAsync(c => c.Id == categoryId, ct))
+            || !await db.IncomeAndExpenseCategories().AnyAsync(c => c.Id == categoryId, ct))
         {
             return null;
         }
@@ -74,7 +74,11 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
         }
 
         transaction.Note = request.Note;
-        transaction.IncludeInReports = request.IncludeInReports ?? transaction.IncludeInReports;
+        if (request.IncludeInReports is bool include && include != transaction.IncludeInReports)
+        {
+            transaction.IncludeInReports = include;
+            transaction.ReportFlagOverridden = true;
+        }
         await db.SaveChangesAsync(ct);
         return await GetAsync(transaction.Id, ct);
     }

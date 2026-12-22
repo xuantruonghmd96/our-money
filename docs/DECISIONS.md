@@ -58,3 +58,17 @@
 - Registration defaults to enabled. Closing it blocks new password and Google accounts. Existing users can still sign in, verify, link and recover their accounts. Each authentication POST allows 10 requests per remote IP per minute per API instance by default.
 - The web app keeps the 15-minute bearer ticket in memory and only an account ID in local storage. The API stores a hash of the opaque refresh credential and rotates it in a Secure, HttpOnly, SameSite=Strict cookie on each refresh. The rolling lifetime is 90 days. Logout revokes the current session. Password reset invalidates all sessions through the Identity security stamp. M0 bearer tickets require a fresh login.
 - The approved M0 sign-in layout, shared tokens and custom controls cover the missing verification and recovery designs. Public sign-in settings come from `GET /api/v1/auth/options` so client and server use the same Google client ID and registration switch.
+
+## M1 package 1.2 — Core data model
+
+- Account defaults are VND, Monday and English, matching the web defaults and Settings design. Weekdays use `DayOfWeek` numbering with Sunday as zero. Wallets and categories may omit an icon to preserve existing rows. Icons and participant avatars use text identifiers.
+- Categories apply to all wallets by default. A custom category can select individual wallets through owned, soft-deletable `category_wallets` rows. Only one live assignment per pair is allowed. A parent must be a visible root of the same type. PostgreSQL checks the parent owner and depth because a shared parent has no owner ID.
+- Lend and Repay decrease the wallet balance. Borrow and Collect increase it. The income and expense API keeps its existing contract until debt transactions arrive in package 1.5.
+- The outgoing transfer transaction holds the unique reference to the incoming transaction and the optional destination-per-source rate as `numeric(28,16)`. This allows both rows to be inserted without a circular dependency. The transfer-fee decision remains open.
+- Existing report exclusions count as manual overrides because the prototype defaulted to inclusion. Event, participant and transfer references include the transaction owner and survive soft deletion.
+
+## System category catalog
+
+- Seed 69 expense, nine income and four debt categories. System categories apply to every wallet and are locked. Expense child keys begin with their parent key. The seeder resolves those keys to row IDs and adds missing categories after the hierarchy migration. Existing system keys, row IDs and transaction references are preserved.
+- The approved Vietnamese mappings are Tiền chuyển đi (`expense.sent_money`), Rút tiền (`expense.withdraw`), Lỗ (`expense.lost`), Các chi phí Khác (`expense.other`), Tiền chuyển đến (`income.received_money`), Gửi tiền (`income.deposit`), Lời (`income.profit`) and Thu nhập khác (`income.other`). Rửa Xe maps to `expense.transport.vehicle_wash`, Thuê nhà to `expense.bills_and_utilities.house_rental` and Làm Thêm to `income.side_work`.
+- Restoring the earlier root-only constraint after seeding fails while shared child rows exist. This preserves category IDs, hierarchy and transaction references during an attempted downgrade.

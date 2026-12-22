@@ -93,9 +93,23 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AppliesToAllWallets")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("applies_to_all_wallets");
+
                     b.Property<DateTime>("ClientUpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("client_updated_at");
+
+                    b.Property<string>("DebtDirection")
+                        .HasColumnType("text")
+                        .HasColumnName("debt_direction");
+
+                    b.Property<string>("Icon")
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
 
                     b.Property<bool>("IsDeleted")
                         .IsConcurrencyToken()
@@ -110,6 +124,10 @@ namespace OurMoney.Api.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
 
                     b.Property<string>("SystemKey")
                         .HasColumnType("text")
@@ -129,6 +147,8 @@ namespace OurMoney.Api.Migrations
 
                     b.HasIndex("OwnerId");
 
+                    b.HasIndex("ParentId");
+
                     b.HasIndex("SystemKey")
                         .IsUnique()
                         .HasFilter("system_key IS NOT NULL");
@@ -139,9 +159,167 @@ namespace OurMoney.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_categories_label", "(owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL AND btrim(name) <> '') OR (owner_id IS NULL AND system_key IS NOT NULL AND btrim(system_key) <> '' AND name IS NULL AND NOT is_deleted)");
 
-                            t.HasCheckConstraint("ck_categories_type", "type IN ('income', 'expense')");
+                            t.HasCheckConstraint("ck_categories_system_scope", "owner_id IS NOT NULL OR (applies_to_all_wallets AND (parent_id IS NULL OR type IN ('income', 'expense')))");
+
+                            t.HasCheckConstraint("ck_categories_type", "(type IN ('income', 'expense') AND debt_direction IS NULL) OR\n(type = 'debt' AND owner_id IS NULL AND debt_direction IS NOT NULL AND (\n    (system_key IN ('debt.lend', 'debt.repay') AND debt_direction = 'outflow') OR\n    (system_key IN ('debt.collect', 'debt.borrow') AND debt_direction = 'inflow')))");
 
                             t.HasCheckConstraint("ck_categories_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
+                        });
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.CategoryWallet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("ClientUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_updated_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("CategoryId", "WalletId")
+                        .IsUnique()
+                        .HasFilter("NOT is_deleted");
+
+                    b.HasIndex("OwnerId", "WalletId");
+
+                    b.ToTable("category_wallets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_category_wallets_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
+                        });
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.Event", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("ClientUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_updated_at");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.ToTable("events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_events_dates", "start_date <= end_date");
+
+                            t.HasCheckConstraint("ck_events_label", "btrim(name) <> '' AND btrim(icon) <> ''");
+
+                            t.HasCheckConstraint("ck_events_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
+                        });
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.Participant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Avatar")
+                        .HasColumnType("text")
+                        .HasColumnName("avatar");
+
+                    b.Property<DateTime>("ClientUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_updated_at");
+
+                    b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.ToTable("participants", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_participants_name", "btrim(name) <> ''");
+
+                            t.HasCheckConstraint("ck_participants_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
                         });
                 });
 
@@ -209,6 +387,10 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<Guid?>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
                     b.Property<bool>("IncludeInReports")
                         .HasColumnType("boolean")
                         .HasColumnName("include_in_reports");
@@ -238,6 +420,25 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<Guid?>("ParticipantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participant_id");
+
+                    b.Property<bool>("ReportFlagOverridden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("report_flag_overridden");
+
+                    b.Property<Guid?>("TransferDestinationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_destination_id");
+
+                    b.Property<decimal?>("TransferRate")
+                        .HasPrecision(28, 16)
+                        .HasColumnType("numeric(28,16)")
+                        .HasColumnName("transfer_rate");
+
                     b.Property<DateTime>("UpdatedAt")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("timestamp with time zone")
@@ -257,13 +458,26 @@ namespace OurMoney.Api.Migrations
 
                     b.HasIndex("UpdatedAt");
 
+                    b.HasIndex("OwnerId", "EventId");
+
                     b.HasIndex("OwnerId", "LocalDate");
+
+                    b.HasIndex("OwnerId", "TransferDestinationId")
+                        .IsUnique()
+                        .HasFilter("transfer_destination_id IS NOT NULL");
+
+                    b.HasIndex("OwnerId", "ParticipantId", "LocalDate")
+                        .HasFilter("participant_id IS NOT NULL");
 
                     b.HasIndex("OwnerId", "WalletId", "LocalDate");
 
                     b.ToTable("transactions", null, t =>
                         {
                             t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0");
+
+                            t.HasCheckConstraint("ck_transactions_destination", "transfer_destination_id <> id");
+
+                            t.HasCheckConstraint("ck_transactions_rate", "transfer_rate IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_rate > 0 AND transfer_rate <> 'NaN')");
 
                             t.HasCheckConstraint("ck_transactions_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
                         });
@@ -279,6 +493,14 @@ namespace OurMoney.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer")
                         .HasColumnName("access_failed_count");
+
+                    b.Property<string>("BaseCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("VND")
+                        .HasColumnName("base_currency");
 
                     b.Property<DateTime>("ClientUpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -303,6 +525,13 @@ namespace OurMoney.Api.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("en")
+                        .HasColumnName("language");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean")
@@ -355,6 +584,12 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("user_name");
 
+                    b.Property<int>("WeekStartsOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("week_starts_on");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
@@ -369,7 +604,13 @@ namespace OurMoney.Api.Migrations
 
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_base_currency", "base_currency ~ '^[A-Z]{3}$'");
+
+                            t.HasCheckConstraint("ck_users_language", "language IN ('en', 'vi')");
+
                             t.HasCheckConstraint("ck_users_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
+
+                            t.HasCheckConstraint("ck_users_week_starts_on", "week_starts_on BETWEEN 0 AND 6");
                         });
                 });
 
@@ -384,11 +625,25 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("client_updated_at");
 
+                    b.Property<long?>("CreditLimitMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("credit_limit_minor");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<string>("Icon")
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
 
                     b.Property<bool>("IsDeleted")
                         .IsConcurrencyToken()
@@ -420,9 +675,11 @@ namespace OurMoney.Api.Migrations
 
                     b.ToTable("wallets", null, t =>
                         {
+                            t.HasCheckConstraint("ck_wallets_credit_limit", "credit_limit_minor IS NULL OR (type = 'credit' AND credit_limit_minor >= 0)");
+
                             t.HasCheckConstraint("ck_wallets_currency", "currency ~ '^[A-Z]{3}$'");
 
-                            t.HasCheckConstraint("ck_wallets_type", "type = 'regular'");
+                            t.HasCheckConstraint("ck_wallets_type", "type IN ('regular', 'credit')");
 
                             t.HasCheckConstraint("ck_wallets_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
                         });
@@ -461,6 +718,51 @@ namespace OurMoney.Api.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OurMoney.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.CategoryWallet", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OurMoney.Api.Data.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "WalletId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.Event", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.Participant", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OurMoney.Api.Data.RefreshSession", b =>
@@ -497,6 +799,24 @@ namespace OurMoney.Api.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("OurMoney.Api.Data.Event", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "EventId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OurMoney.Api.Data.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "ParticipantId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OurMoney.Api.Data.Transaction", null)
+                        .WithOne()
+                        .HasForeignKey("OurMoney.Api.Data.Transaction", "OwnerId", "TransferDestinationId")
+                        .HasPrincipalKey("OurMoney.Api.Data.Transaction", "OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("OurMoney.Api.Data.Wallet", "Wallet")
                         .WithMany()

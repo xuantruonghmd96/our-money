@@ -21,6 +21,9 @@ public abstract class OwnedRow : IBaseRow
 
 public sealed class User : IdentityUser<Guid>, IBaseRow
 {
+    public string BaseCurrency { get; set; } = "VND";
+    public DayOfWeek WeekStartsOn { get; set; } = DayOfWeek.Monday;
+    public string Language { get; set; } = "en";
     public DateTime ClientUpdatedAt { get; set; }
     public DateTime UpdatedAt { get; private set; }
     public bool IsDeleted { get; set; }
@@ -31,6 +34,9 @@ public sealed class Wallet : OwnedRow
     public required string Name { get; set; }
     public string Type { get; init; } = "regular";
     public required string Currency { get; init; }
+    public long? CreditLimitMinor { get; set; }
+    public string? Icon { get; set; }
+    public bool IsArchived { get; set; }
 }
 
 public sealed class Category : OwnedRow
@@ -38,6 +44,31 @@ public sealed class Category : OwnedRow
     public required string Type { get; init; }
     public string? SystemKey { get; init; }
     public string? Name { get; set; }
+    public string? Icon { get; set; }
+    public Guid? ParentId { get; set; }
+    public bool AppliesToAllWallets { get; set; } = true;
+    public string? DebtDirection { get; init; }
+}
+
+public sealed class CategoryWallet : OwnedRow
+{
+    public required Guid CategoryId { get; init; }
+    public required Guid WalletId { get; init; }
+}
+
+public sealed class Event : OwnedRow
+{
+    public required string Name { get; set; }
+    public required string Icon { get; set; }
+    public DateOnly? StartDate { get; set; }
+    public DateOnly? EndDate { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class Participant : OwnedRow
+{
+    public required string Name { get; set; }
+    public string? Avatar { get; set; }
 }
 
 public sealed class Transaction : OwnedRow
@@ -51,6 +82,11 @@ public sealed class Transaction : OwnedRow
     public required DateOnly LocalDate { get; set; }
     public string? Note { get; set; }
     public bool IncludeInReports { get; set; } = true;
+    public bool ReportFlagOverridden { get; set; }
+    public Guid? EventId { get; set; }
+    public Guid? ParticipantId { get; set; }
+    public Guid? TransferDestinationId { get; set; }
+    public decimal? TransferRate { get; set; }
     public required Guid CreatedBy { get; init; }
     public required Guid LastEditedBy { get; set; }
 }

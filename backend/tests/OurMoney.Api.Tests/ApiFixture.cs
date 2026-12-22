@@ -16,13 +16,14 @@ using Xunit;
 
 namespace OurMoney.Api.Tests;
 
-public sealed class ApiFixture : IAsyncLifetime
+public class ApiFixture : IAsyncLifetime
 {
     private PostgreSqlContainer? container;
     private string connectionString = null!;
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
     public TestMailbox Mail { get; } = new();
     public TestClock Clock { get; } = new();
+    protected virtual string? TargetMigration => null;
 
     public async Task InitializeAsync()
     {
@@ -52,7 +53,7 @@ public sealed class ApiFixture : IAsyncLifetime
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock).AddSingleton<IAuthEmail>(Mail));
         });
         await using var db = OpenDatabase();
-        await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync(TargetMigration);
     }
 
     private static string? GetLocalPostgres()

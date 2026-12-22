@@ -4,25 +4,132 @@ namespace OurMoney.Api.Data;
 
 internal static class SystemCategories
 {
-    private static readonly (string Type, string Key)[] Definitions =
+    private sealed record Definition(string Key, string? DebtDirection = null)
+    {
+        public string Type => Key[..Key.IndexOf('.')];
+
+        public string? ParentKey
+        {
+            get
+            {
+                var separator = Key.LastIndexOf('.');
+                return separator == Key.IndexOf('.') ? null : Key[..separator];
+            }
+        }
+    }
+
+    // Child keys extend their parent's key. Keep each parent before its children.
+    private static readonly Definition[] Definitions =
     [
-        ("expense", "expense.sent_money"),
-        ("expense", "expense.withdraw"),
-        ("expense", "expense.lost"),
-        ("expense", "expense.other"),
-        ("income", "income.received_money"),
-        ("income", "income.deposit"),
-        ("income", "income.profit"),
-        ("income", "income.other")
+        new("expense.sent_money"),
+        new("expense.withdraw"),
+        new("expense.lost"),
+        new("expense.other"),
+
+        new("expense.food_and_drink"),
+        new("expense.food_and_drink.meals"),
+        new("expense.food_and_drink.snacks"),
+
+        new("expense.insurance"),
+        new("expense.insurance.health_insurance"),
+
+        new("expense.investment"),
+        new("expense.investment.lottery_tickets"),
+
+        new("expense.transport"),
+        new("expense.transport.maintenance"),
+        new("expense.transport.vehicle_wash"),
+        new("expense.transport.taxi"),
+        new("expense.transport.oil_change"),
+        new("expense.transport.traffic_fines"),
+        new("expense.transport.fuel"),
+
+        new("expense.family"),
+        new("expense.family.parents"),
+        new("expense.family.children"),
+        new("expense.family.home_repairs"),
+        new("expense.family.pets"),
+
+        new("expense.entertainment"),
+        new("expense.entertainment.food_and_drink"),
+        new("expense.entertainment.coffee"),
+        new("expense.entertainment.parking"),
+        new("expense.entertainment.tickets"),
+        new("expense.entertainment.movies"),
+        new("expense.entertainment.accommodation"),
+        new("expense.entertainment.vehicle_rental"),
+        new("expense.entertainment.games"),
+        new("expense.entertainment.flights"),
+
+        new("expense.education"),
+        new("expense.education.school_supplies"),
+        new("expense.education.courses"),
+        new("expense.education.books"),
+
+        new("expense.bills_and_utilities"),
+        new("expense.bills_and_utilities.monthly_parking"),
+        new("expense.bills_and_utilities.electricity"),
+        new("expense.bills_and_utilities.phone"),
+        new("expense.bills_and_utilities.gas"),
+        new("expense.bills_and_utilities.internet"),
+        new("expense.bills_and_utilities.water"),
+        new("expense.bills_and_utilities.tv"),
+        new("expense.bills_and_utilities.house_rental"),
+
+        new("expense.shopping"),
+        new("expense.shopping.sports_equipment"),
+        new("expense.shopping.footwear"),
+        new("expense.shopping.home_and_living"),
+        new("expense.shopping.software"),
+        new("expense.shopping.accessories"),
+        new("expense.shopping.clothing"),
+        new("expense.shopping.electronics"),
+        new("expense.shopping.vehicles_and_accessories"),
+
+        new("expense.gifts_and_donations"),
+        new("expense.gifts_and_donations.weddings"),
+        new("expense.gifts_and_donations.lucky_money"),
+        new("expense.gifts_and_donations.gifts"),
+        new("expense.gifts_and_donations.funerals"),
+        new("expense.gifts_and_donations.tips"),
+        new("expense.gifts_and_donations.charity"),
+
+        new("expense.health"),
+        new("expense.health.haircuts"),
+        new("expense.health.personal_care"),
+        new("expense.health.laundry"),
+        new("expense.health.medical_care"),
+        new("expense.health.sports"),
+        new("expense.health.medicine"),
+
+        new("income.received_money"),
+        new("income.deposit"),
+        new("income.profit"),
+        new("income.other"),
+        new("income.sales"),
+        new("income.gifts_received"),
+        new("income.side_work"),
+        new("income.salary"),
+        new("income.bonus"),
+
+        new("debt.lend", "outflow"),
+        new("debt.collect", "inflow"),
+        new("debt.borrow", "inflow"),
+        new("debt.repay", "outflow")
     ];
 
     public static bool IsDefined(Category category) =>
-        category.SystemKey != null && Definitions.Contains((category.Type, category.SystemKey));
+        category.SystemKey != null && Definitions.Any(definition =>
+            definition.Key == category.SystemKey && definition.Type == category.Type
+            && definition.DebtDirection == category.DebtDirection
+            && (definition.ParentKey is null) == (category.ParentId is null));
 
-    // EF tooling uses the synchronous hook. Both hooks insert only missing keys.
+    // EF also invokes these hooks when targeting an older migration. That schema
+    // cannot accept inserts from the current category model.
     public static void Seed(DbContext db, bool _)
     {
-        if (AddMissing(db, ExistingKeys(db).ToHashSet()))
+        if (!db.Database.GetPendingMigrations().Any()
+            && AddMissing(db, ExistingCategories(db).ToDictionary(c => c.SystemKey, c => c.Id)))
         {
             db.SaveChanges();
         }
@@ -30,28 +137,41 @@ internal static class SystemCategories
 
     public static async Task SeedAsync(DbContext db, bool _, CancellationToken cancellationToken)
     {
-        if (AddMissing(db, await ExistingKeys(db).ToHashSetAsync(cancellationToken)))
+        if (!(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any()
+            && AddMissing(db, await ExistingCategories(db).ToDictionaryAsync(c => c.SystemKey, c => c.Id, cancellationToken)))
         {
             await db.SaveChangesAsync(cancellationToken);
         }
     }
 
-    private static IQueryable<string> ExistingKeys(DbContext db) =>
+    private static IQueryable<CategoryId> ExistingCategories(DbContext db) =>
         db.Set<Category>().IgnoreQueryFilters(["Owner"])
-            .Where(c => c.OwnerId == null).Select(c => c.SystemKey!);
+            .Where(c => c.OwnerId == null).Select(c => new CategoryId(c.SystemKey!, c.Id));
 
-    private static bool AddMissing(DbContext db, HashSet<string> existing)
+    private sealed record CategoryId(string SystemKey, Guid Id);
+
+    private static bool AddMissing(DbContext db, Dictionary<string, Guid> idsByKey)
     {
         var now = DateTime.UtcNow;
         var added = false;
-        foreach (var (type, key) in Definitions)
+        foreach (var definition in Definitions)
         {
-            if (existing.Contains(key))
+            if (idsByKey.ContainsKey(definition.Key))
             {
                 continue;
             }
 
-            db.Add(new Category { OwnerId = null, Type = type, SystemKey = key, ClientUpdatedAt = now });
+            var category = new Category
+            {
+                Id = Guid.CreateVersion7(),
+                Type = definition.Type,
+                SystemKey = definition.Key,
+                DebtDirection = definition.DebtDirection,
+                ParentId = definition.ParentKey is { } parentKey ? idsByKey[parentKey] : null,
+                ClientUpdatedAt = now
+            };
+            db.Add(category);
+            idsByKey.Add(definition.Key, category.Id);
             added = true;
         }
         return added;
