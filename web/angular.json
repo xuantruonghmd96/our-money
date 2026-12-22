@@ -17,7 +17,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
-            "styles": ["../design/tokens.css", "src/styles.css"],
+            "styles": ["../design/tokens.css", "../design/bottom-nav.css", "src/styles.css"],
             "tsConfig": "tsconfig.app.json"
           },
           "configurations": {

@@ -1,0 +1,41 @@
+<div class="shell-content">
+  @if (ledger.data.error()) {
+    <main class="empty">
+      <p role="alert">{{ message(ledger.data.error()) }}</p>
+      <button class="primary" (click)="ledger.refresh()">{{ t.retry }}</button>
+      <button class="link" (click)="session.signOut()">{{ t.logout }}</button>
+    </main>
+  } @else if (ledger.data.hasValue()) {
+    <router-outlet />
+  } @else {
+    <p class="empty" role="status">{{ t.loading }}</p>
+  }
+</div>
+@if (showNavigation()) {
+  @let wallets = ledger.data.hasValue() ? ledger.view().wallets : undefined;
+  <nav class="bottom-nav" [attr.aria-label]="t.main">
+    <a routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
+      <app-icon name="list" />{{ t.transactions }}
+    </a>
+    <a routerLink="/wallets" routerLinkActive ariaCurrentWhenActive="page">
+      <app-icon name="wallet" />{{ t.wallets }}
+    </a>
+    @if (wallets?.length) {
+      <a class="add" routerLink="/transactions/new" [attr.aria-label]="t.addTransaction">
+        <app-icon name="plus" [size]="32" />
+      </a>
+    } @else {
+      <button type="button" class="add" [disabled]="!wallets" (click)="create.open()"
+        [attr.aria-label]="wallets ? t.addWallet : t.addTransaction">
+        <app-icon name="plus" [size]="32" />
+      </button>
+    }
+    <a routerLink="/report" routerLinkActive ariaCurrentWhenActive="page">
+      <app-icon name="pie" />{{ t.report }}
+    </a>
+    <a routerLink="/account" routerLinkActive ariaCurrentWhenActive="page">
+      <app-icon name="user" />{{ t.account }}
+    </a>
+  </nav>
+  <app-add-wallet #create (created)="ledger.refresh()" />
+}

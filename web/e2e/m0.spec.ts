@@ -29,6 +29,12 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   const password = 'a long test passphrase';
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const dialog = page.getByRole('dialog');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const tab = (name: string) => nav.getByRole('link', { name, exact: true });
+  const expectTab = async (name: string) => {
+    await expect(nav).toBeInViewport({ ratio: 1 });
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+  };
   const capture = async (name: string) => {
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true });
@@ -36,12 +42,14 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(nav).toHaveCount(0);
   await capture('login');
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await button('Create account').click();
   await expect(page.getByText('Create your first wallet')).toBeVisible();
+  await expectTab('Transactions');
   await capture('empty');
   await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
   await dialog.getByLabel('Wallet name').fill('Cash');
@@ -49,7 +57,8 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await expect(page.getByText('No transactions this month')).toBeVisible();
 
   async function enter(amount: string, category: string, note: string, excluded = false) {
-    await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).click();
+    await tab('Add transaction').click();
+    await expect(nav).toHaveCount(0);
     if (category === 'Deposit') await button('Income').click();
     await page.getByLabel('Amount').fill(amount);
     await button('Category').click();
@@ -84,18 +93,20 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await expect(page.locator('main a.row')).toHaveCount(5);
   await capture('transactions');
   await page.getByRole('link', { name: /View report/ }).click();
+  await expectTab('Report');
   await expect(page.locator('.ring')).toHaveText('444,000');
   await expect(page.locator('.row').filter({ hasText: 'Food' })).toContainText('115,000');
   await capture('report');
   await button('Income').click();
   await expect(page.locator('.ring')).toHaveText('4,000,000,001');
   await expectTextContrast(button('Income'));
-  await page.getByRole('link', { name: 'Back' }).click();
-  await page.getByRole('link', { name: 'Wallets' }).click();
+  await tab('Wallets').click();
+  await expectTab('Wallets');
   await expect(page.locator('.balance')).toHaveText('3,999,056,001 ₫');
   await capture('wallets');
   await page.getByRole('button', { name: /Cash/ }).click();
   await page.getByText('Cash · Lunch').click();
+  await expect(nav).toHaveCount(0);
   await page.getByLabel('Amount').fill('90000');
   await button('Save').click();
   await expect(page.locator('.balance')).toHaveText('3,999,046,001 ₫');
@@ -103,9 +114,29 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await button('Delete transaction').click();
   await button('Delete').click();
   await expect(page.locator('.balance')).toHaveText('3,999,136,001 ₫');
-  await button('Account').click();
+  await tab('Report').click();
+  await expectTab('Report');
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expectTab('Report');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expectTab('Report');
+  const lastRow = await page.locator('main .row').last().boundingBox();
+  const add = await tab('Add transaction').boundingBox();
+  expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(add!.y);
+  await tab('Add transaction').click();
+  await expect(page).toHaveURL(/\/transactions\/new$/);
+  await expect(nav).toHaveCount(0);
+  await page.goBack();
+  await expectTab('Report');
+  await tab('Account').click();
+  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await page.reload();
+  await expectTab('Account');
   await button('Sign out').click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(nav).toHaveCount(0);
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await button('Sign in').click();
@@ -132,7 +163,8 @@ test('small-screen validation, multiple currencies, account isolation and expiry
   await expect(page.getByText('Create your first wallet')).toBeVisible();
   await page.getByRole('link', { name: 'Wallets' }).click();
   for (const [name, currency] of [['Pocket', 'VND'], ['Bank', 'USD']]) {
-    await page.locator('header').getByRole('button', { name: 'Add wallet' }).click();
+    const region = name === 'Pocket' ? page.getByRole('navigation') : page.locator('header');
+    await region.getByRole('button', { name: 'Add wallet' }).click();
     await dialog.getByLabel('Wallet name').fill(name);
     await dialog.getByRole('combobox').selectOption(currency);
     await dialog.getByRole('button', { name: 'Save' }).click();

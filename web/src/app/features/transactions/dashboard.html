@@ -86,17 +86,6 @@
     }
   </div>
 </main>
-<nav [attr.aria-label]="t.main">
-  <a routerLink="/transactions" aria-current="page"><app-icon name="list" />{{ t.transactions }}</a>
-  <a routerLink="/wallets"><app-icon name="wallet" />{{ t.wallets }}</a>
-  @if (view.wallets.length) {
-    <a class="add" routerLink="/transactions/new" [attr.aria-label]="t.addTransaction"><app-icon name="plus" [size]="32" /></a>
-  } @else {
-    <button class="add" (click)="create.open()" [attr.aria-label]="t.addWallet"><app-icon name="plus" [size]="32" /></button>
-  }
-  <a routerLink="/report"><app-icon name="pie" />{{ t.report }}</a>
-  <button (click)="account.open()"><app-icon name="user" />{{ t.account }}</button>
-</nav>
 <app-sheet #picker [title]="t.changeWallet">
   @for (total of view.totals; track total[0]) {
     <button class="row" (click)="picker.close(); ledger.select(total[0])">
@@ -116,9 +105,5 @@
   <a class="row" routerLink="/wallets"><app-icon name="wallet" />{{ t.wallets }}</a>
   <button class="row" (click)="options.close(); create.open()"><app-icon name="plus" />{{ t.addWallet }}</button>
   <a class="row" routerLink="/report"><app-icon name="pie" />{{ t.viewReport }}</a>
-</app-sheet>
-<app-sheet #account [title]="t.account">
-  <p class="row"><app-icon name="user" /><span class="grow">{{ session.email }}</span></p>
-  <button class="row out" (click)="session.signOut()"><app-icon name="logout" />{{ t.logout }}</button>
 </app-sheet>
 <app-add-wallet #create (created)="ledger.refresh()" />
