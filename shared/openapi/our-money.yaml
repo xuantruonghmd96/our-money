@@ -72,12 +72,15 @@ paths:
   /api/v1/wallets:
     get:
       operationId: listWallets
+      parameters:
+        - $ref: '#/components/parameters/AsOf'
       responses:
         '200':
-          description: Regular wallets with all-time balances in each wallet’s currency.
+          description: Regular wallets with current and projected balances in each wallet’s currency.
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Wallet' } }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       operationId: createWallet
@@ -95,8 +98,11 @@ paths:
       - $ref: '#/components/parameters/Id'
     get:
       operationId: getWallet
+      parameters:
+        - $ref: '#/components/parameters/AsOf'
       responses:
         '200': { $ref: '#/components/responses/Wallet' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
@@ -178,8 +184,10 @@ paths:
   /api/v1/transactions:
     get:
       operationId: listTransactions
+      summary: Transactions by local calendar date, with optional bounds
       parameters:
-        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/WalletId'
       responses:
         '200':
@@ -234,12 +242,13 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /api/v1/reports/monthly:
+  /api/v1/reports:
     get:
-      operationId: getMonthlyReport
-      summary: Income and expenses by category for one local calendar month
+      operationId: getReport
+      summary: Income and expenses by category over the requested local calendar dates
       parameters:
-        - $ref: '#/components/parameters/Month'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/WalletId'
         - in: query
           name: currency
@@ -250,7 +259,7 @@ paths:
           description: Totals for included transactions without exchange-rate conversion.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MonthlyReport' }
+              schema: { $ref: '#/components/schemas/Report' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -261,11 +270,21 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Month:
-      name: month
+    From:
+      name: from
       in: query
-      required: true
-      schema: { type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$', example: '2026-12' }
+      description: Inclusive local midnight. Compares the calendar date in the supplied offset with localDate. Omit for no lower bound.
+      schema: { type: string, format: date-time, example: '2026-12-01T00:00:00+07:00' }
+    To:
+      name: to
+      in: query
+      description: Exclusive local midnight after from. Omit for no upper bound. Omit both bounds for all time.
+      schema: { type: string, format: date-time, example: '2026-12-22T00:00:00+07:00' }
+    AsOf:
+      name: asOf
+      in: query
+      description: Inclusive local date for balanceMinor. Clients send today's local date. Defaults to the current UTC date.
+      schema: { type: string, format: date, example: '2026-12-21' }
     WalletId:
       name: walletId
       in: query
@@ -302,13 +321,14 @@ components:
         currency: { $ref: '#/components/schemas/Currency' }
     Wallet:
       type: object
-      required: [id, name, type, currency, balanceMinor, transactionCount]
+      required: [id, name, type, currency, balanceMinor, projectedBalanceMinor, transactionCount]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/Name' }
         type: { type: string, enum: [regular] }
         currency: { $ref: '#/components/schemas/Currency' }
-        balanceMinor: { type: integer, description: All live income minus expenses regardless of report inclusion. }
+        balanceMinor: { type: integer, description: Live income minus expenses through asOf regardless of report inclusion. }
+        projectedBalanceMinor: { type: integer, description: All-time balance including all future entries and report exclusions. }
         transactionCount: { type: integer, minimum: 0 }
     CreateCategoryRequest:
       type: object
@@ -334,7 +354,7 @@ components:
         categoryId: { type: string, format: uuid }
         amountMinor: { type: integer, format: int64, minimum: 1 }
         occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
-        localDate: { type: string, format: date, description: Calendar date used for monthly grouping. }
+        localDate: { type: string, format: date, description: Calendar date used for filtering and grouping. }
         note: { type: string, nullable: true }
         includeInReports: { type: boolean, description: Defaults to true on creation. Omit to preserve on edit. }
     Transaction:
@@ -346,16 +366,17 @@ components:
         categoryId: { type: string, format: uuid }
         amountMinor: { type: integer, format: int64, minimum: 1 }
         occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
-        localDate: { type: string, format: date, description: Calendar date used for monthly grouping. }
+        localDate: { type: string, format: date, description: Calendar date used for filtering and grouping. }
         note: { type: string, nullable: true }
         includeInReports: { type: boolean }
         currency: { $ref: '#/components/schemas/Currency' }
         type: { $ref: '#/components/schemas/CategoryType' }
-    MonthlyReport:
+    Report:
       type: object
-      required: [month, currency, inflowMinor, outflowMinor, netMinor, categories, omittedCurrencies]
+      required: [from, to, currency, inflowMinor, outflowMinor, netMinor, categories, omittedCurrencies]
       properties:
-        month: { type: string, example: '2026-12' }
+        from: { type: string, format: date-time, nullable: true }
+        to: { type: string, format: date-time, nullable: true }
         currency: { $ref: '#/components/schemas/Currency' }
         inflowMinor: { type: integer, minimum: 0 }
         outflowMinor: { type: integer, minimum: 0 }
@@ -388,7 +409,7 @@ components:
         password:
           type: string
           format: password
-          minLength: 15
+          minLength: 6
           maxLength: 128
     LoginRequest:
       type: object

@@ -1,13 +1,13 @@
 # Our Money
 
-M0 Foundation provides an EF Core model for PostgreSQL, a health check and email/password authentication through ASP.NET Core Identity. The Angular and Android shells still open to blank screens.
+Our Money's M0 prototype pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create a Regular wallet, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
 
 | Directory | Contents |
 | --- | --- |
 | [backend](backend/) | .NET solution, API controllers, EF Core model and tests |
-| [web](web/) | Angular app and component test |
+| [web](web/) | Angular app, generated API client, unit and browser tests |
 | [mobile](mobile/) | Flutter app, Android project and widget test |
-| [shared](shared/) | [OpenAPI contract](shared/openapi/our-money.yaml) and a placeholder for [report fixtures](shared/fixtures/reports/) |
+| [shared](shared/) | [OpenAPI contract](shared/openapi/our-money.yaml) and [report fixtures](shared/fixtures/reports/) |
 | [docs](docs/) | [Plan](docs/PLAN.md), [design guide](docs/DESIGN.md) and [decisions](docs/DECISIONS.md) |
 | [design](design/) | [Screen gallery](design/index.html) and [design tokens](design/tokens.css) |
 
@@ -33,7 +33,7 @@ If you use nvm, run `nvm install` and `nvm use` at the root. For Android, check 
 
 ## Set up the backend database
 
-Use a local PostgreSQL 18 development database or a Neon development branch. Apply EF Core migrations explicitly before starting the API. The API leaves the schema unchanged on startup.
+Use a local PostgreSQL 18 development database or a Neon development branch. When running the API directly, apply EF Core migrations before starting it. The Render Docker image applies pending migrations at container startup using `ConnectionStrings__OurMoney`. It starts the API only after the migrations succeed and uses Development to serve Swagger UI at `/swagger`.
 
 The migrations install the PostgreSQL triggers and live-category constraint before EF runs the seeder.
 
@@ -69,7 +69,7 @@ Apply the migrations from the repository root.
 
 ## Run locally
 
-Run each project in its own terminal. The clients run independently of the API.
+Run each project in its own terminal. Start the API and web app together for the M0 prototype.
 
 | Project | Command from the root | Destination |
 | --- | --- | --- |
@@ -77,12 +77,30 @@ Run each project in its own terminal. The clients run independently of the API.
 | Web | `npm --prefix web start` | [localhost:4200](http://localhost:4200) |
 | Android | `cd mobile && flutter run` | A running emulator or connected Android device. Use `flutter devices` to list targets. |
 
+### Try the web prototype
+
+Angular proxies `/api` requests to port 5080. To use another local API, set `OUR_MONEY_API` before starting the web server. Run `npm --prefix web run generate:api` after changing the shared OpenAPI contract. The lint command checks the generated client for drift.
+
+1. Open [Our Money](http://localhost:4200), select **Create account** and register with an email address and a password of at least 6 characters.
+2. Create a VND wallet. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
+3. Tap a transaction to edit or delete it. Exclude an expense from reports and reload. It still reduces the wallet balance.
+4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
+5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.
+
+The session survives reloads in the same tab until the 15-minute access token expires. Sign out under **Account**.
+
+### Run the browser demo
+
+The Playwright tests exercise the complete web flow with the local API and a disposable PostgreSQL database. They require the backend tool restore above, PostgreSQL on localhost port 5432, `createdb` and `dropdb` on your path, and a local role that can create databases. Keep ports 4201 and 5081 free.
+
+With Google Chrome installed, run `OUR_MONEY_BROWSER=chrome npm --prefix web run test:e2e`. For Playwright's bundled Chromium, run `cd web`, `npx playwright install chromium` and `npm run test:e2e`. Screenshots are available in `web/test-results/` after the run.
+
 ### Foundation endpoints
 
 In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the shared OpenAPI contract and try API requests.
 
 - `GET /health` checks the API process and returns `Healthy`. It works without a database.
-- `POST /api/v1/auth/signup` creates an account. All accounts share the same eight read-only system categories. Send JSON with `email` and `password` fields. New passwords must contain 15 to 128 characters.
+- `POST /api/v1/auth/signup` creates an account. All accounts share the same eight read-only system categories. Send JSON with `email` and `password` fields. New passwords must contain 6 to 128 characters.
 - `POST /api/v1/auth/login` accepts the same fields. Both auth endpoints return a user ID and a bearer access token valid for 15 minutes.
 
 The controllers validate JSON request models automatically. Invalid requests return HTTP 400 with `application/problem+json` and an `errors` object keyed by field or JSON path. See the [OpenAPI contract](shared/openapi/our-money.yaml) for response formats and error statuses.
@@ -93,10 +111,20 @@ Use the sign-up or login access token in Swagger UI's **Authorize** dialog or se
 
 | Path | Operations |
 | --- | --- |
-| `/wallets` | GET balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
+| `/wallets` | GET current and projected balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
 | `/categories` | GET system keys and custom categories. POST a name and type (`income` or `expense`) to create a custom category. |
-| `/transactions` | GET with `?month=2026-12` and an optional `walletId`. POST a transaction using the example below. |
-| `/reports/monthly` | GET with `?month=2026-12&currency=VND` for all wallets or `?month=2026-12&walletId=<id>` for one wallet. |
+| `/transactions` | GET with optional `from`, `to` and `walletId`. POST a transaction using the example below. |
+| `/reports` | GET with the same date bounds and either `currency=VND` for all wallets or `walletId=<id>` for one wallet. |
+
+Both queries use the recorded local date. Supply ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive. Omit either bound to leave that side open, or omit both for all time. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
+
+```http
+GET /api/v1/transactions?from=2026-12-01T00:00:00%2B07:00&to=2026-12-22T00:00:00%2B07:00
+GET /api/v1/reports?from=2026-12-22T00:00:00%2B07:00&currency=VND
+GET /api/v1/wallets?asOf=2026-12-21
+```
+
+Both wallet GET endpoints accept an inclusive `asOf` date. The web app supplies today's local date. Without it, the API uses the current UTC date. `balanceMinor` includes entries through that day. `projectedBalanceMinor` and `transactionCount` cover all live entries. Report exclusions still affect both balances.
 
 Append `/{id}` to the first three paths for GET, PUT and DELETE. PUT renames wallets and custom categories or edits a transaction. DELETE soft-deletes the record. Deleting a wallet hides its transactions. A live transaction still blocks category deletion when its wallet is hidden.
 

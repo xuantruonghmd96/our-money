@@ -1,0 +1,80 @@
+<main class="auth">
+  <section>
+    <div class="brand"><span><app-icon name="wallet" [size]="21" /></span>{{ t.app }}</div>
+    <svg class="art" viewBox="0 0 300 160" aria-hidden="true">
+      <ellipse cx="148" cy="143" rx="114" ry="7" fill="var(--selected)" />
+      <path d="M48 134C14 93 60 35 119 38S209 1 250 47s12 85-23 91Z" fill="var(--selected)" />
+      <g fill="var(--accent)">
+        <path d="M66 139Q37 125 30 100Q58 105 66 139" />
+        <path d="M67 139Q44 94 66 77Q83 109 67 139" opacity=".6"/>
+        <path d="M220 138Q226 96 262 89Q256 122 220 138" opacity=".75"/>
+        <path d="M220 138Q242 118 276 120Q257 142 220 138" />
+      </g>
+      <g fill="none" stroke="var(--on-accent)" stroke-linecap="round">
+        <path d="M67 139 43 112M67 139l-2-44M221 137l28-35m-28 35 39-11"/>
+      </g>
+      <g transform="rotate(-6 151 98)">
+        <path d="M79 68q0-10 13-12l104-12q11 0 11 12v54H79Z" fill="var(--deep)"/>
+        <g transform="rotate(-17 150 70)">
+          <rect x="101" y="31" width="95" height="57" rx="5" fill="var(--mint)" stroke="var(--accent)" stroke-width="2"/>
+          <rect x="107" y="37" width="83" height="45" rx="4" stroke="var(--accent)" fill="none"/>
+          <circle cx="149" cy="59" r="15" fill="var(--accent)"/>
+          <path d="M143 64q2-12 14-12-1 13-14 12" fill="var(--mint)"/>
+          <circle cx="117" cy="59" r="3" fill="var(--accent)"/><circle cx="180" cy="59" r="3" fill="var(--accent)"/>
+        </g>
+        <g transform="rotate(13 170 60)">
+          <rect x="122" y="45" width="88" height="55" rx="7" fill="var(--cat-blue)"/>
+          <rect x="122" y="54" width="88" height="10" fill="var(--deep)"/>
+        </g>
+        <path d="M79 65q4 7 14 7h107q11 0 11 11v43q0 11-11 11H92q-13 0-13-13Z" fill="var(--accent)"/>
+        <path d="M86 78h115v52H91q-5 0-5-5Z" stroke="var(--mint)" stroke-dasharray="3 4" opacity=".65" fill="none"/>
+        <path d="M218 93h-26a12 12 0 0 0 0 24h26q4 0 4-4V97q0-4-4-4" fill="var(--deep)"/>
+        <circle cx="193" cy="105" r="5" fill="var(--gold)"/>
+      </g>
+      <g fill="var(--gold)" stroke="var(--cat-orange)" stroke-width="1.4">
+        <circle cx="217" cy="128" r="19"/><circle cx="217" cy="128" r="14"/>
+        <circle cx="74" cy="51" r="12"/><circle cx="74" cy="51" r="8"/>
+      </g>
+      <path d="M222 122c-9-5-14 4-5 6s4 11-5 6m5-16v20M74 48v6" fill="none" stroke="var(--cat-orange)" stroke-width="2" stroke-linecap="round"/>
+      <path d="m232 29 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM40 64l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="var(--accent)"/>
+      <circle cx="101" cy="22" r="3" fill="var(--gold)"/><circle cx="256" cy="67" r="4" fill="var(--gold)"/>
+    </svg>
+    <h1>{{ signup ? t.hello : t.welcome }}</h1>
+    <p class="muted">{{ signup ? t.signupIntro : t.loginIntro }}</p>
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <label class="field">
+        {{ t.email }}
+        <span class="control"><app-icon name="mail" [size]="20" />
+          <input type="email" formControlName="email" autocomplete="email" [placeholder]="t.emailHint" required />
+        </span>
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span role="alert" class="error">{{ t.invalidEmail }}</span>
+        }
+      </label>
+      <div class="field">
+        <label for="password">{{ t.password }}</label>
+        <div class="control">
+          <app-icon name="lock" [size]="20" />
+          <input id="password" formControlName="password" [type]="reveal() ? 'text' : 'password'"
+            [attr.autocomplete]="signup ? 'new-password' : 'current-password'" [placeholder]="t.passwordHint" required />
+          <button type="button" class="icon" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? t.hidePassword : t.showPassword">
+            <app-icon [name]="reveal() ? 'hidden' : 'eye'" [size]="20" />
+          </button>
+        </div>
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span role="alert" class="error">{{ signup ? t.passwordHelp : t.missingPassword }}</span>
+        } @else if (signup) {
+          <span class="sub">{{ t.passwordHelp }}</span>
+        }
+      </div>
+      @if (error() || session.expired()) { <p class="error" role="alert">{{ error() || t.expired }}</p> }
+      <button class="primary" type="submit" [disabled]="busy()">
+        {{ busy() ? t.loading : signup ? t.signup : t.login }}
+      </button>
+    </form>
+    <div class="switch muted">
+      {{ signup ? t.haveAccount : t.newHere }}
+      <a class="link" [routerLink]="signup ? '/login' : '/signup'">{{ signup ? t.login : t.signup }}</a>
+    </div>
+  </section>
+</main>

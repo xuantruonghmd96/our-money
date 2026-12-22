@@ -7,11 +7,12 @@ namespace OurMoney.Api.Controllers;
 public sealed class WalletsController(WalletService wallets) : MoneyController
 {
     [HttpGet]
-    public Task<List<WalletResponse>> List(CancellationToken ct) => wallets.ListAsync(ct);
+    public Task<List<WalletResponse>> List([FromQuery] DateOnly? asOf, CancellationToken ct) =>
+        wallets.ListAsync(asOf, ct);
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<WalletResponse>> Get(Guid id, CancellationToken ct) =>
-        await wallets.GetAsync(id, ct) is { } wallet ? Ok(wallet) : NotFound();
+    public async Task<ActionResult<WalletResponse>> Get(Guid id, [FromQuery] DateOnly? asOf, CancellationToken ct) =>
+        await wallets.GetAsync(id, asOf, ct) is { } wallet ? Ok(wallet) : NotFound();
 
     [HttpPost]
     public async Task<ActionResult<WalletResponse>> Create(CreateWalletRequest request, CancellationToken ct)

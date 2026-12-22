@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -70,25 +69,45 @@ public sealed class TransactionRequest : IValidatableObject
     }
 }
 
-public class MonthQuery
+public class PeriodQuery : IValidatableObject
 {
-    [FromQuery(Name = "month"), Required]
-    [RegularExpression(@"(?!0000)[0-9]{4}-(0[1-9]|1[0-2])", ErrorMessage = "Use a calendar month in YYYY-MM format.")]
-    public string Month { get; init; } = string.Empty;
+    [FromQuery(Name = "from")]
+    public DateTimeOffset? From { get; init; }
+
+    [FromQuery(Name = "to")]
+    public DateTimeOffset? To { get; init; }
 
     [FromQuery(Name = "walletId")]
     public Guid? WalletId { get; init; }
 
-    internal DateOnly FirstDay => DateOnly.ParseExact(Month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (From is { } from && from.TimeOfDay != TimeSpan.Zero)
+        {
+            yield return new ValidationResult("Use local midnight for the start of the period.", ["from"]);
+        }
+        if (To is { } to && to.TimeOfDay != TimeSpan.Zero)
+        {
+            yield return new ValidationResult("Use local midnight for the end of the period.", ["to"]);
+        }
+        if (From?.Date >= To?.Date)
+        {
+            yield return new ValidationResult("The end date must be after the start date.", ["to"]);
+        }
+    }
 }
 
-public sealed class ReportQuery : MonthQuery, IValidatableObject
+public sealed class ReportQuery : PeriodQuery
 {
     [FromQuery(Name = "currency"), RegularExpression("[A-Z]{3}")]
     public string? Currency { get; init; }
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        foreach (var error in base.Validate(validationContext))
+        {
+            yield return error;
+        }
         if (WalletId is null && Currency is null)
         {
             yield return new ValidationResult("Select a reporting currency for all wallets.", ["currency"]);

@@ -1,0 +1,31 @@
+import { defineConfig } from '@playwright/test';
+
+const database = process.env.OUR_MONEY_E2E_DB;
+if (!database) throw Error('Run npm run test:e2e to create an isolated local database.');
+const api = 'http://127.0.0.1:5081';
+const web = 'http://127.0.0.1:4201';
+
+export default defineConfig({
+  testDir: './e2e',
+  workers: 1,
+  timeout: 60_000,
+  use: {
+    baseURL: web,
+    channel: process.env.OUR_MONEY_BROWSER,
+    viewport: { width: 390, height: 844 },
+    screenshot: 'only-on-failure',
+  },
+  webServer: [
+    {
+      command: 'dotnet run --no-build --no-launch-profile --project src/OurMoney.Api -- --urls ' + api,
+      cwd: '../backend',
+      env: { ConnectionStrings__OurMoney: database },
+      url: api + '/health',
+    },
+    {
+      command: 'npm start -- --host 127.0.0.1 --port 4201',
+      env: { OUR_MONEY_API: api },
+      url: web,
+    },
+  ],
+});

@@ -12,14 +12,14 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
         transactions.Select(t => new TransactionResponse(t.Id, t.WalletId, t.CategoryId, t.Category.Type,
             t.Wallet.Currency, t.AmountMinor, t.OccurredAt, t.LocalDate, t.Note, t.IncludeInReports));
 
-    public async Task<List<TransactionResponse>?> ListAsync(MonthQuery query, CancellationToken ct)
+    public async Task<List<TransactionResponse>?> ListAsync(PeriodQuery query, CancellationToken ct)
     {
         if (query.WalletId is Guid walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId, ct))
         {
             return null;
         }
 
-        var transactions = db.Transactions.InMonth(query)
+        var transactions = db.Transactions.InPeriod(query)
             .OrderByDescending(t => t.LocalDate).ThenByDescending(t => t.OccurredAt).ThenByDescending(t => t.Id);
         return await Details(transactions).ToListAsync(ct);
     }
@@ -97,11 +97,19 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
 
 internal static class TransactionQueries
 {
-    public static IQueryable<Transaction> InMonth(this IQueryable<Transaction> transactions, MonthQuery query)
+    public static IQueryable<Transaction> InPeriod(this IQueryable<Transaction> transactions, PeriodQuery query)
     {
-        var first = query.FirstDay;
-        var last = new DateOnly(first.Year, first.Month, DateTime.DaysInMonth(first.Year, first.Month));
-        transactions = transactions.Where(t => t.LocalDate >= first && t.LocalDate <= last);
+        // Keep each boundary in its supplied offset. UTC conversion can change the calendar day.
+        if (query.From is { } from)
+        {
+            var first = DateOnly.FromDateTime(from.Date);
+            transactions = transactions.Where(t => t.LocalDate >= first);
+        }
+        if (query.To is { } to)
+        {
+            var end = DateOnly.FromDateTime(to.Date);
+            transactions = transactions.Where(t => t.LocalDate < end);
+        }
         return query.WalletId is Guid id ? transactions.Where(t => t.WalletId == id) : transactions;
     }
 }

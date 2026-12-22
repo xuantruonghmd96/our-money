@@ -7,7 +7,7 @@ namespace OurMoney.Api.Controllers;
 public sealed class TransactionsController(TransactionService transactions) : MoneyController
 {
     [HttpGet]
-    public async Task<ActionResult<List<TransactionResponse>>> List([FromQuery] MonthQuery query, CancellationToken ct) =>
+    public async Task<ActionResult<List<TransactionResponse>>> List([FromQuery] PeriodQuery query, CancellationToken ct) =>
         await transactions.ListAsync(query, ct) is { } items ? Ok(items) : NotFound();
 
     [HttpGet("{id:guid}")]

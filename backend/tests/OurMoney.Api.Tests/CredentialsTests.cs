@@ -7,8 +7,8 @@ namespace OurMoney.Api.Tests;
 public class CredentialsTests
 {
     [Theory]
-    [InlineData("me@example.com", 14, false)]
-    [InlineData("me@example.com", 15, true)]
+    [InlineData("me@example.com", 5, false)]
+    [InlineData("me@example.com", 6, true)]
     [InlineData(" Me@example.com ", 128, true)]
     [InlineData("me@example.com", 129, false)]
     [InlineData("invalid", 20, false)]
@@ -22,7 +22,7 @@ public class CredentialsTests
     [Fact]
     public void CountsCodePointsAndPreservesPasswordWhitespace()
     {
-        var password = string.Concat(Enumerable.Repeat("🌿", 14));
+        var password = string.Concat(Enumerable.Repeat("🌿", 5));
         Assert.False(IsValid(new SignUpRequest { Email = "me@example.com", Password = password }));
         var request = new SignUpRequest { Email = " me@example.com ", Password = password + " " };
         Assert.True(IsValid(request));

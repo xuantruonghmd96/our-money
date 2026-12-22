@@ -2,8 +2,12 @@
 :root,[data-theme="light"]{
   --surface:#FFFFFF; --band:#F3F3F1; --text:#15171A; --muted:#6B6F76;
   --divider:#F2F1ED; --divider-strong:#E6E5E0; --pill:#F1F1EE; --selected:#E6F2EB;
+  --muted-on-pill:#686C73; --on-selected:#117B47;
   --accent:#12804A; --on-accent:#FFFFFF; --inflow:#1E6FD9; --outflow:#C93B3B; --warning:#C2680A;
   --nav:#FFFFFF; --font:Inter,system-ui,sans-serif;
+}
+[data-theme="dark"],[data-theme="image"]{
+  --muted-on-pill:var(--muted); --on-selected:var(--accent);
 }
 [data-theme="dark"]{
   --surface:#1B1D21; --band:#101113; --text:#F2F3F5; --muted:#A3A7AE;

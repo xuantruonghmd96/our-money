@@ -1,0 +1,101 @@
+<main class="page">
+  <header class="top">
+    <a routerLink="/transactions" class="icon" [attr.aria-label]="t.close"><app-icon name="close" /></a>
+    <h1>{{ id ? t.editTransaction : t.addTransaction }}</h1>
+    @if (original) {
+      <button class="icon out" [attr.aria-label]="t.deleteTransaction" (click)="confirm.open()"><app-icon name="trash" /></button>
+    }
+  </header>
+  @if (id && !original) {
+    <section class="empty">{{ t.missing }}</section>
+  } @else if (!wallet()) {
+    <section class="empty"><h2>{{ t.firstWallet }}</h2><a class="link" routerLink="/wallets">{{ t.wallets }}</a></section>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <section class="card">
+        <div role="group" class="segments" [attr.aria-label]="t.type">
+          <button type="button" [attr.aria-pressed]="direction() === 'expense'" (click)="changeType('expense')">{{ t.expense }}</button>
+          <button type="button" [attr.aria-pressed]="direction() === 'income'" (click)="changeType('income')">{{ t.income }}</button>
+        </div>
+        <button type="button" class="row" (click)="walletSheet.open()" [attr.aria-label]="t.wallet">
+          <app-icon class="muted" name="wallet" [size]="24" /><span class="grow">{{ wallet()!.name }}</span>
+          <app-icon class="muted" name="right" [size]="18" />
+        </button>
+        <label class="row entry">
+          <span class="chip">{{ wallet()!.currency }}</span>
+          <input class="grow" [attr.aria-label]="t.amount" placeholder="0" inputmode="decimal" formControlName="amount"
+            autocomplete="off" (blur)="formatAmount()" required />
+        </label>
+        @if (submitted() && !amount) { <p class="error" role="alert">{{ t.invalidAmount }}</p> }
+        <button type="button" class="row category" (click)="showCategories()" [attr.aria-label]="t.category">
+          @if (selected(); as category) {
+            <app-avatar [category]="category" /><span class="grow">{{ name(category) }}</span>
+          } @else {
+            <app-icon class="muted" name="tag" [size]="24" /><span class="grow muted">{{ t.chooseCategory }}</span>
+          }
+          <app-icon class="muted" name="right" [size]="18" />
+        </button>
+        @if (submitted() && !selected()) { <p role="alert" class="error">{{ t.requiredCategory }}</p> }
+        <label class="row">
+          <app-icon class="muted" name="note" [size]="24" />
+          <input class="grow" formControlName="note" [attr.aria-label]="t.note" [placeholder]="t.noteHint" />
+        </label>
+        <div class="row date">
+          <app-icon class="muted" name="calendar" [size]="24" />
+          <button type="button" class="circle" [attr.aria-label]="t.prevDay" (click)="changeDate(-1)"><app-icon name="left" [size]="18" /></button>
+          <label class="date-label grow">{{ dateLabel() }}
+            <input type="date" [attr.aria-label]="t.date" min="0001-01-01" max="9999-12-31" formControlName="date" required />
+          </label>
+          <button type="button" class="circle" [attr.aria-label]="t.nextDay" (click)="changeDate(1)"><app-icon name="right" [size]="18" /></button>
+        </div>
+        @if (submitted() && fields.date.invalid) { <p role="alert" class="error">{{ t.dateRequired }}</p> }
+        @if (date() && !ledger.contains(date())) { <p class="sub warning">{{ t.otherPeriod }}</p> }
+      </section>
+      <label class="row card exclude">
+        <input type="checkbox" formControlName="excluded" />
+        <span class="grow label">{{ t.exclude }}<span class="sub">{{ t.excludeHelp }}</span></span>
+      </label>
+      <footer class="card">
+        @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+        <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? t.saving : t.save }}</button>
+      </footer>
+    </form>
+  }
+</main>
+<app-sheet #walletSheet [title]="t.changeWallet">
+  @for (w of ledger.view().wallets; track w.id) {
+    <button class="row" (click)="fields.walletId.setValue(w.id); walletSheet.close()">
+      <app-icon name="wallet" /><span class="grow">{{ w.name }} · {{ w.currency }}</span>
+      @if (walletId() === w.id) { <app-icon name="check" /> }
+    </button>
+  }
+</app-sheet>
+<app-sheet #categorySheet [title]="adding() ? t.addCategory : t.chooseCategory">
+  @if (adding()) {
+    <form class="stack" (ngSubmit)="createCategory()" [formGroup]="categoryForm">
+      <label class="field">{{ t.categoryName }}
+        <input class="control" formControlName="name" required />
+      </label>
+      @if (categoryName.invalid && categoryName.touched) { <p class="error" role="alert">{{ t.nameRequired }}</p> }
+      @if (categoryError()) { <p class="error" role="alert">{{ categoryError() }}</p> }
+      <button class="primary" type="submit" [disabled]="busy()">{{ t.save }}</button>
+    </form>
+  } @else {
+    <button type="button" class="row link" (click)="adding.set(true)"><app-icon name="plus" />{{ t.addCategory }}</button>
+    @for (c of choices(); track c.id) {
+      <button class="row" (click)="select(c)">
+        <app-avatar [category]="c" /><span class="grow">{{ name(c) }}</span>
+        @if (selected()?.id === c.id) { <app-icon name="check" /> }
+      </button>
+    }
+  }
+</app-sheet>
+<app-sheet #confirm [title]="t.confirmDelete">
+  @if (original) {
+    <div class="stack">
+      <p>{{ ledger.view().walletById.get(original.walletId)?.name }} · {{ originalAmount }}</p>
+      <button class="primary danger" (click)="confirm.close(); remove()">{{ t.delete }}</button>
+      <button class="link" (click)="confirm.close()">{{ t.cancel }}</button>
+    </div>
+  }
+</app-sheet>

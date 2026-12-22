@@ -1,0 +1,53 @@
+@let view = ledger.view();
+<main class="page">
+  <header class="top">
+    <a class="icon" routerLink="/transactions" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+    <h1>{{ t.report }}</h1>
+  </header>
+  <app-period-tabs #tabs />
+  <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
+    [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+    @if (ledger.loadingPeriod()) {
+      <p class="empty muted" role="status">{{ t.loading }}</p>
+    } @else if (view.report; as report) {
+      <app-summary class="card" [report]="report" />
+      @if (chart(); as graph) {
+        <section class="card chart">
+          <div class="segments" role="group" [attr.aria-label]="t.type">
+            @for (direction of ['expense', 'income']; track direction) {
+              <button [attr.aria-pressed]="type() === direction" (click)="type.set(direction === 'income' ? 'income' : 'expense')">
+                {{ direction === 'income' ? t.income : t.expense }}
+              </button>
+            }
+          </div>
+          <div class="ring">
+            <svg viewBox="0 0 180 180" aria-hidden="true" fill="none" stroke-width="26">
+              <circle cx="90" cy="90" r="76" stroke="var(--band)" />
+              @for (slice of graph.slices; track slice.categoryId) {
+                <circle cx="90" cy="90" r="76" pathLength="10000" [attr.stroke]="slice.color"
+                  [attr.stroke-dasharray]="(slice.end - slice.start) + ' 10000'" [attr.stroke-dashoffset]="-slice.start" />
+              }
+            </svg>
+            <b [class.long]="graph.total.length > 9">{{ graph.total }}</b>
+          </div>
+        </section>
+        <section class="card">
+          @for (slice of graph.slices; track slice.categoryId) {
+            <div class="row">
+              <app-avatar [category]="slice.category" [small]="true" />
+              <span class="label grow">{{ name(slice.category) }}</span>
+              <span class="amount">{{ money(slice.amountMinor, view.currency) }}<span class="sub">{{ slice.percent }}%</span></span>
+            </div>
+          } @empty {
+            <p class="muted zero">{{ type() === 'income' ? t.noIncome : t.noExpense }}</p>
+          }
+        </section>
+      }
+    } @else {
+      <section class="empty">
+        <h2>{{ t.firstWallet }}</h2>
+        <a routerLink="/wallets" class="link">{{ t.wallets }}</a>
+      </section>
+    }
+  </div>
+</main>

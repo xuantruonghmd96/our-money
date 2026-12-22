@@ -6,23 +6,27 @@ namespace OurMoney.Api.Tests;
 
 public class CoreRequestTests
 {
-    [Theory]
-    [InlineData("2024-02", "VND", true)]
-    [InlineData("2024-2", "VND", false)]
-    [InlineData("2024-02-15", "VND", false)]
-    [InlineData("2024-00", "USD", false)]
-    [InlineData("2024-01", "usd", false)]
-    [InlineData("2024-01", null, false)]
-    public void AllWalletReportsRequireACalendarMonthAndCurrency(string month, string? currency, bool valid)
+    [Fact]
+    public void PeriodsAllowOpenBoundsAndCompareLocalDates()
     {
-        var request = new ReportQuery { Month = month, Currency = currency };
-        Assert.Equal(valid, IsValid(request));
+        var start = new DateTimeOffset(2024, 2, 29, 0, 0, 0, TimeSpan.FromHours(7));
+        Assert.True(IsValid(new PeriodQuery()));
+        Assert.True(IsValid(new PeriodQuery { From = start }));
+        Assert.True(IsValid(new PeriodQuery { To = start }));
+        Assert.True(IsValid(new PeriodQuery { From = start, To = start.AddDays(1) }));
+        Assert.False(IsValid(new PeriodQuery { From = start, To = start.AddDays(-1) }));
+        Assert.False(IsValid(new PeriodQuery { From = start, To = new DateTimeOffset(start.Date, TimeSpan.Zero) }));
+        Assert.False(IsValid(new PeriodQuery { From = start.AddHours(1) }));
+        Assert.False(IsValid(new ReportQuery { To = start.AddMinutes(1), Currency = "USD" }));
     }
 
     [Fact]
-    public void OneWalletCanSupplyItsOwnCurrency()
+    public void ReportsRequireAValidCurrencyUnlessAWalletSuppliesIt()
     {
-        Assert.True(IsValid(new ReportQuery { Month = "2026-12", WalletId = Guid.CreateVersion7() }));
+        Assert.True(IsValid(new ReportQuery { WalletId = Guid.CreateVersion7() }));
+        Assert.True(IsValid(new ReportQuery { Currency = "VND" }));
+        Assert.False(IsValid(new ReportQuery { Currency = "usd" }));
+        Assert.False(IsValid(new ReportQuery()));
     }
 
     [Theory]

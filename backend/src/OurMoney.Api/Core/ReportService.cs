@@ -5,15 +5,15 @@ namespace OurMoney.Api.Core;
 
 public sealed record CategoryTotal(Guid CategoryId, string Type, decimal AmountMinor);
 
-public sealed record MonthlyReport(string Month, string Currency, decimal InflowMinor, decimal OutflowMinor,
-    IReadOnlyList<CategoryTotal> Categories, IReadOnlyList<string> OmittedCurrencies)
+public sealed record ReportResponse(DateTimeOffset? From, DateTimeOffset? To, string Currency,
+    decimal InflowMinor, decimal OutflowMinor, IReadOnlyList<CategoryTotal> Categories, IReadOnlyList<string> OmittedCurrencies)
 {
     public decimal NetMinor => InflowMinor - OutflowMinor;
 }
 
 public sealed class ReportService(MoneyDbContext db)
 {
-    public async Task<MonthlyReport?> GetMonthlyAsync(ReportQuery query, CancellationToken ct)
+    public async Task<ReportResponse?> GetAsync(ReportQuery query, CancellationToken ct)
     {
         var currency = query.Currency;
         if (query.WalletId is Guid id)
@@ -26,7 +26,7 @@ public sealed class ReportService(MoneyDbContext db)
         }
 
         // One SQL statement keeps the breakdown, totals and currency exclusions consistent.
-        var groups = await db.Transactions.InMonth(query)
+        var groups = await db.Transactions.InPeriod(query)
             .Where(t => t.IncludeInReports)
             .GroupBy(t => new { t.Wallet.Currency, t.CategoryId, t.Category.Type })
             .Select(g => new { g.Key.Currency, g.Key.CategoryId, g.Key.Type, Amount = g.Sum(t => (decimal)t.AmountMinor) })
@@ -38,7 +38,7 @@ public sealed class ReportService(MoneyDbContext db)
         var omitted = groups.Where(g => g.Currency != currency).Select(g => g.Currency)
             .Distinct().Order(StringComparer.Ordinal).ToList();
 
-        return new MonthlyReport(query.Month, currency!,
+        return new ReportResponse(query.From, query.To, currency!,
             categories.Where(c => c.Type == "income").Sum(c => c.AmountMinor),
             categories.Where(c => c.Type == "expense").Sum(c => c.AmountMinor),
             categories, omitted);
