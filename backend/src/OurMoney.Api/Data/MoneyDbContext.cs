@@ -12,6 +12,9 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<CategoryWallet> CategoryWallets => Set<CategoryWallet>();
+    public DbSet<Event> Events => Set<Event>();
+    public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
 
     internal Guid OwnerId => CurrentOwnerId ?? throw new InvalidOperationException("An authenticated account is required.");
@@ -29,6 +32,16 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
 
         // Identity can look up any live account. Scope profile queries to the authenticated user's ID.
         var users = ConfigureBaseRow<User>(model, "users");
+        users.Property(u => u.BaseCurrency).HasColumnName("base_currency").HasMaxLength(3).HasDefaultValue("VND");
+        users.Property(u => u.WeekStartsOn).HasColumnName("week_starts_on")
+            .HasDefaultValue(DayOfWeek.Monday).HasSentinel(DayOfWeek.Monday);
+        users.Property(u => u.Language).HasColumnName("language").HasDefaultValue("en");
+        users.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_users_base_currency", "base_currency ~ '^[A-Z]{3}$'");
+            t.HasCheckConstraint("ck_users_week_starts_on", "week_starts_on BETWEEN 0 AND 6");
+            t.HasCheckConstraint("ck_users_language", "language IN ('en', 'vi')");
+        });
         users.Property(u => u.Email).HasColumnName("email").HasMaxLength(254).IsRequired();
         users.Property(u => u.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(254).IsRequired();
         users.Property(u => u.UserName).HasColumnName("user_name").HasMaxLength(254).IsRequired();
@@ -65,9 +78,14 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         wallets.Property(w => w.Name).HasColumnName("name");
         wallets.Property(w => w.Type).HasColumnName("type");
         wallets.Property(w => w.Currency).HasColumnName("currency").HasMaxLength(3);
+        wallets.Property(w => w.Icon).HasColumnName("icon");
+        wallets.Property(w => w.CreditLimitMinor).HasColumnName("credit_limit_minor");
+        wallets.Property(w => w.IsArchived).HasColumnName("is_archived").HasDefaultValue(false);
         wallets.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_wallets_type", "type = 'regular'");
+            t.HasCheckConstraint("ck_wallets_type", "type IN ('regular', 'credit')");
+            t.HasCheckConstraint("ck_wallets_credit_limit",
+                "credit_limit_minor IS NULL OR (type = 'credit' AND credit_limit_minor >= 0)");
             t.HasCheckConstraint("ck_wallets_currency", "currency ~ '^[A-Z]{3}$'");
         });
 
@@ -75,14 +93,51 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         categories.Property(c => c.Type).HasColumnName("type");
         categories.Property(c => c.Name).HasColumnName("name");
         categories.Property(c => c.SystemKey).HasColumnName("system_key");
+        categories.Property(c => c.Icon).HasColumnName("icon");
+        categories.Property(c => c.ParentId).HasColumnName("parent_id");
+        categories.Property(c => c.AppliesToAllWallets).HasColumnName("applies_to_all_wallets").HasDefaultValue(true);
+        categories.Property(c => c.DebtDirection).HasColumnName("debt_direction");
+        categories.HasOne<Category>().WithMany().HasForeignKey(c => c.ParentId).OnDelete(DeleteBehavior.Restrict);
         categories.HasIndex(c => c.SystemKey).IsUnique().HasFilter("system_key IS NOT NULL");
         categories.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_categories_type", "type IN ('income', 'expense')");
+            t.HasCheckConstraint("ck_categories_type", """
+                (type IN ('income', 'expense') AND debt_direction IS NULL) OR
+                (type = 'debt' AND owner_id IS NULL AND debt_direction IS NOT NULL AND (
+                    (system_key IN ('debt.lend', 'debt.repay') AND debt_direction = 'outflow') OR
+                    (system_key IN ('debt.collect', 'debt.borrow') AND debt_direction = 'inflow')))
+                """);
+            t.HasCheckConstraint("ck_categories_system_scope",
+                "owner_id IS NOT NULL OR (parent_id IS NULL AND applies_to_all_wallets)");
             t.HasCheckConstraint("ck_categories_label",
                 "(owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL AND btrim(name) <> '') OR " +
                 "(owner_id IS NULL AND system_key IS NOT NULL AND btrim(system_key) <> '' AND name IS NULL AND NOT is_deleted)");
         });
+
+        var assignments = ConfigureOwnedRow<CategoryWallet>(model, "category_wallets");
+        assignments.Property(a => a.CategoryId).HasColumnName("category_id");
+        assignments.Property(a => a.WalletId).HasColumnName("wallet_id");
+        assignments.HasIndex(a => new { a.CategoryId, a.WalletId }).IsUnique().HasFilter("NOT is_deleted");
+        assignments.HasOne<Category>().WithMany().HasForeignKey(a => a.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        assignments.HasOne<Wallet>().WithMany().HasForeignKey(a => new { a.OwnerId, a.WalletId })
+            .HasPrincipalKey(w => new { w.OwnerId, w.Id }).OnDelete(DeleteBehavior.Restrict);
+
+        var events = ConfigureOwnedRow<Event>(model, "events");
+        events.Property(e => e.Name).HasColumnName("name");
+        events.Property(e => e.Icon).HasColumnName("icon");
+        events.Property(e => e.StartDate).HasColumnName("start_date");
+        events.Property(e => e.EndDate).HasColumnName("end_date");
+        events.Property(e => e.Note).HasColumnName("note");
+        events.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_events_label", "btrim(name) <> '' AND btrim(icon) <> ''");
+            t.HasCheckConstraint("ck_events_dates", "start_date <= end_date");
+        });
+
+        var participants = ConfigureOwnedRow<Participant>(model, "participants");
+        participants.Property(p => p.Name).HasColumnName("name");
+        participants.Property(p => p.Avatar).HasColumnName("avatar");
+        participants.ToTable(t => t.HasCheckConstraint("ck_participants_name", "btrim(name) <> ''"));
 
         var transactions = ConfigureOwnedRow<Transaction>(model, "transactions");
         transactions.Property(x => x.WalletId).HasColumnName("wallet_id");
@@ -92,11 +147,23 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         transactions.Property(x => x.LocalDate).HasColumnName("local_date");
         transactions.Property(x => x.Note).HasColumnName("note");
         transactions.Property(x => x.IncludeInReports).HasColumnName("include_in_reports");
+        transactions.Property(x => x.ReportFlagOverridden).HasColumnName("report_flag_overridden").HasDefaultValue(false);
+        transactions.Property(x => x.EventId).HasColumnName("event_id");
+        transactions.Property(x => x.ParticipantId).HasColumnName("participant_id");
+        transactions.Property(x => x.TransferDestinationId).HasColumnName("transfer_destination_id");
+        transactions.Property(x => x.TransferRate).HasColumnName("transfer_rate").HasPrecision(28, 16);
         transactions.Property(x => x.CreatedBy).HasColumnName("created_by");
         transactions.Property(x => x.LastEditedBy).HasColumnName("last_edited_by");
-        transactions.ToTable(t => t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0"));
+        transactions.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0");
+            t.HasCheckConstraint("ck_transactions_destination", "transfer_destination_id <> id");
+            t.HasCheckConstraint("ck_transactions_rate",
+                "transfer_rate IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_rate > 0 AND transfer_rate <> 'NaN')");
+        });
         transactions.HasIndex(x => new { x.OwnerId, x.LocalDate });
         transactions.HasIndex(x => new { x.OwnerId, x.WalletId, x.LocalDate });
+        transactions.HasIndex(x => new { x.OwnerId, x.ParticipantId, x.LocalDate }).HasFilter("participant_id IS NOT NULL");
         transactions.HasQueryFilter("VisibleWallet", x => !x.Wallet.IsDeleted);
 
         // Wallets always belong to the transaction owner. A category can also be global.
@@ -105,6 +172,16 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
             .HasPrincipalKey(w => new { w.OwnerId, w.Id }).OnDelete(DeleteBehavior.Restrict);
         transactions.HasOne(x => x.Category).WithMany()
             .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        transactions.HasOne<Event>().WithMany().HasForeignKey(x => new { x.OwnerId, x.EventId })
+            .HasPrincipalKey(e => new { e.OwnerId, e.Id }).OnDelete(DeleteBehavior.Restrict);
+        transactions.HasOne<Participant>().WithMany().HasForeignKey(x => new { x.OwnerId, x.ParticipantId })
+            .HasPrincipalKey(p => new { p.OwnerId, p.Id }).OnDelete(DeleteBehavior.Restrict);
+        // Only the outgoing transaction points to its counterpart, avoiding a circular insert.
+        transactions.HasOne<Transaction>().WithOne()
+            .HasForeignKey<Transaction>(x => new { x.OwnerId, x.TransferDestinationId })
+            .HasPrincipalKey<Transaction>(x => new { x.OwnerId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        transactions.HasIndex(x => new { x.OwnerId, x.TransferDestinationId }).IsUnique()
+            .HasFilter("transfer_destination_id IS NOT NULL");
         transactions.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
         transactions.HasOne<User>().WithMany().HasForeignKey(x => x.LastEditedBy).OnDelete(DeleteBehavior.Restrict);
     }

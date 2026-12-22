@@ -4,25 +4,32 @@ namespace OurMoney.Api.Data;
 
 internal static class SystemCategories
 {
-    private static readonly (string Type, string Key)[] Definitions =
+    private sealed record Definition(string Type, string Key, string? DebtDirection = null);
+
+    private static readonly Definition[] Definitions =
     [
-        ("expense", "expense.sent_money"),
-        ("expense", "expense.withdraw"),
-        ("expense", "expense.lost"),
-        ("expense", "expense.other"),
-        ("income", "income.received_money"),
-        ("income", "income.deposit"),
-        ("income", "income.profit"),
-        ("income", "income.other")
+        new("expense", "expense.sent_money"),
+        new("expense", "expense.withdraw"),
+        new("expense", "expense.lost"),
+        new("expense", "expense.other"),
+        new("income", "income.received_money"),
+        new("income", "income.deposit"),
+        new("income", "income.profit"),
+        new("income", "income.other"),
+        new("debt", "debt.lend", "outflow"),
+        new("debt", "debt.collect", "inflow"),
+        new("debt", "debt.borrow", "inflow"),
+        new("debt", "debt.repay", "outflow")
     ];
 
     public static bool IsDefined(Category category) =>
-        category.SystemKey != null && Definitions.Contains((category.Type, category.SystemKey));
+        category.SystemKey != null && Definitions.Contains(new Definition(category.Type, category.SystemKey, category.DebtDirection));
 
-    // EF tooling uses the synchronous hook. Both hooks insert only missing keys.
+    // EF also invokes these hooks when targeting an older migration. That schema
+    // cannot accept inserts from the current category model.
     public static void Seed(DbContext db, bool _)
     {
-        if (AddMissing(db, ExistingKeys(db).ToHashSet()))
+        if (!db.Database.GetPendingMigrations().Any() && AddMissing(db, ExistingKeys(db).ToHashSet()))
         {
             db.SaveChanges();
         }
@@ -30,7 +37,8 @@ internal static class SystemCategories
 
     public static async Task SeedAsync(DbContext db, bool _, CancellationToken cancellationToken)
     {
-        if (AddMissing(db, await ExistingKeys(db).ToHashSetAsync(cancellationToken)))
+        if (!(await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any()
+            && AddMissing(db, await ExistingKeys(db).ToHashSetAsync(cancellationToken)))
         {
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -44,14 +52,14 @@ internal static class SystemCategories
     {
         var now = DateTime.UtcNow;
         var added = false;
-        foreach (var (type, key) in Definitions)
+        foreach (var (type, key, direction) in Definitions)
         {
             if (existing.Contains(key))
             {
                 continue;
             }
 
-            db.Add(new Category { OwnerId = null, Type = type, SystemKey = key, ClientUpdatedAt = now });
+            db.Add(new Category { Type = type, SystemKey = key, DebtDirection = direction, ClientUpdatedAt = now });
             added = true;
         }
         return added;

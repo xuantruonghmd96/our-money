@@ -8,11 +8,11 @@ public sealed record CategoryResponse(Guid Id, string Type, string? Name, string
 public sealed class CategoryService(MoneyDbContext db, TimeProvider clock)
 {
     public Task<List<CategoryResponse>> ListAsync(CancellationToken ct) =>
-        db.Categories.OrderBy(c => c.Type).ThenBy(c => c.SystemKey).ThenBy(c => c.Name).ThenBy(c => c.Id)
+        db.IncomeAndExpenseCategories().OrderBy(c => c.Type).ThenBy(c => c.SystemKey).ThenBy(c => c.Name).ThenBy(c => c.Id)
             .Select(c => new CategoryResponse(c.Id, c.Type, c.Name, c.SystemKey)).ToListAsync(ct);
 
     public Task<Category?> GetAsync(Guid id, CancellationToken ct) =>
-        db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct);
+        db.IncomeAndExpenseCategories().SingleOrDefaultAsync(c => c.Id == id, ct);
 
     public async Task<Category> CreateAsync(CreateCategoryRequest request, CancellationToken ct)
     {
@@ -41,4 +41,11 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock)
         category.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
     }
+}
+
+internal static class CategoryQueries
+{
+    // The current API contract has no debt type yet.
+    public static IQueryable<Category> IncomeAndExpenseCategories(this MoneyDbContext db) =>
+        db.Categories.Where(c => c.Type == "income" || c.Type == "expense");
 }

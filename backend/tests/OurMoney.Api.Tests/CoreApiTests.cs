@@ -21,6 +21,26 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     private const string Password = "a long test passphrase";
 
     [Fact]
+    public async Task IncomeAndExpenseApiDoesNotExposeOrAcceptSeededDebtCategories()
+    {
+        using var client = await SignInAsync();
+        await using var db = api.OpenDatabase();
+        var debtId = await db.Categories.IgnoreQueryFilters(["Owner"])
+            .Where(c => c.SystemKey == "debt.borrow").Select(c => c.Id).SingleAsync();
+        var categories = await client.GetFromJsonAsync<CategoryResponse[]>(Categories);
+        Assert.Equal(8, categories!.Length);
+        Assert.DoesNotContain(categories, c => c.Type == "debt");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Categories}/{debtId}")).StatusCode);
+
+        var wallet = await CreateWalletAsync(client);
+        var debt = Entry(wallet.Id, debtId);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Transactions, debt)).StatusCode);
+        var item = await CreateAsync<TransactionResponse>(client, Transactions, Entry(wallet.Id, categories[0].Id));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Transactions}/{item.Id}", debt)).StatusCode);
+        Assert.Equal(item.CategoryId, (await client.GetFromJsonAsync<TransactionResponse>($"{Transactions}/{item.Id}"))!.CategoryId);
+    }
+
+    [Fact]
     public async Task FiveTransactionsMatchSharedReportAndBalanceAfterLogin()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Reports", "monthly.json");
@@ -417,6 +437,11 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(url, Entry(wallet.Id, income.Id, 3))).StatusCode);
         Assert.Equal(long.MaxValue, (await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.NetMinor);
         Assert.Equal(total + 2, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
+        await using var db = api.OpenDatabase();
+        var flags = await db.Transactions.IgnoreQueryFilters(["Owner", "VisibleWallet"])
+            .Where(t => t.WalletId == wallet.Id).ToDictionaryAsync(t => t.Id, t => t.ReportFlagOverridden);
+        Assert.True(flags[extra.Id]);
+        Assert.Single(flags.Values, flag => !flag);
     }
 
     private static async Task AssertFieldErrorAsync(HttpResponseMessage response, string field)

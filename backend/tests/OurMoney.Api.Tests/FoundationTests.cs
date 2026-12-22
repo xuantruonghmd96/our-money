@@ -15,7 +15,7 @@ using Xunit;
 
 namespace OurMoney.Api.Tests;
 
-public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
+public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private const string Password = "a long test passphrase";
     private const string Signup = "/api/v1/auth/signup";
@@ -113,11 +113,10 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             SELECT table_name || ':' || is_nullable AS "Value"
             FROM information_schema.columns
             WHERE table_schema = current_schema() AND column_name = 'owner_id'
-                AND table_name IN ('users', 'wallets', 'categories', 'transactions')
             ORDER BY table_name
             """).ToListAsync();
 
-        Assert.Equal(["categories:YES", "transactions:NO", "wallets:NO"], owners);
+        Assert.Equal(["categories:YES", "category_wallets:NO", "events:NO", "participants:NO", "transactions:NO", "wallets:NO"], owners);
     }
 
     [Fact]
@@ -151,6 +150,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var categories = await setup.Categories.IgnoreQueryFilters(["Owner"])
             .Where(c => c.SystemKey != null).OrderBy(c => c.SystemKey).ToListAsync();
         Assert.Equal([
+            "debt.borrow", "debt.collect", "debt.lend", "debt.repay",
             "expense.lost", "expense.other", "expense.sent_money", "expense.withdraw",
             "income.deposit", "income.other", "income.profit", "income.received_money"
         ], categories.Select(c => c.SystemKey));
@@ -159,6 +159,12 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             Assert.Null(category.OwnerId);
             Assert.Null(category.Name);
             Assert.StartsWith(category.Type + ".", category.SystemKey);
+            Assert.Equal(category.SystemKey switch
+            {
+                "debt.borrow" or "debt.collect" => "inflow",
+                "debt.lend" or "debt.repay" => "outflow",
+                _ => null
+            }, category.DebtDirection);
             Assert.Equal(7, category.Id.Version);
             Assert.NotEqual(default, category.UpdatedAt);
         });
@@ -220,12 +226,12 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         };
         db.Categories.Add(category);
         await db.SaveChangesAsync();
-        Assert.Equal(9, await db.Categories.CountAsync());
+        Assert.Equal(13, await db.Categories.CountAsync());
         category.Name = "Dinner";
         await db.SaveChangesAsync();
         category.IsDeleted = true;
         await db.SaveChangesAsync();
-        Assert.Equal(8, await db.Categories.CountAsync());
+        Assert.Equal(12, await db.Categories.CountAsync());
         Assert.False(await db.Categories.AnyAsync(c => c.Id == category.Id));
         Assert.Equal("Dinner", await db.Categories.IgnoreQueryFilters(["Live"])
             .Where(c => c.Id == category.Id).Select(c => c.Name).SingleAsync());
