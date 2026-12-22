@@ -1,45 +1,38 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Ledger } from './core/ledger';
 import { SessionStore, errorMessage } from './core/auth/session';
 import { localDate } from './shared/dates';
 import { en } from './shared/english';
+import { Icon } from './shared/icon';
+import { AddWallet } from './features/wallets/add-wallet';
 
 @Component({
   selector: 'app-shell',
   providers: [Ledger],
-  imports: [RouterOutlet],
-  host: { '(window:focus)': 'checkDay()' },
-  template: `
-    @if (ledger.data.error()) {
-      <main class="empty">
-        <p role="alert">{{ message(ledger.data.error()) }}</p>
-        <button class="primary" (click)="ledger.refresh()">{{ t.retry }}</button>
-        <button class="link" (click)="session.signOut()">{{ t.logout }}</button>
-      </main>
-    } @else if (ledger.data.hasValue()) {
-      <router-outlet />
-    } @else {
-      <p class="empty" role="status">{{ t.loading }}</p>
-    }
-  `,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, AddWallet],
+  host: { '(window:focus)': 'checkDay()', '[class.with-bottom-nav]': 'showNavigation()' },
+  templateUrl: './shell.html',
 })
 export class Shell {
   readonly ledger = inject(Ledger);
   readonly session = inject(SessionStore);
   readonly t = en;
   readonly message = errorMessage;
+  readonly showNavigation = signal(false);
 
   private midnight?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    const route = inject(ActivatedRoute);
     this.checkDay();
     inject(DestroyRef).onDestroy(() => clearTimeout(this.midnight));
     // Refresh read screens on navigation while keeping an open transaction draft intact.
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
-      if (event instanceof NavigationEnd && !event.urlAfterRedirects.startsWith('/transactions/')
-        && this.ledger.data.hasValue()) {
+      if (!(event instanceof NavigationEnd)) return;
+      this.showNavigation.set(route.firstChild?.snapshot.data['mainTab'] === true);
+      if (this.showNavigation() && this.ledger.data.hasValue()) {
         this.ledger.refresh();
       }
     });

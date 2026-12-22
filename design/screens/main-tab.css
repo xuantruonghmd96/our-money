@@ -1,0 +1,26 @@
+@import "../tokens.css";
+@import "../bottom-nav.css";
+
+.mockup-main-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.mockup-tab-content {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: var(--nav-add-raise);
+  scrollbar-width: none;
+}
+
+.mockup-main-tab .bottom-nav { position: relative; }
+.bottom-nav svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bottom-nav :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

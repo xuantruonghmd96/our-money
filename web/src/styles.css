@@ -8,6 +8,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--text); background: var(--band); font: 400 16px/1.4 var(--font); }
 app-root { display: block; margin: auto; max-width: 520px; }
+app-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+.shell-content { flex: 1; }
+.with-bottom-nav .shell-content { padding-bottom: var(--nav-add-raise); }
+.with-bottom-nav .page { min-height: 0; padding-bottom: 0; }
 button, input, select { font: inherit; color: inherit; }
 button, a { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button { border: 0; background: none; padding: 0; }
@@ -70,6 +74,6 @@ app-icon svg { display: block; }
   .link:hover { text-decoration: underline; }
 }
 @media (min-width: 540px) {
-  app-shell { display: block; background: var(--band); box-shadow: 0 0 0 1px var(--divider-strong); min-height: 100dvh; }
+  app-shell { background: var(--band); box-shadow: 0 0 0 1px var(--divider-strong); }
 }
 @media (max-width: 359px) { .row { padding-inline: 14px; gap: 12px; } }

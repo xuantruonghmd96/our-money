@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="main-tab.css">
+<style>
+body{margin:0;font:400 16px/1.4 var(--font);color:var(--text)}
+h1{margin:0;font-size:28px;line-height:1.25;font-weight:600;letter-spacing:-.5px}
+.mockup-main-tab{width:390px;height:844px;background:var(--band)}
+header{padding:20px 20px 12px;background:var(--surface);margin-bottom:8px}
+.row{box-sizing:border-box;display:flex;align-items:center;gap:16px;min-height:56px;margin:0;padding:8px 20px;background:var(--surface)}
+button.row{width:100%;font:inherit;border:0;border-top:1px solid var(--divider);color:var(--outflow)}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<div class="mockup-main-tab">
+<main class="mockup-tab-content">
+<header><h1>Account</h1></header>
+<p class="row"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>alex@example.com</span></p>
+<button class="row"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M10 12h12M17 7l5 5-5 5"/></svg>Sign out</button>
+</main>
+<nav class="bottom-nav" aria-label="Main">
+  <a href="Main.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transactions</a>
+  <a href="WalletsList.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7ZM3 7l12-3v3M21 11h-5a2.5 2.5 0 0 0 0 5h5M16 13.5h.1"/></svg>Wallets</a>
+  <a class="add" href="AddTransaction.html" aria-label="Add transaction"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="Report.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10V3ZM14 2v8h8a9 9 0 0 0-8-8Z"/></svg>Report</a>
+  <a href="AccountM0.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
+</nav>
+</div>
+</body>
+</html>

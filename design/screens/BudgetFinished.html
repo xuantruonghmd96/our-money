@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Budget finished</title>
+<link rel="stylesheet" href="main-tab.css">
 </head>
 <body>
 <x-dc>
@@ -33,14 +34,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .tab{flex:none;height:44px;padding:0 14px;border:0;background:none;font-size:13px;font-weight:600;letter-spacing:.4px;color:#6B6F76;position:relative;white-space:nowrap}
 .tab.on{color:#15171A}
 .tab.on:after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--ac)}
-.nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;font-size:11px;color:#5F636B;min-height:48px;min-width:64px}
 .st{display:flex;text-align:center}
 .st span{flex:1;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .st span+span{border-left:1px solid #E6E5E0}
 .st small{display:block;font-size:13px;font-weight:400;color:#6B6F76;margin-top:2px}
 </style>
 </helmet>
-<div style="--ac:#12804A;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F3F3F1;font-family:Inter,system-ui,sans-serif;color:#15171A;display:flex;flex-direction:column">
+<div class="mockup-main-tab" style="--ac:#12804A;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F3F3F1;font-family:Inter,system-ui,sans-serif;color:#15171A;display:flex;flex-direction:column">
+<main class="mockup-tab-content">
 <div style="background:#fff;padding:20px 20px 8px"><h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.5px">Budget</h1></div>
 <div class="tabs"><button class="tab on">FINISHED</button><button class="tab">THIS MONTH</button><button class="tab">THIS WEEK</button><button class="tab">THIS YEAR</button><button class="tab">10/11 – 20/12</button></div>
 <div style="display:flex;justify-content:space-between;padding:10px 20px 8px;font-size:14px"><b style="font-weight:600">October 2026</b><span class="mu">Monthly</span></div>
@@ -53,7 +54,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 <div class="card">
 <button class="b"><span style="display:flex;align-items:center;gap:12px"><span class="av" style="background:#2F6FD0"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V9l2-4h10l2 4v7M3 16h18M7 19h.01M17 19h.01"/></svg></span><span class="v" style="font-weight:500">Transport</span><span style="text-align:right"><span class="n" style="display:block">300,000</span><span class="sub" style="text-align:right;color:#C2680A">Left 20,000</span></span></span><span style="display:block;position:relative;height:8px;border-radius:4px;background:#ECEBE7;margin-top:12px"><span style="display:block;height:100%;width:93%;background:#C2680A;border-radius:4px"></span></span></button>
 </div>
-<nav aria-label="Main" style="position:absolute;left:0;right:0;bottom:0;height:80px;background:#fff;border-top:1px solid #ECEBE7;display:flex;justify-content:space-around;align-items:center;padding-bottom:10px"><button class="nav" ><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transactions</button><button class="nav" style="color:var(--ac);font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>Budget</button><button aria-label="Add transaction" style="width:68px;height:68px;border-radius:50%;border:0;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;margin-top:-36px;box-shadow:0 6px 16px rgba(18,128,74,.3)"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button class="nav" ><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H7M10 4L7 7l3 3M7 17h10M14 14l3 3-3 3"/></svg>Debt</button><button class="nav" ><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</button></nav>
+</main>
+<nav class="bottom-nav" aria-label="Main">
+  <a href="TransactionsFar.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transactions</a>
+  <a href="BudgetList.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>Budget</a>
+  <a class="add" href="AddTransaction.html" aria-label="Add transaction"><svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="DebtList.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 7H7M10 4L7 7l3 3M7 17h10M14 14l3 3-3 3"/></svg>Debt</a>
+  <a href="Account.html"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
+</nav>
 </div>
 </x-dc>
 </body>

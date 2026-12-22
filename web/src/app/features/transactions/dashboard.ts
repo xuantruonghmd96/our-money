@@ -1,6 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SessionStore } from '../../core/auth/session';
 import { Ledger } from '../../core/ledger';
 import { Avatar } from '../../shared/avatar';
 import { categoryName, en } from '../../shared/english';
@@ -21,7 +20,6 @@ import { AddWallet } from '../wallets/add-wallet';
 })
 export class Dashboard {
   readonly ledger = inject(Ledger);
-  readonly session = inject(SessionStore);
   readonly t = en;
   readonly money = money;
   readonly categoryName = categoryName;

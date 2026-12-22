@@ -42,6 +42,7 @@
 ## M0 Web UI
 
 - Angular uses standalone components, a signed-in route group, typed reactive forms, and signals for the active wallet, month and server data. Login, sign-up, wallet creation and selection dialogs follow the approved light-theme forms. The bottom bar uses Wallets and Report in the two slots reserved for Budget and Debt in later milestones.
+- The signed-in shell displays one bottom bar on main tab routes. Account has its own route with the signed-in email and Sign out. The center action opens Add wallet until the first wallet exists, then opens Add transaction from every main tab.
 - Transactions and Report share the same selection. Swiping right on the content selects the previous period. Swiping left selects the next period, ending at Future. Scrolling the tab strip and using arrow keys browse without fetching. Tapping a tab or pressing Enter selects it.
 - Past periods use full calendar boundaries. Current days, weeks, months, quarters and years end at tomorrow's local midnight. M0 exposes months and Future. Future starts tomorrow with no end date and defaults new entries to tomorrow. Only Future shows the projected balance. The wallet list and all regular tabs show the balance through today.
 - The tab stores the bearer ticket with its original expiry, the active wallet or reporting currency, the selected period and the last entry wallet in session storage. Sign-out, expiry and an authenticated 401 clear the session. Reloading fetches financial records from the API.

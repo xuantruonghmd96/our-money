@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { signedIn, signedOut } from './core/auth/session';
+import { Account } from './features/account/account';
 import { AuthPage } from './features/auth/auth';
 import { Dashboard } from './features/transactions/dashboard';
 import { Editor } from './features/transactions/editor';
@@ -14,11 +15,12 @@ export const routes: Routes = [
     path: '', component: Shell, canActivate: [signedIn],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'transactions' },
-      { path: 'transactions', component: Dashboard },
+      { path: 'transactions', component: Dashboard, data: { mainTab: true } },
       { path: 'transactions/new', component: Editor },
       { path: 'transactions/:id', component: Editor },
-      { path: 'wallets', component: Wallets },
-      { path: 'report', component: Report },
+      { path: 'wallets', component: Wallets, data: { mainTab: true } },
+      { path: 'report', component: Report, data: { mainTab: true } },
+      { path: 'account', component: Account, data: { mainTab: true } },
     ],
   },
   { path: '**', redirectTo: 'transactions' },
