@@ -14,6 +14,16 @@
   scrollbar-width: none;
 }
 
+.mockup-tab-content > .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .mockup-main-tab .bottom-nav { position: relative; }
 .bottom-nav svg {
   flex: none;

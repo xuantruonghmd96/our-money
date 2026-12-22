@@ -121,7 +121,7 @@ test('browse months without fetching, then select the same period on either scre
   await expect(page.getByText('No expenses in this report')).toBeVisible();
   expect(reads.sort()).toEqual(['/api/v1/reports:2025-01-01:2025-02-01', '/api/v1/transactions:2025-01-01:2025-02-01']);
   await page.screenshot({ path: info.outputPath('past-report.png') });
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).click();
   await expect(selected).toHaveText('01/2025');
   await expect(page.locator('.balance')).toHaveText('−43,000 ₫');
   await expect(rows).toHaveCount(0);
@@ -207,7 +207,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   await swipe(panel, 180);
   await expect(selected).toHaveText('11/2025');
   await expect(ring).toHaveText('0');
-  await page.getByRole('link', { name: 'Back' }).tap();
+  await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).tap();
   await expect(selected).toHaveText('11/2025');
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);
@@ -219,7 +219,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   const tab = (name: RegExp) => page.getByRole('tab', { name });
   const rows = page.locator('main a.row');
   const balance = page.locator('.balance');
-  const back = page.getByRole('link', { name: 'Back' });
+  const transactions = page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true });
 
   async function enter(note: string, amount: string, date?: string, exclude = false) {
     await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).click();
@@ -255,7 +255,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(page.locator('.ring')).toHaveText('20,000');
   await tab(/this month/i).click();
   await expect(page.locator('.ring')).toHaveText('10,000');
-  await back.click();
+  await transactions.click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Cash · Today');
   await expect(balance).toHaveText('−10,000 ₫');
@@ -265,7 +265,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await tab(/future/i).click();
   await page.getByRole('link', { name: 'Wallets' }).click();
   await expect(balance).toHaveText('−10,000 ₫');
-  await back.click();
+  await transactions.click();
   await page.getByText('Cash · Distant').click();
   await page.getByLabel('Amount').fill('40000');
   await button('Save').click();

@@ -7,9 +7,7 @@
 <link rel="stylesheet" href="main-tab.css">
 <style>
 body{margin:0;font:400 16px/1.4 var(--font);color:var(--text)}
-h1{margin:0;font-size:28px;line-height:1.25;font-weight:600;letter-spacing:-.5px}
 .mockup-main-tab{width:390px;height:844px;background:var(--band)}
-header{padding:20px 20px 12px;background:var(--surface);margin-bottom:8px}
 .row{box-sizing:border-box;display:flex;align-items:center;gap:16px;min-height:56px;margin:0;padding:8px 20px;background:var(--surface)}
 button.row{width:100%;font:inherit;border:0;border-top:1px solid var(--divider);color:var(--outflow)}
 svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -18,7 +16,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:roun
 <body>
 <div class="mockup-main-tab">
 <main class="mockup-tab-content">
-<header><h1>Account</h1></header>
+<h1 class="sr">Account</h1>
 <p class="row"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>alex@example.com</span></p>
 <button class="row"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M10 12h12M17 7l5 5-5 5"/></svg>Sign out</button>
 </main>

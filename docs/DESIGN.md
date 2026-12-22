@@ -16,6 +16,8 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 
 ## Behaviors
 - The bottom bar stays in view on main tabs while their content scrolls. The active tab uses accent color and semibold text. In M0 the tabs are Transactions, Wallets, Report and Account. In V1 they are Transactions, Budget, Debt and Account. Sign-in, full-screen forms and detail screens use their own layouts.
+- The active bottom tab serves as the visible screen title. Main tab headings are available to screen readers.
+- Wallets opens on the balance summary with Add wallet in the list. In M0, the Report tab opens on the period strip.
 - Transactions screen shows one period at a time (day, week, month, quarter, year, date range, all). Swipe left/right moves to the previous/next period. The strip shows previous, current and next (This month reads "THIS MONTH", previous "LAST MONTH", earlier ones like 09/2026, the one tab to the right "FUTURE"). A floating icon-only button jumps back to the current period when far from it. Tapping the current period or "Select period" in the three-dot menu opens the period picker (a minimal label-only list at the menu position).
 - Pull down on the transactions screen to sync. No sync button.
 - The inflow/outflow/net summary has a "View report" link next to the net value and opens the report.

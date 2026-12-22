@@ -1,9 +1,6 @@
 @let view = ledger.view();
 <main class="page">
-  <header class="top">
-    <a class="icon" routerLink="/transactions" [attr.aria-label]="t.back"><app-icon name="back" /></a>
-    <h1>{{ t.report }}</h1>
-  </header>
+  <h1 class="sr">{{ t.report }}</h1>
   <app-period-tabs #tabs />
   <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
     [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
