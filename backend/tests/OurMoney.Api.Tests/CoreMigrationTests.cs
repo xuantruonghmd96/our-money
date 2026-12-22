@@ -1,15 +1,36 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using OurMoney.Api.Data;
 using Xunit;
 
 namespace OurMoney.Api.Tests;
 
-// A dedicated fixture keeps the downgrade isolated from all other tests.
-public class CoreMigrationTests(ApiFixture api) : IClassFixture<ApiFixture>
+public sealed class CoreMigrationFixture : ApiFixture
+{
+    internal const string PreviousSchema = "20261222104728_CompleteCoreModel";
+    protected override string TargetMigration => PreviousSchema;
+}
+
+public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMigrationFixture>
 {
     [Fact]
     public async Task UpgradePreservesExistingCategoriesAndExcludedEntries()
     {
+        await using var setup = api.OpenDatabase();
+        var legacyKeys = new[]
+        {
+            "expense.lost", "expense.other", "expense.sent_money", "expense.withdraw",
+            "income.deposit", "income.other", "income.profit", "income.received_money"
+        };
+        setup.AddRange(legacyKeys.Select(key => new Category
+        {
+            Type = key[..key.IndexOf('.')],
+            SystemKey = key,
+            ClientUpdatedAt = DateTime.UnixEpoch
+        }));
+        await setup.SaveChangesAsync();
+        setup.ChangeTracker.Clear();
+
         var owner = Guid.CreateVersion7();
         await using var db = api.OpenDatabase(owner);
         const string email = "upgrade@example.com";
@@ -30,7 +51,7 @@ public class CoreMigrationTests(ApiFixture api) : IClassFixture<ApiFixture>
             OwnerId = owner,
             ClientUpdatedAt = DateTime.UnixEpoch
         };
-        var original = await db.Categories.Where(c => c.Type != "debt").OrderBy(c => c.SystemKey)
+        var original = await db.Categories.OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync();
         Assert.Equal(8, original.Count);
         var entry = new Transaction
@@ -50,20 +71,42 @@ public class CoreMigrationTests(ApiFixture api) : IClassFixture<ApiFixture>
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        await using var setup = api.OpenDatabase();
         await setup.Database.MigrateAsync("20261222031058_AuthenticationSessions");
         Assert.Equal(8, await setup.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM categories").SingleAsync());
+        await setup.Database.MigrateAsync(CoreMigrationFixture.PreviousSchema);
+        Assert.Equal(original, await db.Categories.OrderBy(c => c.SystemKey)
+            .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync());
+        setup.AddRange(new[] { ("debt.lend", "outflow"), ("debt.collect", "inflow"), ("debt.borrow", "inflow"), ("debt.repay", "outflow") }
+            .Select(debt => new Category
+            {
+                Type = "debt",
+                SystemKey = debt.Item1,
+                DebtDirection = debt.Item2,
+                ClientUpdatedAt = DateTime.UnixEpoch
+            }));
+        await setup.SaveChangesAsync();
+        setup.ChangeTracker.Clear();
+        var legacyCatalog = await db.Categories.OrderBy(c => c.SystemKey)
+            .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt, c.DebtDirection }).ToListAsync();
+        Assert.Equal(12, legacyCatalog.Count);
+        var legacyIds = legacyCatalog.Select(c => c.Id).ToArray();
+
         setup.Database.Migrate();
         await setup.Database.MigrateAsync();
         Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
-        Assert.Equal(12, await db.Categories.CountAsync());
-        Assert.Equal(original, await db.Categories.Where(c => c.Type != "debt").OrderBy(c => c.SystemKey)
-            .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync());
+        Assert.Equal(82, await db.Categories.CountAsync());
+        Assert.Equal(legacyCatalog, await db.Categories.Where(c => legacyIds.Contains(c.Id)).OrderBy(c => c.SystemKey)
+            .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt, c.DebtDirection }).ToListAsync());
         var saved = await db.Transactions.SingleAsync();
         Assert.Equal(entry.Id, saved.Id);
         Assert.Equal(entry.CategoryId, saved.CategoryId);
         Assert.Equal(entry.AmountMinor, saved.AmountMinor);
         Assert.False(saved.IncludeInReports);
         Assert.True(saved.ReportFlagOverridden);
+
+        var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
+            setup.Database.MigrateAsync(CoreMigrationFixture.PreviousSchema));
+        Assert.Equal("ck_categories_system_scope", downgrade.ConstraintName);
+        Assert.Equal(82, await db.Categories.CountAsync());
     }
 }

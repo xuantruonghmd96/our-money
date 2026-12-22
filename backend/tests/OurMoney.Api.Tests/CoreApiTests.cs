@@ -28,14 +28,16 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var debtId = await db.Categories.IgnoreQueryFilters(["Owner"])
             .Where(c => c.SystemKey == "debt.borrow").Select(c => c.Id).SingleAsync();
         var categories = await client.GetFromJsonAsync<CategoryResponse[]>(Categories);
-        Assert.Equal(8, categories!.Length);
+        Assert.Equal(78, categories!.Length);
         Assert.DoesNotContain(categories, c => c.Type == "debt");
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Categories}/{debtId}")).StatusCode);
 
         var wallet = await CreateWalletAsync(client);
         var debt = Entry(wallet.Id, debtId);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Transactions, debt)).StatusCode);
-        var item = await CreateAsync<TransactionResponse>(client, Transactions, Entry(wallet.Id, categories[0].Id));
+        var child = categories.Single(c => c.SystemKey == "expense.bills_and_utilities.house_rental");
+        var item = await CreateAsync<TransactionResponse>(client, Transactions, Entry(wallet.Id, child.Id));
+        Assert.Equal(child.Id, item.CategoryId);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Transactions}/{item.Id}", debt)).StatusCode);
         Assert.Equal(item.CategoryId, (await client.GetFromJsonAsync<TransactionResponse>($"{Transactions}/{item.Id}"))!.CategoryId);
     }
@@ -260,10 +262,13 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task SystemCategoriesAreReadOnlyAndHiddenTransactionsStillBlockDeletion()
     {
         using var client = await SignInAsync();
-        var system = await SystemCategoryAsync(client, "expense.other");
-        var systemUrl = $"{Categories}/{system.Id}";
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(systemUrl, new { name = "Other" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(systemUrl)).StatusCode);
+        foreach (var key in new[] { "expense.other", "expense.transport.vehicle_wash" })
+        {
+            var system = await SystemCategoryAsync(client, key);
+            var systemUrl = $"{Categories}/{system.Id}";
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(systemUrl, new { name = "Renamed" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.DeleteAsync(systemUrl)).StatusCode);
+        }
 
         var wallet = await CreateWalletAsync(client);
         var food = await CreateExpenseAsync(client);

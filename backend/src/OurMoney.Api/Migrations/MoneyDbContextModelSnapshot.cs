@@ -159,7 +159,7 @@ namespace OurMoney.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_categories_label", "(owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL AND btrim(name) <> '') OR (owner_id IS NULL AND system_key IS NOT NULL AND btrim(system_key) <> '' AND name IS NULL AND NOT is_deleted)");
 
-                            t.HasCheckConstraint("ck_categories_system_scope", "owner_id IS NOT NULL OR (parent_id IS NULL AND applies_to_all_wallets)");
+                            t.HasCheckConstraint("ck_categories_system_scope", "owner_id IS NOT NULL OR (applies_to_all_wallets AND (parent_id IS NULL OR type IN ('income', 'expense')))");
 
                             t.HasCheckConstraint("ck_categories_type", "(type IN ('income', 'expense') AND debt_direction IS NULL) OR\n(type = 'debt' AND owner_id IS NULL AND debt_direction IS NOT NULL AND (\n    (system_key IN ('debt.lend', 'debt.repay') AND debt_direction = 'outflow') OR\n    (system_key IN ('debt.collect', 'debt.borrow') AND debt_direction = 'inflow')))");
 
