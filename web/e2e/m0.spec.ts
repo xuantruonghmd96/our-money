@@ -1,3 +1,4 @@
+import { verifyAndSignIn } from './auth';
 import { expect, test, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -47,8 +48,8 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await capture('login');
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await button('Create account').click();
+  await button('Send verification link').click();
+  await verifyAndSignIn(page, email);
   await expect(page.getByText('Create your first wallet')).toBeVisible();
   await expectTab('Transactions');
   await capture('empty');
@@ -158,12 +159,13 @@ test('small-screen validation, multiple currencies, account isolation and expiry
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/signup');
-  await button('Create account').click();
+  await button('Send verification link').click();
   await expect(page.getByText('Enter a valid email address.')).toBeVisible();
   await noOverflow();
-  await page.getByLabel('Email address').fill(randomUUID() + '@example.com');
-  await page.getByLabel('Password', { exact: true }).fill('a long test passphrase');
-  await button('Create account').click();
+  const email = randomUUID() + '@example.com';
+  await page.getByLabel('Email address').fill(email);
+  await button('Send verification link').click();
+  await verifyAndSignIn(page, email);
   await expect(page.getByText('Create your first wallet')).toBeVisible();
   await page.getByRole('link', { name: 'Wallets' }).click();
   for (const [name, currency] of [['Pocket', 'VND'], ['Bank', 'USD']]) {

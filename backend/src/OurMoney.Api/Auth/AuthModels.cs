@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace OurMoney.Api.Auth;
 
-public abstract class EmailRequest
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public class EmailRequest
 {
     [Required, EmailAddress, MaxLength(254)]
     [RegularExpression(@"[^\s<>]+", ErrorMessage = "Enter an email address without a display name.")]
@@ -13,7 +15,13 @@ public abstract class EmailRequest
     } = string.Empty;
 }
 
-public sealed class SignUpRequest : EmailRequest
+public class VerificationToken
+{
+    [Required, MaxLength(2048)]
+    public string Token { get; init; } = string.Empty;
+}
+
+public sealed class VerifyEmailRequest : VerificationToken
 {
     public const int MinimumPasswordLength = 6;
 
@@ -46,4 +54,25 @@ internal sealed class PasswordLengthAttribute(int minimum) : ValidationAttribute
         $"The password must contain between {minimum} and 128 characters.";
 }
 
-public sealed record SessionResponse(Guid UserId, string TokenType, string AccessToken, int ExpiresIn);
+public sealed record SessionResponse(Guid UserId, string Email, string TokenType, string AccessToken, int ExpiresIn);
+
+public class LinkRequest
+{
+    public Guid UserId { get; init; }
+    [Required, MaxLength(2048)]
+    public string Token { get; init; } = string.Empty;
+}
+
+public sealed class ResetRequest : LinkRequest
+{
+    [Required, PasswordLength(VerifyEmailRequest.MinimumPasswordLength)]
+    public string Password { get; init; } = string.Empty;
+}
+
+public sealed class GoogleRequest
+{
+    [Required, MaxLength(8192)]
+    public string IdToken { get; init; } = string.Empty;
+    [MaxLength(2048)]
+    public string? EmailProof { get; init; }
+}

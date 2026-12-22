@@ -22,8 +22,9 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
     private const string Login = "/api/v1/auth/login";
 
     [Theory]
-    [InlineData(Signup, "{}", "email", "password")]
-    [InlineData(Signup, """{"email":"invalid","password":"short"}""", "email", "password")]
+    [InlineData(Signup, "{}", "email")]
+    [InlineData(Signup, """{"email":"invalid"}""", "email")]
+    [InlineData("/api/v1/auth/verify-email", """{"password":"short"}""", "token", "password")]
     [InlineData(Login, """{"email":null,"password":null}""", "email", "password")]
     [InlineData(Login, """{"email":"person <me@example.com>","password":"test"}""", "email")]
     [InlineData(Login, """{"email":"me@example.com","password":""}""", "password")]
@@ -84,7 +85,7 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var session = await RegisterAsync(email);
         using var client = api.Factory.CreateClient();
         var credentials = new { email = " test@example.com ", password = Password };
-        using var duplicate = await client.PostAsJsonAsync(Signup, credentials);
+        using var duplicate = await client.PostAsJsonAsync(Signup, new { credentials.email });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         Assert.Equal("application/problem+json", duplicate.Content.Headers.ContentType?.MediaType);
         using var login = await client.PostAsJsonAsync(Login, credentials);
@@ -575,11 +576,14 @@ public class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         using var client = api.Factory.CreateClient();
         var request = new { email = email ?? $"{Guid.NewGuid():N}@example.com", password = Password };
-        using var response = await client.PostAsJsonAsync(Signup, request);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var response = await client.PostAsJsonAsync(Signup, new { request.email });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
         Assert.DoesNotContain("refreshToken", await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<Session>())!;
+        await api.Mail.ConfirmAsync(client, request.email, Password);
+        using var login = await client.PostAsJsonAsync(Login, request);
+        login.EnsureSuccessStatusCode();
+        return (await login.Content.ReadFromJsonAsync<Session>())!;
     }
 
     private static async Task AssertDatabaseErrorAsync(MoneyDbContext db, string sqlState)

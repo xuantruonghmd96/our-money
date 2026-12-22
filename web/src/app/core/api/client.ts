@@ -69,8 +69,28 @@ export type CategoryTotal = {
   amountMinor: bigint;
 };
 export type Email = string;
-export type SignUpRequest = {
+export type EmailRequest = {
   email: Email;
+};
+export type LinkRequest = {
+  userId: string;
+  token: string;
+};
+export type ResetRequest = LinkRequest & {
+  password: string;
+};
+export type AuthOptions = {
+  registrationEnabled: boolean;
+  googleClientId: string | null;
+};
+export type GoogleRequest = {
+  idToken: string;
+  emailProof?: string;
+};
+export type VerificationToken = {
+  token: string;
+};
+export type VerifyEmailRequest = VerificationToken & {
   password: string;
 };
 export type LoginRequest = {
@@ -86,6 +106,7 @@ export type ValidationProblemDetails = ProblemDetails & {
   errors: Record<string, Array<string>>;
 };
 export type Session = {
+  email: Email;
   userId: string;
   tokenType: "Bearer";
   accessToken: string;
@@ -100,12 +121,48 @@ export class ApiClient {
     return this.transport.request<string>('GET', `/health`, {});
   }
 
-  signUp(body: SignUpRequest) {
-    return this.transport.request<Session>('POST', `/api/v1/auth/signup`, { body });
+  authOptions() {
+    return this.transport.request<AuthOptions>('GET', `/api/v1/auth/options`, {});
+  }
+
+  signUp(body: EmailRequest) {
+    return this.transport.request<void>('POST', `/api/v1/auth/signup`, { body });
   }
 
   logIn(body: LoginRequest) {
     return this.transport.request<Session>('POST', `/api/v1/auth/login`, { body });
+  }
+
+  previewVerification(body: VerificationToken) {
+    return this.transport.request<EmailRequest>('POST', `/api/v1/auth/verify-email/preview`, { body });
+  }
+
+  verifyEmail(body: VerifyEmailRequest) {
+    return this.transport.request<Session>('POST', `/api/v1/auth/verify-email`, { body });
+  }
+
+  resendVerification(body: EmailRequest) {
+    return this.transport.request<void>('POST', `/api/v1/auth/resend-verification`, { body });
+  }
+
+  forgotPassword(body: EmailRequest) {
+    return this.transport.request<void>('POST', `/api/v1/auth/forgot-password`, { body });
+  }
+
+  resetPassword(body: ResetRequest) {
+    return this.transport.request<void>('POST', `/api/v1/auth/reset-password`, { body });
+  }
+
+  google(body: GoogleRequest) {
+    return this.transport.request<Session>('POST', `/api/v1/auth/google`, { body });
+  }
+
+  refresh() {
+    return this.transport.request<Session>('POST', `/api/v1/auth/refresh`, {});
+  }
+
+  logout() {
+    return this.transport.request<void>('POST', `/api/v1/auth/logout`, {});
   }
 
   listWallets(query: { asOf?: string }) {

@@ -9,6 +9,7 @@ namespace OurMoney.Api.Data;
 public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> options, IHttpContextAccessor http)
     : IdentityUserContext<User, Guid>(options)
 {
+    public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
@@ -32,7 +33,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         users.Property(u => u.NormalizedEmail).HasColumnName("normalized_email").HasMaxLength(254).IsRequired();
         users.Property(u => u.UserName).HasColumnName("user_name").HasMaxLength(254).IsRequired();
         users.Property(u => u.NormalizedUserName).HasColumnName("normalized_user_name").HasMaxLength(254).IsRequired();
-        users.Property(u => u.PasswordHash).HasColumnName("password_hash").IsRequired();
+        users.Property(u => u.PasswordHash).HasColumnName("password_hash");
         users.Property(u => u.SecurityStamp).HasColumnName("security_stamp");
         users.Property(u => u.ConcurrencyStamp).HasColumnName("concurrency_stamp");
         users.Property(u => u.EmailConfirmed).HasColumnName("email_confirmed");
@@ -48,6 +49,17 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         model.Entity<IdentityUserClaim<Guid>>().HasQueryFilter(c => c.UserId == CurrentOwnerId);
         model.Entity<IdentityUserLogin<Guid>>().HasQueryFilter(l => l.UserId == CurrentOwnerId);
         model.Entity<IdentityUserToken<Guid>>().HasQueryFilter(t => t.UserId == CurrentOwnerId);
+
+        var sessions = model.Entity<RefreshSession>();
+        sessions.ToTable("refresh_sessions");
+        sessions.Property(s => s.Id).HasColumnName("id");
+        sessions.Property(s => s.UserId).HasColumnName("user_id");
+        sessions.Property(s => s.SecurityStamp).HasColumnName("security_stamp");
+        sessions.Property(s => s.TokenHash).HasColumnName("token_hash").IsConcurrencyToken();
+        sessions.Property(s => s.ExpiresAt).HasColumnName("expires_at");
+        sessions.Property(s => s.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
+        sessions.HasIndex(s => s.TokenHash).IsUnique();
+        sessions.HasOne<User>().WithMany().HasForeignKey(s => s.UserId);
 
         var wallets = ConfigureOwnedRow<Wallet>(model, "wallets");
         wallets.Property(w => w.Name).HasColumnName("name");

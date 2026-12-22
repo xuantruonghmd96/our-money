@@ -2,6 +2,26 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Google.Apis.Auth": {
+        "type": "Direct",
+        "requested": "[1.80.0, )",
+        "resolved": "1.80.0",
+        "contentHash": "7KHyVEOR3s4gLMt9sNf9R4bgZ0LTJvriXZPKIgtHVZlY6xp2YjADLmlsV7pNPZnlV2lI8NiF8Xswm/IblE/XoQ==",
+        "dependencies": {
+          "Google.Apis": "1.80.0",
+          "Google.Apis.Core": "1.80.0",
+          "System.Management": "7.0.2"
+        }
+      },
+      "MailKit": {
+        "type": "Direct",
+        "requested": "[5.2.0, )",
+        "resolved": "5.2.0",
+        "contentHash": "Ppqoq2BKkwwDDQJgsNmNRmr+qkDH6WSG8T3HrjX+qhkIzbohpHak0idVT/aF1L8VFhnMHOGIMAfxh9/2acxteg==",
+        "dependencies": {
+          "MimeKit.Core": "5.2.0"
+        }
+      },
       "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
         "type": "Direct",
         "requested": "[10.0.16, )",
@@ -59,6 +79,22 @@
         "requested": "[11.0.1, )",
         "resolved": "11.0.1",
         "contentHash": "Mu0j015xm7W/Axz6J6bXrh+/qEiyUGQUIGrWWvivv732yO1LtnmyV3zRwWB1dOFvlrU/CWUZqIYe1+hIcsCacg=="
+      },
+      "Google.Apis": {
+        "type": "Transitive",
+        "resolved": "1.80.0",
+        "contentHash": "nDJhsqJdyztEY3f9e9lG17oKuWpcXTpGjAWlp4PM2odcth+XJSQGqiGMMpm3thmHcIJCSNH3LcKUP6cdUy2VGw==",
+        "dependencies": {
+          "Google.Apis.Core": "1.80.0"
+        }
+      },
+      "Google.Apis.Core": {
+        "type": "Transitive",
+        "resolved": "1.80.0",
+        "contentHash": "4LaBM/RA9snfxsUYuDevDc9QIaFtLKsBjg3009+dRZQgCDJt7oXq65LEl9ofvhEDMKxsSksKw86ffwAZTY1W7w==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.4"
+        }
       },
       "Humanizer.Core": {
         "type": "Transitive",
@@ -159,6 +195,11 @@
         "resolved": "1.0.52",
         "contentHash": "oNv2JtYXhpdJrX63nibx1JT3uCESOBQ1LAk7Dtz/sr0+laW0KRM6eKp4CZ3MHDR2siIkKsY8MmUkeP5DKkQQ5w=="
       },
+      "MimeKit.Core": {
+        "type": "Transitive",
+        "resolved": "5.2.0",
+        "contentHash": "70fuALKkNl9z/fpuRfIv7EkCsE27c649E0crdYlRiTBQiI5r/m55gDgoXMzi8XRO88s5D+6LOVsXoPkeODWvaQ=="
+      },
       "Mono.TextTemplating": {
         "type": "Transitive",
         "resolved": "3.0.0",
@@ -174,8 +215,8 @@
       },
       "System.CodeDom": {
         "type": "Transitive",
-        "resolved": "6.0.0",
-        "contentHash": "CPc6tWO1LAer3IzfZufDBRL+UZQcj5uS207NHALQzP84Vp/z6wF0Aa0YZImOQY8iStY0A2zI/e3ihKNPfUm8XA=="
+        "resolved": "7.0.0",
+        "contentHash": "GLltyqEsE5/3IE+zYRP5sNa1l44qKl9v+bfdMcwg+M9qnQf47wK3H0SUR/T+3N4JEQXF3vV4CSuuo0rsg+nq2A=="
       },
       "System.Composition": {
         "type": "Transitive",
@@ -223,6 +264,14 @@
           "System.Composition.AttributedModel": "9.0.0",
           "System.Composition.Hosting": "9.0.0",
           "System.Composition.Runtime": "9.0.0"
+        }
+      },
+      "System.Management": {
+        "type": "Transitive",
+        "resolved": "7.0.2",
+        "contentHash": "/qEUN91mP/MUQmJnM5y5BdT7ZoPuVrtxnFlbJ8a3kBJGhe2wCzBfnPFtK2wTtEEcf3DMGR9J00GZZfg6HRI6yA==",
+        "dependencies": {
+          "System.CodeDom": "7.0.0"
         }
       }
     }

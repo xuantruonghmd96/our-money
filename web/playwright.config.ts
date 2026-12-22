@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+const mailbox = process.env.OUR_MONEY_E2E_MAIL;
 const database = process.env.OUR_MONEY_E2E_DB;
-if (!database) throw Error('Run npm run test:e2e to create an isolated local database.');
+if (!database || !mailbox) throw Error('Run npm run test:e2e to create an isolated local database.');
 const api = 'http://127.0.0.1:5081';
 const web = 'http://127.0.0.1:4201';
 
@@ -19,7 +20,11 @@ export default defineConfig({
     {
       command: 'dotnet run --no-build --no-launch-profile --project src/OurMoney.Api -- --urls ' + api,
       cwd: '../backend',
-      env: { ConnectionStrings__OurMoney: database },
+      env: {
+        ConnectionStrings__OurMoney: database, ASPNETCORE_ENVIRONMENT: 'Testing',
+        Auth__WebUrl: web, Auth__CaptureDirectory: mailbox, Auth__RequestsPerMinute: '1000',
+        Auth__GoogleClientId: '', Auth__RegistrationEnabled: 'true',
+      },
       url: api + '/health',
     },
     {

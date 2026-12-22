@@ -12,6 +12,7 @@ describe('OpenAPI client', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(withInterceptors([bearer])), provideHttpClientTesting()],
     });
@@ -22,6 +23,7 @@ describe('OpenAPI client', () => {
   afterEach(() => {
     http.verify();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   it('reads empty-wallet aggregates and large balances exactly', async () => {
@@ -38,7 +40,7 @@ describe('OpenAPI client', () => {
 
   it('sends a JSON integer and only attaches credentials to protected calls', async () => {
     const session = TestBed.inject(SessionStore);
-    session.start({ accessToken: 'example', userId: '1', expiresIn: 900, tokenType: 'Bearer' }, 'a@example.com');
+    session.start({ accessToken: 'example', userId: '1', expiresIn: 900, tokenType: 'Bearer', email: 'a@example.com' });
     const saved = firstValueFrom(api.createTransaction({
       walletId: 'abc', categoryId: 'xyz', amountMinor: 9223372036854775807n,
       localDate: '2026-12-31', occurredAt: '2026-12-31T00:00:00Z',

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OurMoney.Api.Data;
+using OurMoney.Api.Auth;
 
 namespace OurMoney.Api.Controllers;
 
@@ -18,11 +19,11 @@ namespace OurMoney.Api.Controllers;
 public abstract class MoneyController : ControllerBase;
 
 // An opaque bearer ticket can outlive the account that issued it.
-internal sealed class LiveAccountFilter(MoneyDbContext db) : IAsyncAuthorizationFilter
+internal sealed class LiveAccountFilter(SessionService sessions) : IAsyncAuthorizationFilter
 {
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (!await db.Users.AnyAsync(u => u.Id == db.OwnerId, context.HttpContext.RequestAborted))
+        if (!await sessions.IsActiveAsync(context.HttpContext.RequestAborted))
         {
             context.Result = new ChallengeResult();
         }

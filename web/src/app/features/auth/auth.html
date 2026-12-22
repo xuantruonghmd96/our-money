@@ -39,42 +39,86 @@
       <path d="m232 29 3 9 9 3-9 3-3 9-3-9-9-3 9-3zM40 64l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="var(--accent)"/>
       <circle cx="101" cy="22" r="3" fill="var(--gold)"/><circle cx="256" cy="67" r="4" fill="var(--gold)"/>
     </svg>
-    <h1>{{ signup ? t.hello : t.welcome }}</h1>
-    <p class="muted">{{ signup ? t.signupIntro : t.loginIntro }}</p>
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <label class="field">
-        {{ t.email }}
-        <span class="control"><app-icon name="mail" [size]="20" />
-          <input type="email" formControlName="email" autocomplete="email" [placeholder]="t.emailHint" required />
-        </span>
-        @if (form.controls.email.touched && form.controls.email.invalid) {
-          <span role="alert" class="error">{{ t.invalidEmail }}</span>
+    @if (notice(); as result) {
+      <h1>{{ result === 'changed' ? page.title : t.checkEmail }}</h1>
+      <p class="muted" role="status">{{ t[result] }}</p>
+    } @else if (mode === 'verify-email' && !verifiedEmail()) {
+      <h1>{{ t.verify }}</h1>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      } @else {
+        <p class="muted" role="status">{{ t.loading }}</p>
+      }
+    } @else if (signup && options()?.registrationEnabled === false) {
+      <h1>{{ page.title }}</h1>
+      <p class="muted" role="status">{{ t.registrationClosed }}</p>
+    } @else {
+      <h1>{{ page.title }}</h1>
+      <p class="muted">{{ proof() ? t.googleContinue : verifiedEmail() || page.intro }}</p>
+      @if (login && session.logoutFailed()) {
+        <p role="alert" class="error">{{ t.logoutFailed }}</p>
+        <button type="button" class="link" (click)="session.signOut()">{{ t.retry }}</button>
+      }
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @if (needsEmail) {
+          <label class="field">
+            {{ t.email }}
+            <span class="control"><app-icon name="mail" [size]="20" />
+              <input type="email" formControlName="email" autocomplete="email" [placeholder]="t.emailHint" required />
+            </span>
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <span role="alert" class="error">{{ t.invalidEmail }}</span>
+            }
+          </label>
         }
-      </label>
-      <div class="field">
-        <label for="password">{{ t.password }}</label>
-        <div class="control">
-          <app-icon name="lock" [size]="20" />
-          <input id="password" formControlName="password" [type]="reveal() ? 'text' : 'password'"
-            [attr.autocomplete]="signup ? 'new-password' : 'current-password'" [placeholder]="t.passwordHint" required />
-          <button type="button" class="icon" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? t.hidePassword : t.showPassword">
-            <app-icon [name]="reveal() ? 'hidden' : 'eye'" [size]="20" />
-          </button>
-        </div>
-        @if (form.controls.password.touched && form.controls.password.invalid) {
-          <span role="alert" class="error">{{ signup ? t.passwordHelp : t.missingPassword }}</span>
-        } @else if (signup) {
-          <span class="sub">{{ t.passwordHelp }}</span>
+        @if (needsPassword) {
+          <div class="field">
+            <label for="password">{{ credentials ? t.password : t.newPassword }}</label>
+            <div class="control">
+              <app-icon name="lock" [size]="20" />
+              <input id="password" formControlName="password" [type]="reveal() ? 'text' : 'password'"
+                [attr.autocomplete]="!login ? 'new-password' : 'current-password'" [placeholder]="t.passwordHint" required />
+              <button type="button" class="icon" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? t.hidePassword : t.showPassword">
+                <app-icon [name]="reveal() ? 'hidden' : 'eye'" [size]="20" />
+              </button>
+            </div>
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <span role="alert" class="error">{{ !login ? t.passwordHelp : t.missingPassword }}</span>
+            } @else if (!login) {
+              <span class="sub">{{ t.passwordHelp }}</span>
+            }
+          </div>
         }
-      </div>
-      @if (error() || session.expired()) { <p class="error" role="alert">{{ error() || t.expired }}</p> }
-      <button class="primary" type="submit" [disabled]="busy()">
-        {{ busy() ? t.loading : signup ? t.signup : t.login }}
-      </button>
-    </form>
+        @if (error() || (login && session.expired())) {
+          <p class="error" role="alert">{{ error() || t.expired }}</p>
+        }
+        <button class="primary" type="submit" [disabled]="busy()">
+          {{ busy() ? t.loading : page.action }}
+        </button>
+      </form>
+      @if (options()?.googleClientId; as clientId) {
+        <app-google-button [clientId]="clientId" (credential)="submit($event)" (unavailable)="error.set(t.googleFailed)" />
+      }
+    }
     <div class="switch muted">
-      {{ signup ? t.haveAccount : t.newHere }}
-      <a class="link" [routerLink]="signup ? '/login' : '/signup'">{{ signup ? t.login : t.signup }}</a>
+      @if (login && !notice()) {
+        <a class="link" routerLink="/forgot-password">{{ t.forgot }}</a>
+        @if (options()?.registrationEnabled) {
+          <div>{{ t.newHere }} <a class="link" routerLink="/signup">{{ t.signup }}</a></div>
+        }
+      } @else if (login) {
+        <button class="link" type="button" (click)="notice.set(null)">{{ t.login }}</button>
+      } @else {
+        @if (signup && !notice()) { {{ t.haveAccount }} }
+        <a class="link" routerLink="/login">{{ t.login }}</a>
+      }
+      @if (notice() === 'pending' || notice() === 'unconfirmed' || offerResend() ||
+           (mode === 'verify-email' && error())) {
+        <div><a class="link" routerLink="/resend-verification">{{ t.resend }}</a></div>
+      }
+      @if (mode === 'reset-password' && error()) {
+        <div><a class="link" routerLink="/forgot-password">{{ t.sendReset }}</a></div>
+      }
     </div>
   </section>
 </main>

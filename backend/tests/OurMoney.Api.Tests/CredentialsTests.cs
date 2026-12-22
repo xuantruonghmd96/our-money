@@ -15,21 +15,22 @@ public class CredentialsTests
     [InlineData("person <me@example.com>", 20, false)]
     public void ChecksEmailAndSignUpPasswordLength(string email, int length, bool valid)
     {
-        var request = new SignUpRequest { Email = email, Password = new string('a', length) };
-        Assert.Equal(valid, IsValid(request));
+        var signup = new EmailRequest { Email = email };
+        var verify = new VerifyEmailRequest { Token = "test", Password = new string('a', length) };
+        Assert.Equal(valid, IsValid(signup) && IsValid(verify));
     }
 
     [Fact]
     public void CountsCodePointsAndPreservesPasswordWhitespace()
     {
         var password = string.Concat(Enumerable.Repeat("🌿", 5));
-        Assert.False(IsValid(new SignUpRequest { Email = "me@example.com", Password = password }));
-        var request = new SignUpRequest { Email = " me@example.com ", Password = password + " " };
+        Assert.False(IsValid(new VerifyEmailRequest { Token = "test", Password = password }));
+        var request = new VerifyEmailRequest { Token = "test", Password = password + " " };
         Assert.True(IsValid(request));
-        Assert.Equal("me@example.com", request.Email);
+        Assert.Equal("me@example.com", new EmailRequest { Email = " me@example.com " }.Email);
         Assert.Equal(password + " ", request.Password);
     }
 
-    private static bool IsValid(EmailRequest request) =>
+    private static bool IsValid(object request) =>
         Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 }
