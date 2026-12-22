@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 test.use({ hasTouch: true, timezoneId: 'Asia/Ho_Chi_Minh' });
@@ -138,6 +138,80 @@ test('browse months without fetching, then select the same period on either scre
   await expect(selected).toHaveText(/future/i);
   expect(reads.sort()).toEqual(['/api/v1/reports:2026-01-16:', '/api/v1/transactions:2026-01-16:']);
   expect(errors).toEqual([]);
+});
+
+test('swiping the content changes one period on Transactions and Report', async ({ page }) => {
+  // Send real touch sequences so Chrome also handles scrolling, link activation and cancellation.
+  const session = await page.context().newCDPSession(page);
+  async function swipe(area: Locator, dx: number, dy = 0) {
+    const box = (await area.boundingBox())!;
+    const x = box.x + (box.width - dx) / 2;
+    const y = box.y + box.height / 2;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 6; i++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+
+  const selected = page.getByRole('tab', { selected: true });
+  const summary = page.getByRole('link', { name: /View report/ });
+  const row = page.locator('main a.row');
+  await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).tap();
+  await page.getByLabel('Amount').fill('12345');
+  await page.getByRole('button', { name: 'Category', exact: true }).tap();
+  await page.getByRole('button', { name: 'Other', exact: true }).tap();
+  await page.getByRole('button', { name: 'Save' }).tap();
+  await expect(row).toContainText('12,345');
+
+  const reads: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/')) reads.push(url.pathname);
+  });
+  await page.setViewportSize({ width: 390, height: 420 });
+  await swipe(summary, 60, -140);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await swipe(page.getByRole('tabpanel'), 20);
+  await swipe(page.getByRole('tablist'), 150);
+  await expect(selected).toHaveText(/this month/i);
+  expect(reads).toEqual([]);
+
+  await swipe(row, 200);
+  await expect(selected).toHaveText(/last month/i);
+  await expect(selected).toBeInViewport({ ratio: 0.98 });
+  await expect(page.getByText('No transactions for the selected month')).toBeVisible();
+  expect(reads.sort()).toEqual(['/api/v1/reports', '/api/v1/transactions']);
+  await swipe(summary, -200);
+  await expect(row).toContainText('12,345');
+  await summary.tap();
+  const ring = page.locator('.ring');
+  await expect(ring).toHaveText('12,345');
+  await swipe(ring, -140);
+  await expect(selected).toHaveText(/future/i);
+  await expect(ring).toHaveText('0');
+  reads.length = 0;
+  await swipe(ring, -140);
+  await expect(selected).toHaveText(/future/i);
+  expect(reads).toEqual([]);
+  await swipe(ring, 140);
+  await expect(selected).toHaveText(/this month/i);
+  await expect(ring).toHaveText('12,345');
+
+  // Keep swiping through empty months without waiting for the previous report to render.
+  const panel = page.getByRole('tabpanel');
+  await swipe(panel, 180);
+  await swipe(panel, 180);
+  await expect(selected).toHaveText('11/2025');
+  await expect(ring).toHaveText('0');
+  await page.getByRole('link', { name: 'Back' }).tap();
+  await expect(selected).toHaveText('11/2025');
+  await expect(page.getByText('No transactions for the selected month')).toBeVisible();
+  await swipe(panel, -180);
+  await expect(selected).toHaveText(/last month/i);
 });
 
 test('future includes tomorrow and distant entries while ordinary balances stop today', async ({ page }, info) => {

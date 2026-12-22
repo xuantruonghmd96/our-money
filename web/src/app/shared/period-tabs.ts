@@ -73,6 +73,7 @@ export class PeriodTabs {
   }
 
   select(index: number) {
+    if (index < 0 || index > this.current() + 1) return;
     if (index === this.selected()) this.centerOn(index);
     else this.ledger.selectPeriod(this.key(index));
   }

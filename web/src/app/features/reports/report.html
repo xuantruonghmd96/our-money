@@ -4,8 +4,9 @@
     <a class="icon" routerLink="/transactions" [attr.aria-label]="t.back"><app-icon name="back" /></a>
     <h1>{{ t.report }}</h1>
   </header>
-  <app-period-tabs />
-  <div id="period-panel" role="tabpanel" [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+  <app-period-tabs #tabs />
+  <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
+    [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
     @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
     } @else if (view.report; as report) {
