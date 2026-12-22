@@ -8,7 +8,7 @@ import { Icon } from '../../shared/icon';
   imports: [Icon],
   template: `
     <main class="page">
-      <header class="top"><h1>{{ t.account }}</h1></header>
+      <h1 class="sr">{{ t.account }}</h1>
       <section class="card">
         <p class="row"><app-icon name="user" /><span class="grow">{{ session.email }}</span></p>
         <button class="row out" type="button" (click)="session.signOut()">
@@ -16,10 +16,6 @@ import { Icon } from '../../shared/icon';
         </button>
       </section>
     </main>
-  `,
-  styles: `
-    .top { padding: 20px 20px 12px; }
-    h1 { font-size: 28px; letter-spacing: -.5px; }
   `,
 })
 export class Account {

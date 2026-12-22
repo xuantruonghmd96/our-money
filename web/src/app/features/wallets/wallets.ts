@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Ledger } from '../../core/ledger';
 import { money } from '../../shared/money';
 import { en } from '../../shared/english';
@@ -8,15 +8,11 @@ import { AddWallet } from './add-wallet';
 
 @Component({
   selector: 'app-wallets',
-  imports: [Icon, AddWallet, RouterLink],
+  imports: [Icon, AddWallet],
   template: `
     @let view = ledger.view();
     <main class="page">
-      <header class="top">
-        <a routerLink="/transactions" class="icon" [attr.aria-label]="t.back"><app-icon name="back" /></a>
-        <h1>{{ t.wallets }}</h1>
-        <button class="icon" [attr.aria-label]="t.addWallet" (click)="create.open()"><app-icon name="plus" [size]="26" /></button>
-      </header>
+      <h1 class="sr">{{ t.wallets }}</h1>
       @if (view.wallets.length) {
         <section class="card totals">
           <h2 class="sub">{{ t.totalBalance }}</h2>
@@ -32,6 +28,9 @@ import { AddWallet } from './add-wallet';
               <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}</span>
             </button>
           }
+          <button class="row add-wallet" type="button" (click)="create.open()">
+            <app-icon name="plus" />{{ t.addWallet }}
+          </button>
         </section>
       } @else {
         <section class="empty">
@@ -48,6 +47,7 @@ import { AddWallet } from './add-wallet';
     .totals { padding: 16px 20px; }
     .totals .balance { text-align: left; margin-top: 2px; }
     .bank { background: var(--cat-blue); }
+    .add-wallet { color: var(--accent); font-weight: 600; }
   `,
 })
 export class Wallets {

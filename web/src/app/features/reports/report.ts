@@ -4,7 +4,6 @@ import { CategoryType } from '../../core/api/client';
 import { Ledger } from '../../core/ledger';
 import { appearance, Avatar } from '../../shared/avatar';
 import { en, categoryName } from '../../shared/english';
-import { Icon } from '../../shared/icon';
 import { PeriodSwipe } from '../../shared/period-swipe';
 import { PeriodTabs } from '../../shared/period-tabs';
 import { breakdown, money } from '../../shared/money';
@@ -12,7 +11,7 @@ import { Summary } from '../../shared/summary';
 
 @Component({
   selector: 'app-report',
-  imports: [Avatar, RouterLink, Icon, PeriodTabs, PeriodSwipe, Summary],
+  imports: [Avatar, RouterLink, PeriodTabs, PeriodSwipe, Summary],
   templateUrl: './report.html',
   styles: `
     .chart { display: flow-root; }

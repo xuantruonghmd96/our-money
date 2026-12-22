@@ -34,6 +34,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   const expectTab = async (name: string) => {
     await expect(nav).toBeInViewport({ ratio: 1 });
     await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+    await expect(page.getByRole('heading', { name, level: 1, exact: true })).toHaveCSS('clip-path', 'inset(50%)');
   };
   const capture = async (name: string) => {
     await page.evaluate(() => document.fonts.ready);
@@ -59,6 +60,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   async function enter(amount: string, category: string, note: string, excluded = false) {
     await tab('Add transaction').click();
     await expect(nav).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Add transaction', level: 1 })).toHaveCSS('clip-path', 'none');
     if (category === 'Deposit') await button('Income').click();
     await page.getByLabel('Amount').fill(amount);
     await button('Category').click();
@@ -94,6 +96,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await capture('transactions');
   await page.getByRole('link', { name: /View report/ }).click();
   await expectTab('Report');
+  await expect(page.locator('main header')).toHaveCount(0);
   await expect(page.locator('.ring')).toHaveText('444,000');
   await expect(page.locator('.row').filter({ hasText: 'Food' })).toContainText('115,000');
   await capture('report');
@@ -102,6 +105,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await expectTextContrast(button('Income'));
   await tab('Wallets').click();
   await expectTab('Wallets');
+  await expect(page.locator('main header')).toHaveCount(0);
   await expect(page.locator('.balance')).toHaveText('3,999,056,001 ₫');
   await capture('wallets');
   await page.getByRole('button', { name: /Cash/ }).click();
@@ -130,7 +134,7 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await page.goBack();
   await expectTab('Report');
   await tab('Account').click();
-  await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await expectTab('Account');
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   await page.reload();
   await expectTab('Account');
@@ -163,7 +167,7 @@ test('small-screen validation, multiple currencies, account isolation and expiry
   await expect(page.getByText('Create your first wallet')).toBeVisible();
   await page.getByRole('link', { name: 'Wallets' }).click();
   for (const [name, currency] of [['Pocket', 'VND'], ['Bank', 'USD']]) {
-    const region = name === 'Pocket' ? page.getByRole('navigation') : page.locator('header');
+    const region = page.getByRole(name === 'Pocket' ? 'navigation' : 'main');
     await region.getByRole('button', { name: 'Add wallet' }).click();
     await dialog.getByLabel('Wallet name').fill(name);
     await dialog.getByRole('combobox').selectOption(currency);
