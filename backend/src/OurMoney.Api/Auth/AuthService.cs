@@ -1,51 +1,187 @@
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Auth;
 
-public sealed class AuthService(UserManager<User> userManager, SignInManager<User> signIn, TimeProvider clock)
+public sealed class AuthService(UserManager<User> users, SignInManager<User> signIn, TimeProvider clock,
+    MoneyDbContext db, IAuthEmail email, IGoogleVerifier google, IDataProtectionProvider protection,
+    IOptions<DataProtectionTokenProviderOptions> tokens, IConfiguration config)
 {
-    public async Task<(IdentityResult Result, User? User)> SignUpAsync(
-        string email, string password, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = new User
-        {
-            ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
-            Email = email,
-            UserName = email
-        };
+    public bool RegistrationEnabled => config.GetValue("Auth:RegistrationEnabled", true);
+    public string? GoogleClientId => config["Auth:GoogleClientId"];
 
+    private User NewUser(string address) => new()
+    {
+        ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
+        Email = address,
+        UserName = address
+    };
+
+    private readonly ITimeLimitedDataProtector signupLinks =
+        protection.CreateProtector("OurMoney.Signup.v1").ToTimeLimitedDataProtector();
+
+    public async Task<bool> SendVerificationAsync(string address, CancellationToken ct)
+    {
+        var user = await users.FindByEmailAsync(address);
+        if (user is { EmailConfirmed: true } || (user is null && !RegistrationEnabled)) return false;
+
+        // Only the mailbox owner receives the proof. A request never reserves the address.
+        var recipient = user?.Email ?? address;
+        var token = signupLinks.Protect(recipient, tokens.Value.TokenLifespan);
+        await email.SendAsync(recipient, "Verify your Our Money email", $"/verify-email#token={token}", ct);
+        return true;
+    }
+
+    private async Task<(string? Address, User? Existing)> ReadSignupAsync(string token)
+    {
+        string address;
         try
         {
-            var result = await userManager.CreateAsync(user, password);
-            return (result, result.Succeeded ? user : null);
+            address = signupLinks.Unprotect(token);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        catch (CryptographicException)
         {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: "ux_users_normalized_email" or "ux_users_normalized_user_name"
-        })
+            return (null, null);
+        }
+
+        var user = await users.FindByEmailAsync(address);
+        if (user is { EmailConfirmed: true }) return (null, null);
+        return (address, user);
+    }
+
+    public async Task<string?> PreviewAsync(string token)
+    {
+        var (address, existing) = await ReadSignupAsync(token);
+        return existing is not null || RegistrationEnabled ? address : null;
+    }
+
+    public async Task<User?> VerifyAsync(VerifyEmailRequest request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var (address, existing) = await ReadSignupAsync(request.Token);
+        if (address is null) return null;
+
+        if (existing is not null)
         {
-            // Concurrent registrations can both pass the Identity uniqueness checks.
-            return (IdentityResult.Failed(userManager.ErrorDescriber.DuplicateEmail(email)), null);
+            // M0 accounts may already own wallets. Replace any previously chosen password
+            // and confirm in the same Identity save, guarded by the concurrency stamp.
+            var reset = await users.GeneratePasswordResetTokenAsync(existing);
+            existing.EmailConfirmed = true;
+            existing.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
+            var updated = await users.ResetPasswordAsync(existing, reset, request.Password);
+            return updated.Succeeded ? existing : null;
+        }
+
+        if (!RegistrationEnabled) return null;
+        var user = NewUser(address);
+        user.EmailConfirmed = true;
+        try
+        {
+            var result = await users.CreateAsync(user, request.Password);
+            return result.Succeeded ? user : null;
+        }
+        catch (DbUpdateException ex) when (IsDuplicate(ex))
+        {
+            // Only one concurrent completion can claim the normalized address.
+            return null;
         }
     }
 
-    public async Task<User?> LogInAsync(string email, string password, CancellationToken cancellationToken)
+    private static bool IsDuplicate(DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    public async Task<User?> CheckPasswordAsync(LoginRequest request)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var user = await userManager.FindByEmailAsync(email);
-        if (user is null)
+        var user = await users.FindByEmailAsync(request.Email);
+        if (user?.PasswordHash is null)
         {
-            // Do comparable password work for unknown addresses.
-            userManager.PasswordHasher.HashPassword(new User(), password);
+            users.PasswordHasher.HashPassword(new User(), request.Password);
             return null;
         }
 
-        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: false);
+        // Only reveal that confirmation is pending after checking the password.
+        if (!user.EmailConfirmed) return await users.CheckPasswordAsync(user, request.Password) ? user : null;
+        var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false);
         return result.Succeeded ? user : null;
+    }
+
+    public async Task RequestResetAsync(string address, CancellationToken ct)
+    {
+        var user = await users.FindByEmailAsync(address);
+        if (user is not { EmailConfirmed: true, PasswordHash: not null }) return;
+        var token = await users.GeneratePasswordResetTokenAsync(user);
+        await email.SendAsync(user.Email!, "Reset your Our Money password",
+            $"/reset-password#userId={user.Id}&token={Uri.EscapeDataString(token)}", ct);
+    }
+
+    public async Task<bool> ResetAsync(ResetRequest request)
+    {
+        var user = await users.FindByIdAsync(request.UserId.ToString());
+        // Identity changes SecurityStamp on reset, invalidating all outstanding tickets and links.
+        return user is { EmailConfirmed: true, PasswordHash: not null }
+            && (await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded;
+    }
+
+    public async Task<(User? User, int Status)> GoogleAsync(GoogleRequest request, CancellationToken ct)
+    {
+        var claim = await google.VerifyAsync(request.IdToken);
+        if (claim is not { EmailVerified: true } || string.IsNullOrWhiteSpace(claim.Subject)
+            || string.IsNullOrWhiteSpace(claim.Email) || claim.Email.Length > 254)
+            return (null, StatusCodes.Status401Unauthorized);
+
+        // Anonymous sign-in can look up only the verified provider key. Keep the Live filter on users.
+        var logins = db.UserLogins.IgnoreQueryFilters().Where(l => l.LoginProvider == "Google");
+        var linked = await logins.SingleOrDefaultAsync(l => l.ProviderKey == claim.Subject, ct);
+        if (linked is not null)
+        {
+            var existing = await users.FindByIdAsync(linked.UserId.ToString());
+            return existing is { EmailConfirmed: true } ? (existing, 200) : (null, 401);
+        }
+
+        var user = await users.FindByEmailAsync(claim.Email);
+        if (user is null && !RegistrationEnabled) return (null, 403);
+        if (user is not null && (!user.EmailConfirmed || await logins.AnyAsync(l => l.UserId == user.Id, ct)))
+            return (null, 409);
+
+        // Google cannot attest to continued ownership of third-party mailboxes.
+        if (!claim.Email.EndsWith("@gmail.com", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(claim.HostedDomain))
+        {
+            var proof = protection.CreateProtector("GoogleEmail", claim.Subject).ToTimeLimitedDataProtector();
+            if (string.IsNullOrEmpty(request.EmailProof))
+            {
+                var code = proof.Protect(claim.Email, TimeSpan.FromMinutes(30));
+                await email.SendAsync(claim.Email, "Confirm your Google sign-in to Our Money", $"/login#proof={code}", ct);
+                return (null, 428);
+            }
+            try
+            {
+                if (proof.Unprotect(request.EmailProof) != claim.Email) return (null, 401);
+            }
+            catch (CryptographicException) { return (null, 401); }
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (user is null)
+            {
+                user = NewUser(claim.Email);
+                user.EmailConfirmed = true;
+                if (!(await users.CreateAsync(user)).Succeeded) return (null, 409);
+            }
+            var result = await users.AddLoginAsync(user, new UserLoginInfo("Google", claim.Subject, "Google"));
+            if (!result.Succeeded) return (null, 409);
+            await transaction.CommitAsync(ct);
+            return (user, 200);
+        }
+        catch (DbUpdateException ex) when (IsDuplicate(ex))
+        {
+            return (null, 409);
+        }
     }
 }

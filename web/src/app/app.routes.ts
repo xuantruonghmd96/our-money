@@ -9,8 +9,12 @@ import { Report } from './features/reports/report';
 import { Shell } from './shell';
 
 export const routes: Routes = [
+  { path: 'verify-email', component: AuthPage, canActivate: [signedOut] },
+  { path: 'reset-password', component: AuthPage },
+  { path: 'forgot-password', component: AuthPage },
+  { path: 'resend-verification', component: AuthPage },
   { path: 'login', component: AuthPage, canActivate: [signedOut] },
-  { path: 'signup', component: AuthPage, canActivate: [signedOut], data: { signup: true } },
+  { path: 'signup', component: AuthPage, canActivate: [signedOut] },
   {
     path: '', component: Shell, canActivate: [signedIn],
     children: [

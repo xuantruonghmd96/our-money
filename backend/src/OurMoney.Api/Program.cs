@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
@@ -17,17 +18,35 @@ builder.Services.AddAuthorization();
 builder.Services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);
 builder.Services.AddIdentityCore<User>(options =>
 {
+    options.SignIn.RequireConfirmedEmail = true;
     options.User.RequireUniqueEmail = true;
     // The email address doubles as the username and is validated as an email.
     options.User.AllowedUserNameCharacters = string.Empty;
-    options.Password.RequiredLength = SignUpRequest.MinimumPasswordLength;
+    options.Password.RequiredLength = VerifyEmailRequest.MinimumPasswordLength;
     options.Password.RequireDigit = false;
     options.Password.RequireLowercase = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
 })
     .AddEntityFrameworkStores<MoneyDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddSingleton<IGoogleVerifier, GoogleVerifier>();
+builder.Services.AddTransient<MailKit.Net.Smtp.SmtpClient>();
+builder.Services.AddHttpClient<IAuthEmail, AuthEmail>(client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+        (context.Connection.RemoteIpAddress, context.GetEndpoint()?.DisplayName),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Auth:RequestsPerMinute", 10),
+            Window = TimeSpan.FromMinutes(1)
+        }));
+});
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<CategoryService>();
@@ -52,6 +71,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

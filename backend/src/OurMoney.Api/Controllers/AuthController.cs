@@ -1,69 +1,98 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.RateLimiting;
 using OurMoney.Api.Auth;
-using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-public sealed class AuthController(
-    AuthService auth,
-    SignInManager<User> signIn,
-    IOptionsMonitor<BearerTokenOptions> bearer) : ControllerBase
+[EnableRateLimiting("auth")]
+[ProviderErrors]
+public sealed class AuthController(AuthService auth, SessionService sessions) : ControllerBase
 {
+    [HttpGet("options")]
+    [DisableRateLimiting]
+    public IActionResult Options() => Ok(new { auth.RegistrationEnabled, auth.GoogleClientId });
+
     [HttpPost("signup")]
-    [ProducesResponseType<SessionResponse>(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SessionResponse>> SignUp(
-        [FromBody] SignUpRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> SignUp(EmailRequest request, CancellationToken ct)
     {
-        var (result, user) = await auth.SignUpAsync(request.Email, request.Password, cancellationToken);
-        if (user is null)
-        {
-            foreach (var error in result.Errors)
-            {
-                if (error.Code is nameof(IdentityErrorDescriber.DuplicateEmail) or nameof(IdentityErrorDescriber.DuplicateUserName))
-                {
-                    return Conflict();
-                }
-
-                var field = error.Code.StartsWith("Password", StringComparison.Ordinal) ? "password" : "email";
-                ModelState.AddModelError(field, error.Description);
-            }
-            return ValidationProblem(ModelState);
-        }
-
-        return StatusCode(StatusCodes.Status201Created, await CreateSessionAsync(user));
+        if (!auth.RegistrationEnabled) return StatusCode(403);
+        return await auth.SendVerificationAsync(request.Email, ct) ? NoContent() : Conflict();
     }
 
     [HttpPost("login")]
-    [ProducesResponseType<SessionResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<ActionResult<SessionResponse>> LogIn(
-        [FromBody] LoginRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> LogIn(LoginRequest request, CancellationToken ct)
     {
-        var user = await auth.LogInAsync(request.Email, request.Password, cancellationToken);
-        return user is null ? Unauthorized() : Ok(await CreateSessionAsync(user));
+        var user = await auth.CheckPasswordAsync(request);
+        if (user is null) return Unauthorized();
+        if (!user.EmailConfirmed) return StatusCode(403);
+        return Ok(await sessions.StartAsync(user, ct));
     }
 
-    // The built-in bearer sign-in response also issues a refresh token. M0 only returns the access ticket.
-    private async Task<SessionResponse> CreateSessionAsync(User user)
+    [HttpPost("verify-email/preview")]
+    public async Task<IActionResult> Preview(VerificationToken request)
     {
-        const string scheme = BearerTokenDefaults.AuthenticationScheme;
-        var options = bearer.Get(scheme);
-        var principal = await signIn.CreateUserPrincipalAsync(user);
-        var properties = new AuthenticationProperties
-        {
-            ExpiresUtc = options.TimeProvider!.GetUtcNow() + options.BearerTokenExpiration
-        };
-        var ticket = new AuthenticationTicket(principal, properties, scheme);
-        return new SessionResponse(user.Id, "Bearer", options.BearerTokenProtector.Protect(ticket),
-            (int)options.BearerTokenExpiration.TotalSeconds);
+        var address = await auth.PreviewAsync(request.Token);
+        if (address is null) return InvalidSignup();
+        return Ok(new EmailRequest { Email = address });
+    }
+
+    [HttpPost("verify-email")]
+    public async Task<IActionResult> Verify(VerifyEmailRequest request, CancellationToken ct)
+    {
+        var user = await auth.VerifyAsync(request, ct);
+        if (user is null) return InvalidSignup();
+        return Ok(await sessions.StartAsync(user, ct));
+    }
+
+    private IActionResult InvalidSignup() => auth.RegistrationEnabled ? BadRequest() : StatusCode(403);
+
+    [HttpPost("resend-verification")]
+    public async Task<IActionResult> Resend(EmailRequest request, CancellationToken ct)
+    {
+        await auth.SendVerificationAsync(request.Email, ct);
+        return NoContent();
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> Forgot(EmailRequest request, CancellationToken ct)
+    {
+        await auth.RequestResetAsync(request.Email, ct);
+        return NoContent();
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> Reset(ResetRequest request) =>
+        await auth.ResetAsync(request) ? NoContent() : BadRequest();
+
+    [HttpPost("google")]
+    public async Task<IActionResult> Google(GoogleRequest request, CancellationToken ct)
+    {
+        var (user, status) = await auth.GoogleAsync(request, ct);
+        return user is null ? StatusCode(status) : Ok(await sessions.StartAsync(user, ct));
+    }
+
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(CancellationToken ct) =>
+        await sessions.RefreshAsync(ct) is { } session ? Ok(session) : Unauthorized();
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(CancellationToken ct)
+    {
+        await sessions.LogoutAsync(ct);
+        return NoContent();
+    }
+}
+
+internal sealed class ProviderErrorsAttribute : ExceptionFilterAttribute
+{
+    public override void OnException(ExceptionContext context)
+    {
+        if (context.Exception is AuthProviderException or HttpRequestException ||
+            (context.Exception is TaskCanceledException && !context.HttpContext.RequestAborted.IsCancellationRequested))
+            context.Result = new StatusCodeResult(StatusCodes.Status503ServiceUnavailable);
     }
 }

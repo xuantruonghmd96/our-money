@@ -1,7 +1,7 @@
 openapi: 3.0.4
 info:
   title: Our Money API
-  version: 1.1.0
+  version: 1.2.0
 security:
   - bearerAuth: []
 paths:
@@ -25,50 +25,164 @@ paths:
               schema:
                 type: string
                 example: Unhealthy
+  /api/v1/auth/options:
+    get:
+      security: []
+      operationId: authOptions
+      summary: Get public sign-in settings
+      responses:
+        '200':
+          description: Public sign-in settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthOptions' }
   /api/v1/auth/signup:
     post:
       security: []
       operationId: signUp
-      summary: Create an account and sign in
+      summary: Send a signup link without creating an account
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/SignUpRequest'
+            schema: { $ref: '#/components/schemas/EmailRequest' }
       responses:
-        '201':
-          $ref: '#/components/responses/Authenticated'
-        '400':
-          $ref: '#/components/responses/InvalidRequest'
-        '409':
-          description: Email already registered.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
+        '204': { description: Check email for a link to choose a password. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '403': { description: Registration is disabled. }
+        '409': { description: Email already registered. }
+        '503': { description: Authentication provider unavailable. }
+        '429': { description: Too many attempts. }
   /api/v1/auth/login:
     post:
       security: []
       operationId: logIn
-      summary: Sign in using email and password
+      summary: Sign in with a verified email and password
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/LoginRequest'
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Authenticated' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { description: Invalid credentials. }
+        '403': { description: Email verification required. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/verify-email/preview:
+    post:
+      security: []
+      operationId: previewVerification
+      summary: Validate the link and show its email address without creating an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerificationToken' }
       responses:
         '200':
-          $ref: '#/components/responses/Authenticated'
-        '400':
-          $ref: '#/components/responses/InvalidRequest'
-        '401':
-          description: Invalid credentials.
+          description: Verified address for the password form.
           content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailRequest' }
+        '400': { description: Invalid request or an expired or used link. }
+        '403': { description: Registration is disabled. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/verify-email:
+    post:
+      security: []
+      operationId: verifyEmail
+      summary: Verify the signup token, set the password and sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyEmailRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Authenticated' }
+        '403': { description: Registration is disabled. }
+        '400': { description: Invalid request or an expired or used link. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/resend-verification:
+    post:
+      security: []
+      operationId: resendVerification
+      summary: Request another verification link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailRequest' }
+      responses:
+        '204': { description: Request processed if eligible. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { description: Authentication provider unavailable. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/forgot-password:
+    post:
+      security: []
+      operationId: forgotPassword
+      summary: Request a password reset link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailRequest' }
+      responses:
+        '204': { description: Request processed if eligible. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '503': { description: Authentication provider unavailable. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/reset-password:
+    post:
+      security: []
+      operationId: resetPassword
+      summary: Set a new password and invalidate previous sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetRequest' }
+      responses:
+        '204': { description: Password changed. }
+        '400': { description: Invalid request or an expired or used link. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/google:
+    post:
+      security: []
+      operationId: google
+      summary: Exchange a Google ID token for a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Authenticated' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { description: Google credential rejected. }
+        '403': { description: Registration is disabled. }
+        '409': { description: Cannot link account. }
+        '428': { description: Follow the emailed link to confirm a third-party Google address. }
+        '503': { description: Authentication provider unavailable. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/refresh:
+    post:
+      security: [{ refreshCookie: [] }]
+      operationId: refresh
+      summary: Rotate the refresh cookie and renew the session
+      responses:
+        '200': { $ref: '#/components/responses/Authenticated' }
+        '401': { description: Missing or invalid refresh cookie. }
+        '429': { description: Too many attempts. }
+  /api/v1/auth/logout:
+    post:
+      security: []
+      operationId: logout
+      summary: Revoke and clear the refresh cookie
+      responses:
+        '204': { description: Signed out. }
+        '429': { description: Too many attempts. }
   /api/v1/wallets:
     get:
       operationId: listWallets
@@ -290,6 +404,10 @@ components:
       in: query
       schema: { type: string, format: uuid }
   securitySchemes:
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: our-money.refresh
     bearerAuth:
       type: http
       scheme: bearer
@@ -400,17 +518,49 @@ components:
       format: email
       maxLength: 254
       description: Matching ignores case and surrounding whitespace.
-    SignUpRequest:
+    EmailRequest:
       type: object
-      required: [email, password]
+      additionalProperties: false
+      required: [email]
       properties:
-        email:
-          $ref: '#/components/schemas/Email'
-        password:
-          type: string
-          format: password
-          minLength: 6
-          maxLength: 128
+        email: { $ref: '#/components/schemas/Email' }
+    LinkRequest:
+      type: object
+      required: [userId, token]
+      properties:
+        userId: { type: string, format: uuid }
+        token: { type: string, maxLength: 2048 }
+    ResetRequest:
+      allOf:
+        - $ref: '#/components/schemas/LinkRequest'
+        - type: object
+          required: [password]
+          properties:
+            password: { type: string, format: password, minLength: 6, maxLength: 128 }
+    AuthOptions:
+      type: object
+      required: [registrationEnabled, googleClientId]
+      properties:
+        registrationEnabled: { type: boolean }
+        googleClientId: { type: string, nullable: true }
+    GoogleRequest:
+      type: object
+      required: [idToken]
+      properties:
+        idToken: { type: string, maxLength: 8192 }
+        emailProof: { type: string, maxLength: 2048 }
+    VerificationToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, maxLength: 2048 }
+    VerifyEmailRequest:
+      allOf:
+        - $ref: '#/components/schemas/VerificationToken'
+        - type: object
+          required: [password]
+          properties:
+            password: { type: string, format: password, minLength: 6, maxLength: 128 }
     LoginRequest:
       type: object
       required: [email, password]
@@ -448,8 +598,9 @@ components:
                 email: ["The email field is required."]
     Session:
       type: object
-      required: [userId, tokenType, accessToken, expiresIn]
+      required: [userId, email, tokenType, accessToken, expiresIn]
       properties:
+        email: { $ref: '#/components/schemas/Email' }
         userId:
           type: string
           format: uuid
@@ -492,6 +643,10 @@ components:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
     Authenticated:
       description: Signed in.
+      headers:
+        Set-Cookie:
+          description: HttpOnly SameSite=Strict refresh cookie with a sliding 90-day lifetime.
+          schema: { type: string }
       content:
         application/json:
           schema:

@@ -1,3 +1,4 @@
+import { verifyAndSignIn } from './auth';
 import { expect, test, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -9,9 +10,10 @@ test.beforeEach(async ({ page }) => {
   // One minute before local midnight on January 15.
   await page.clock.setFixedTime(new Date('2026-01-15T16:59:00Z'));
   await page.goto('/signup');
-  await page.getByLabel('Email address').fill(randomUUID() + '@example.com');
-  await page.getByLabel('Password', { exact: true }).fill('a long test passphrase');
-  await button('Create account').click();
+  const email = randomUUID() + '@example.com';
+  await page.getByLabel('Email address').fill(email);
+  await button('Send verification link').click();
+  await verifyAndSignIn(page, email);
   await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
   await dialog.getByLabel('Wallet name').fill('Cash');
   await dialog.getByRole('button', { name: 'Save' }).click();

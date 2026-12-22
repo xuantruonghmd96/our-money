@@ -1,3 +1,7 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.WebUtilities;
+using OurMoney.Api.Auth;
 using System.Security.Claims;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +21,7 @@ public sealed class ApiFixture : IAsyncLifetime
     private PostgreSqlContainer? container;
     private string connectionString = null!;
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
+    public TestMailbox Mail { get; } = new();
     public TestClock Clock { get; } = new();
 
     public async Task InitializeAsync()
@@ -42,7 +47,9 @@ public sealed class ApiFixture : IAsyncLifetime
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:OurMoney", connectionString);
-            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
+            builder.UseSetting("Auth:RequestsPerMinute", "1000");
+            builder.UseSetting("Auth:GoogleClientId", "test.apps.googleusercontent.com");
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock).AddSingleton<IAuthEmail>(Mail));
         });
         await using var db = OpenDatabase();
         await db.Database.MigrateAsync();
@@ -111,4 +118,31 @@ public sealed class TestClock : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
     public override DateTimeOffset GetUtcNow() => Now;
+}
+
+public sealed class TestMailbox : IAuthEmail
+{
+    private readonly ConcurrentDictionary<string, string> links = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task SendAsync(string address, string subject, string path, CancellationToken ct)
+    {
+        links[address] = path;
+        return Task.CompletedTask;
+    }
+
+    public string PathFor(string address) => links[address];
+
+    public string SignupToken(string address) => QueryHelpers.ParseQuery(PathFor(address).Split('#')[1])["token"].ToString();
+
+    public LinkRequest Link(string address)
+    {
+        var fields = QueryHelpers.ParseQuery(PathFor(address).Split('#')[1]);
+        return new LinkRequest { UserId = Guid.Parse(fields["userId"].ToString()), Token = fields["token"].ToString() };
+    }
+
+    public async Task ConfirmAsync(HttpClient client, string address, string password)
+    {
+        using var confirmed = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new { token = SignupToken(address), password });
+        confirmed.EnsureSuccessStatusCode();
+    }
 }

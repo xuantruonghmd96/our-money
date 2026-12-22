@@ -9,7 +9,7 @@ section { width: 100%; max-width: 440px; padding: 28px 24px 24px; text-align: ce
   display: block; width: min(83%, 270px); margin: 24px auto 20px;
 }
 h1 { font-size: 28px; letter-spacing: -.8px; }
-p.muted { margin-top: 7px; font-size: 14px; }
+p.muted { overflow-wrap: anywhere; margin-top: 7px; font-size: 14px; }
 form { text-align: left; display: grid; gap: 18px; margin: 28px 0 12px; }
 .control { display: flex; align-items: center; gap: 10px; color: var(--muted); padding-right: 4px; }
 .control input { flex: 1; height: 100%; color: var(--text); outline: none; }
@@ -29,3 +29,5 @@ form { text-align: left; display: grid; gap: 18px; margin: 28px 0 12px; }
   section { padding-inline: 18px; }
   h1 { font-size: 25px; }
 }
+app-google-button { display: flex; justify-content: center; min-height: 44px; margin-block: 12px; }
+:host-context([data-theme="image"]) .auth { background: var(--scrim), color-mix(in srgb, var(--nav) 50%, var(--on-accent)); }

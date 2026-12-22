@@ -450,7 +450,13 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var client = api.Factory.CreateClient();
         var credentials = new { email = email ?? $"{Guid.NewGuid():N}@example.com", password = Password };
-        using var result = await client.PostAsJsonAsync(login ? "/api/v1/auth/login" : "/api/v1/auth/signup", credentials);
+        if (!login)
+        {
+            using var signup = await client.PostAsJsonAsync("/api/v1/auth/signup", new { credentials.email });
+            signup.EnsureSuccessStatusCode();
+            await api.Mail.ConfirmAsync(client, credentials.email, Password);
+        }
+        using var result = await client.PostAsJsonAsync("/api/v1/auth/login", credentials);
         result.EnsureSuccessStatusCode();
         var session = await result.Content.ReadFromJsonAsync<SessionResponse>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session!.AccessToken);

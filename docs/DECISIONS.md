@@ -1,6 +1,5 @@
 # Open decisions (do not decide these yourself; ask)
 
-- Hosting for the API and web, domain, email provider (verification, reset, invites later).
 - FX rate provider (must cover VND; check limits and price).
 - Crash and error reporting tool (scrub amounts, notes and names; no analytics).
 - Neon Object Storage: confirm presigned URLs work with the .NET S3 client (fallback: API streams images after a permission check).
@@ -48,3 +47,14 @@
 - The tab stores the bearer ticket with its original expiry, the active wallet or reporting currency, the selected period and the last entry wallet in session storage. Sign-out, expiry and an authenticated 401 clear the session. Reloading fetches financial records from the API.
 - The web generator reads the shared OpenAPI contract and emits typed Angular HTTP methods. A lossless JSON parser keeps integer minor units as `bigint` even beyond the JavaScript safe integer range. Wallet totals stay separate by currency. Transaction day totals include all visible entries, while report totals come from the API.
 - Playwright runs the web app and API on separate loopback ports against a newly migrated, disposable local PostgreSQL database. The four reference screens use the shared design tokens and a locally bundled Inter font.
+
+## M1 package 1.1 — Authentication
+
+- The production web origin is `https://our-money-rosy.vercel.app`. Vercel proxies `/api` to the Render service at `https://our-money-2hty.onrender.com`. Both hosts deploy from `develop`. Use the web origin for email links and Google sign-in.
+- Send authentication mail from `noreply@om.ap.vn` after DNS verification. The default delivery method is Resend over HTTPS. Deployments can select authenticated SMTP with mandatory TLS, including Resend on port 2587. Use a separate password for other SMTP hosts. A failed send returns an error without retrying through a second transport, since the first provider might already have accepted it. Development and tests can capture messages in a private directory.
+- Email signup accepts only an address. A purpose-specific ASP.NET Core Data Protection token carries the address for one hour. No pending account or password is stored. Links use the configured web origin and carry credentials in the URL fragment. Preview checks the proof before asking for a password. Submission checks again, creates the confirmed account and signs it in. Repeated requests are safe. The unique normalized email and confirmation state prevent duplicate accounts and reuse.
+- For an unverified M0 account, the mailbox owner sets a new password and confirms in one Identity update, preserving the user ID and data. Password login requires confirmation. Password reset uses a separate one-hour Identity token. Google-only users have no password hash.
+- Google Identity Services uses basic sign-in only. The API validates the ID token against the configured web client ID and uses the Google subject as the permanent login key. Both emails must be verified before linking an existing account. Following [Google's verification guidance](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), a first-time Google login with a third-party address outside Gmail and Workspace also requires an emailed proof bound to the subject and email for 30 minutes.
+- Registration defaults to enabled. Closing it blocks new password and Google accounts. Existing users can still sign in, verify, link and recover their accounts. Each authentication POST allows 10 requests per remote IP per minute per API instance by default.
+- The web app keeps the 15-minute bearer ticket in memory and only an account ID in local storage. The API stores a hash of the opaque refresh credential and rotates it in a Secure, HttpOnly, SameSite=Strict cookie on each refresh. The rolling lifetime is 90 days. Logout revokes the current session. Password reset invalidates all sessions through the Identity security stamp. M0 bearer tickets require a fresh login.
+- The approved M0 sign-in layout, shared tokens and custom controls cover the missing verification and recovery designs. Public sign-in settings come from `GET /api/v1/auth/options` so client and server use the same Google client ID and registration switch.

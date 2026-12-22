@@ -1,6 +1,6 @@
 # Our Money
 
-Our Money's M0 prototype pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create a Regular wallet, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
+Our Money pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create a Regular wallet, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
 
 | Directory | Contents |
 | --- | --- |
@@ -55,11 +55,21 @@ For Neon, set `ConnectionStrings__OurMoney` to the branch's Npgsql connection st
 Git ignores both `.env.example` and `.env`. To reuse local settings, create the template and copy it without replacing an existing configuration.
 
 ```sh
-test -f .env.example || printf '%s\n' 'ASPNETCORE_ENVIRONMENT=Development' 'ConnectionStrings__OurMoney="Host=localhost;Port=5432;Database=our_money;Username=$USER"' > .env.example
+test -f .env.example || cat > .env.example <<'EOF'
+ASPNETCORE_ENVIRONMENT=Development
+ASPNETCORE_URLS=http://localhost:5080
+ConnectionStrings__OurMoney="Host=localhost;Port=5432;Database=our_money"
+Auth__WebUrl=http://localhost:4200
+Auth__CaptureDirectory=../../artifacts/mail
+Auth__RegistrationEnabled=true
+Auth__From=noreply@om.ap.vn
+Auth__EmailTransport=Resend
+EOF
 cp -n .env.example .env
+chmod 600 .env
 ```
 
-The host does not read dotenv files automatically. To load a trusted `.env`, run `set -a && . ./.env && set +a` before the migration or run commands. Keep credentials out of tracked files.
+The .NET host does not read dotenv files automatically. In the API terminal, run `set -a && . ./.env && set +a` from the repository root before migrating or starting the API. Load only trusted files. Keep credentials out of tracked files and the web terminal.
 
 Apply the migrations from the repository root.
 
@@ -67,9 +77,41 @@ Apply the migrations from the repository root.
 (cd backend && dotnet ef database update --project src/OurMoney.Api)
 ```
 
+## Configure authentication
+
+For local signup and password reset, the template above captures email in `backend/artifacts/mail/`. The relative path starts at the API working directory, `backend/src/OurMoney.Api`. Open the private `link` from the latest JSON file in the browser. Capture takes precedence over live delivery in Development and Testing, so no email key is needed. For local Google sign-in, authorize `http://localhost:4200` as a JavaScript origin on your web client and set `Auth__GoogleClientId` in `.env`.
+
+To send real messages from the local API, set `Auth__CaptureDirectory=` (empty) in the ignored `.env`, keep `Auth__EmailTransport=Resend` and set `Auth__ResendApiKey` to a sending key for the verified domain. Reload the file in the API terminal and restart the API. Open the emailed link on the computer running the web app at `http://localhost:4200`. Restore `Auth__CaptureDirectory=../../artifacts/mail` to return to local capture.
+
+For deployment, leave `Auth__CaptureDirectory` unset. Serve the web app and the proxied `/api` routes on the same HTTPS origin. Persist the ASP.NET Core Data Protection key ring securely across restarts and instances so unexpired links and access tickets remain valid.
+
+| API environment variable | Purpose |
+| --- | --- |
+| `Auth__WebUrl` | Public HTTPS origin for email links. Development and local test capture also accept HTTP on loopback. |
+| `Auth__From` | Sender address authorized by the provider, e.g. `noreply@om.ap.vn`. |
+| `Auth__EmailTransport` | `Resend` (default, HTTPS) or `Smtp`. Use one transport per deployment. |
+| `Auth__ResendApiKey` | Server secret for the Resend API or Resend SMTP. |
+| `Auth__SmtpHost` | SMTP server. Defaults to `smtp.resend.com`. |
+| `Auth__SmtpPort` | Defaults to 2587 for Resend and 587 for other hosts. Ports 465 and 2465 use implicit TLS. All other ports require STARTTLS. |
+| `Auth__SmtpUsername` | Defaults to `resend` for Resend and to the sender address for other hosts. |
+| `Auth__SmtpPassword` | Server secret required for any SMTP host other than `smtp.resend.com`. |
+| `Auth__GoogleClientId` | Google web client ID. Register the exact web origin in Google Cloud. Leaving it unset hides the Google button. |
+| `Auth__RegistrationEnabled` | Defaults to `true`. Set to `false` to stop new password and Google registrations. |
+| `Auth__RequestsPerMinute` | Defaults to 10 per authentication POST per remote IP on one instance. A reverse proxy can make clients share an IP. Configure trusted forwarding or enforce client limits at the edge when deploying behind a proxy. |
+
+### Set up delivery for om.ap.vn
+
+1. Add `om.ap.vn` in [Resend Domains](https://resend.com/domains). Copy the exact sending DNS records shown there to your DNS provider, including DKIM and SPF. Leave existing inbound mail records in place. Wait for [domain verification](https://resend.com/docs/dashboard/domains/introduction) and keep click tracking off for authentication links.
+2. Create a [sending-only API key](https://resend.com/changelog/new-api-key-permissions) restricted to `om.ap.vn`. Save it as `Auth__ResendApiKey` in the backend service's environment. Keep keys and SMTP passwords out of the web build, repository and logs.
+3. Set `Auth__From=noreply@om.ap.vn` and `Auth__WebUrl=https://our-money-rosy.vercel.app` on the API. Set `Auth__EmailTransport=Resend` for HTTPS. For [Resend SMTP](https://resend.com/docs/send-with-smtp), set `Auth__EmailTransport=Smtp` with the default SMTP settings. Both use the same key. [Render Free](https://render.com/docs/free) blocks outbound ports 25, 465 and 587.
+4. To enable Google sign-in, set `Auth__GoogleClientId` to the web client ID from project `our-money-668`. Its authorized JavaScript origins must include the public web origin. Google sign-in needs no mailbox access.
+5. Apply the authentication migration and deploy the matching API and web app. Try signup with a mailbox you control, complete it, sign out and test **Forgot password?**. Check the sender and link origin in both messages.
+
+Existing M0 users must sign in again. If their email is unverified, entering the correct password offers **Resend verification email**. Google accounts using third-party email may also receive a confirmation link. Open it and choose the same Google account.
+
 ## Run locally
 
-Run each project in its own terminal. Start the API and web app together for the M0 prototype.
+Run each project in its own terminal. Start the API and web app together.
 
 | Project | Command from the root | Destination |
 | --- | --- | --- |
@@ -81,17 +123,17 @@ Run each project in its own terminal. Start the API and web app together for the
 
 Angular proxies `/api` requests to port 5080. To use another local API, set `OUR_MONEY_API` before starting the web server. Run `npm --prefix web run generate:api` after changing the shared OpenAPI contract. The lint command checks the generated client for drift.
 
-1. Open [Our Money](http://localhost:4200), select **Create account** and register with an email address and a password of at least 6 characters.
+1. Open [Our Money](http://localhost:4200), select **Create account** and enter just your email. Select **Send verification link** and open the link within one hour. Check the address, choose a password of 6 to 128 characters and select **Finish signup** to create the account and sign in.
 2. Create a VND wallet. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
 3. Tap a transaction to edit or delete it. Exclude an expense from reports and reload. It still reduces the wallet balance.
 4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
 5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.
 
-The session survives reloads in the same tab until the 15-minute access token expires. Sign out under **Account**.
+The browser renews the 15-minute access token on reload or an authenticated 401 using a rotating 90-day refresh cookie. Sign out under **Account**.
 
 ### Run the browser demo
 
-The Playwright tests exercise the complete web flow with the local API and a disposable PostgreSQL database. They require the backend tool restore above, PostgreSQL on localhost port 5432, `createdb` and `dropdb` on your path, and a local role that can create databases. Keep ports 4201 and 5081 free.
+The Playwright tests exercise the complete web flow with the local API and a disposable PostgreSQL database and a temporary inbox. The Google widget is simulated. They require the backend tool restore above, PostgreSQL on localhost port 5432, `createdb` and `dropdb` on your path, and a local role that can create databases. Keep ports 4201 and 5081 free.
 
 With Google Chrome installed, run `OUR_MONEY_BROWSER=chrome npm --prefix web run test:e2e`. For Playwright's bundled Chromium, run `cd web`, `npx playwright install chromium` and `npm run test:e2e`. Screenshots are available in `web/test-results/` after the run.
 
@@ -100,14 +142,18 @@ With Google Chrome installed, run `OUR_MONEY_BROWSER=chrome npm --prefix web run
 In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the shared OpenAPI contract and try API requests.
 
 - `GET /health` checks the API process and returns `Healthy`. It works without a database.
-- `POST /api/v1/auth/signup` creates an account. All accounts share the same eight read-only system categories. Send JSON with `email` and `password` fields. New passwords must contain 6 to 128 characters.
-- `POST /api/v1/auth/login` accepts the same fields. Both auth endpoints return a user ID and a bearer access token valid for 15 minutes.
+- `GET /api/v1/auth/options` returns the registration switch and public Google client ID.
+- Under `/api/v1/auth/`, POST `signup` with only `email` to receive a verification link. Success returns 204 and leaves the account database unchanged.
+- POST `verify-email/preview` with the fragment's `token` to display the email address. POST `verify-email` with `token` and `password` to create the verified account and receive a session. Once confirmed, every outstanding signup link for that address becomes invalid.
+- POST `resend-verification` or `forgot-password` with `email`. POST `reset-password` with `userId`, `token` and the new `password`. Reset invalidates all previous sessions.
+- POST `login` with email and password or `google` with a Google `idToken`. A 428 response requests additional mailbox verification. Repeat Google sign-in with the emailed `emailProof`. Successful login returns the user ID, email, bearer token and expiry, and sets the refresh cookie.
+- POST `refresh` to rotate the cookie and receive another access token. POST `logout` to revoke the session and clear the cookie.
 
 The controllers validate JSON request models automatically. Invalid requests return HTTP 400 with `application/problem+json` and an `errors` object keyed by field or JSON path. See the [OpenAPI contract](shared/openapi/our-money.yaml) for response formats and error statuses.
 
 ### Core API
 
-Use the sign-up or login access token in Swagger UI's **Authorize** dialog or send the `Authorization: Bearer <accessToken>` header. The endpoints below use the `/api/v1` prefix.
+Use the login access token in Swagger UI's **Authorize** dialog or send the `Authorization: Bearer <accessToken>` header. The endpoints below use the `/api/v1` prefix.
 
 | Path | Operations |
 | --- | --- |
