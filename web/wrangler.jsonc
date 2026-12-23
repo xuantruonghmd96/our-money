@@ -2,7 +2,7 @@
   "name": "our-money-web",
   "compatibility_date": "2026-12-22",
   "assets": {
-    "directory": "./dist/our-money-web/browser",
+    "directory": "./dist/our-money/browser",
     "not_found_handling": "single-page-application"
   }
 }
