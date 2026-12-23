@@ -44,7 +44,7 @@ describe('shared monthly fixture', () => {
     ...t, amountMinor: BigInt(t.amountMinor), categoryId: t.category, walletId: 'cash',
     type: t.category.startsWith('income.') ? 'income' as const : 'expense' as const,
     direction: t.category.startsWith('income.') ? 'inflow' as const : 'outflow' as const,
-    participantId: null, participantName: null, pairedTransactionId: null, transferRate: null, reportFlagOverridden: false,
+    participantId: null, participantName: null, eventId: null, eventName: null, pairedTransactionId: null, transferRate: null, reportFlagOverridden: false,
     note: null, currency: fixture.currency, id: t.occurredAt,
   }));
 

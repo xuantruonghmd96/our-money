@@ -7,6 +7,21 @@ namespace OurMoney.Api.Tests;
 public class CoreRequestTests
 {
     [Fact]
+    public void EventDatesAreOptionalAndInclusive()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        EventRequest Request(DateOnly? start, DateOnly? end) =>
+            new() { Name = "Trip", Icon = "basic.calendar", StartDate = start, EndDate = end };
+        Assert.True(IsValid(Request(null, null)));
+        Assert.True(IsValid(Request(day, null)));
+        Assert.True(IsValid(Request(null, day)));
+        Assert.True(IsValid(Request(day, day)));
+        Assert.False(IsValid(Request(day, day.AddDays(-1))));
+        Assert.False(IsValid(new EventRequest { Name = "Trip" }));
+        Assert.False(IsValid(new CreateParticipantRequest { Name = "  " }));
+    }
+
+    [Fact]
     public void TransferRatesUseMajorUnitsAndRejectUnrepresentableValues()
     {
         Assert.Equal(25000m, TransferRate.Calculate("USD", 100, "VND", 25000));

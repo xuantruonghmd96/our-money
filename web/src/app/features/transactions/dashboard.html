@@ -70,7 +70,8 @@
                 <app-avatar [category]="category" />
                 <span class="grow label">{{ categoryName(category) }}
                   <span class="sub">{{ view.walletById.get(item.walletId)?.name }}
-                    @if (item.type === 'debt' || item.participantName) { · {{ item.participantName ?? t.someone }} }
+                    @if (item.type === 'debt' || item.participantId) { · {{ item.participantName ?? t.someone }} }
+                    @if (item.eventName) { · {{ item.eventName }} }
                     {{ item.note ? ' · ' + item.note : '' }}
                   </span>
                 </span>

@@ -406,6 +406,126 @@ paths:
               schema: { $ref: '#/components/schemas/TransactionImpact' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/events:
+    get:
+      operationId: listEvents
+      responses:
+        '200':
+          description: Events with signed totals per currency.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MoneyEvent' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Event' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/events/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getEvent
+      responses:
+        '200': { $ref: '#/components/responses/Event' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Event' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteEvent
+      summary: Soft-delete while retaining transaction references
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/events/{id}/impact:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getEventImpact
+      responses:
+        '200': { $ref: '#/components/responses/ReferenceImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/participants:
+    get:
+      operationId: listParticipants
+      responses:
+        '200':
+          description: Participants by name.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Participant' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createParticipant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateParticipantRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Participant' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/participants/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getParticipant
+      responses:
+        '200': { $ref: '#/components/responses/Participant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateParticipant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RenameParticipantRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Participant' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteParticipant
+      summary: Soft-delete while retaining transaction references
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/participants/{id}/impact:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getParticipantImpact
+      responses:
+        '200': { $ref: '#/components/responses/ReferenceImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/transactions:
     get:
       operationId: listTransactions
@@ -664,6 +784,59 @@ components:
         localDate: { type: string, format: date }
         note: { type: string, nullable: true, description: Optional outgoing note. }
         includeInReports: { type: boolean, description: Both sides default to excluded. }
+    ReferenceImpact:
+      type: object
+      required: [transactionCount, walletIds]
+      properties:
+        transactionCount: { type: integer, minimum: 0 }
+        walletIds: { type: array, items: { type: string, format: uuid }, uniqueItems: true }
+    EventRequest:
+      type: object
+      additionalProperties: false
+      required: [name, icon]
+      properties:
+        name: { type: string, minLength: 1 }
+        icon: { type: string, minLength: 1 }
+        startDate: { type: string, format: date, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+    MoneyEvent:
+      type: object
+      required: [id, name, icon, startDate, endDate, note, totals]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        icon: { type: string }
+        startDate: { type: string, format: date, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+        totals: { type: array, items: { $ref: '#/components/schemas/EventTotal' } }
+    EventTotal:
+      type: object
+      required: [currency, netMinor]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        netMinor: { type: integer, description: Signed total of all visible linked entries regardless of report inclusion. }
+    CreateParticipantRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        avatar: { type: string, nullable: true, description: Optional catalog icon key. }
+    RenameParticipantRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+    Participant:
+      type: object
+      required: [id, name, avatar]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        avatar: { type: string, nullable: true }
     ParticipantChoice:
       type: object
       required: [id, name]
@@ -696,11 +869,12 @@ components:
         note: { type: string, nullable: true, description: Omit to preserve on edit. Null clears the note. }
         includeInReports: { type: boolean, description: Supply for a manual override. Otherwise defaults on creation and category changes exclude debt and paired transfers. }
         participantId: { type: string, format: uuid, nullable: true, description: Omit to preserve on edit. Null clears the participant. }
+        eventId: { type: string, format: uuid, nullable: true, description: Omit to preserve on edit. Null clears the event. }
         applyToPair: { type: boolean, description: Required when editing a live pair. }
         pairedAmountMinor: { type: integer, format: int64, minimum: 1, description: Counterpart amount when editing both sides across currencies. }
     Transaction:
       type: object
-      required: [id, walletId, categoryId, amountMinor, occurredAt, localDate, note, includeInReports, currency, type, direction, reportFlagOverridden, participantId, participantName, pairedTransactionId, transferRate]
+      required: [id, walletId, categoryId, amountMinor, occurredAt, localDate, note, includeInReports, currency, type, direction, reportFlagOverridden, participantId, participantName, eventId, eventName, pairedTransactionId, transferRate]
       properties:
         id: { type: string, format: uuid }
         walletId: { type: string, format: uuid }
@@ -716,6 +890,8 @@ components:
         reportFlagOverridden: { type: boolean }
         participantId: { type: string, format: uuid, nullable: true }
         participantName: { type: string, nullable: true }
+        eventId: { type: string, format: uuid, nullable: true }
+        eventName: { type: string, nullable: true }
         pairedTransactionId: { type: string, format: uuid, nullable: true }
         transferRate: { type: string, nullable: true, description: Destination per source unit on the outgoing side. }
     Report:
@@ -844,6 +1020,21 @@ components:
           description: Access token lifetime in seconds.
           example: 1800
   responses:
+    Participant:
+      description: Participant details.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Participant' }
+    ReferenceImpact:
+      description: Visible linked transactions and their wallets.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ReferenceImpact' }
+    Event:
+      description: Event details.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MoneyEvent' }
     Wallet:
       description: Wallet details.
       content:
@@ -864,7 +1055,7 @@ components:
     LockedCategory:
       description: System definitions are locked and debt categories cannot be merged.
     NotFound:
-      description: The resource or a referenced wallet or category is unavailable.
+      description: The resource or a referenced record is unavailable.
     Conflict:
       description: A category is still in use or a concurrent change prevented the write.
       content:

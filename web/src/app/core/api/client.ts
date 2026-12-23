@@ -83,6 +83,42 @@ export type TransferRequest = {
   note?: string | null;
   includeInReports?: boolean;
 };
+export type ReferenceImpact = {
+  transactionCount: number;
+  walletIds: Array<string>;
+};
+export type EventRequest = {
+  name: string;
+  icon: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  note?: string | null;
+};
+export type MoneyEvent = {
+  id: string;
+  name: string;
+  icon: string;
+  startDate: string | null;
+  endDate: string | null;
+  note: string | null;
+  totals: Array<EventTotal>;
+};
+export type EventTotal = {
+  currency: Currency;
+  netMinor: bigint;
+};
+export type CreateParticipantRequest = {
+  name: string;
+  avatar?: string | null;
+};
+export type RenameParticipantRequest = {
+  name: string;
+};
+export type Participant = {
+  id: string;
+  name: string;
+  avatar: string | null;
+};
 export type ParticipantChoice = {
   id: string;
   name: string;
@@ -103,6 +139,7 @@ export type TransactionRequest = {
   note?: string | null;
   includeInReports?: boolean;
   participantId?: string | null;
+  eventId?: string | null;
   applyToPair?: boolean;
   pairedAmountMinor?: bigint;
 };
@@ -121,6 +158,8 @@ export type Transaction = {
   reportFlagOverridden: boolean;
   participantId: string | null;
   participantName: string | null;
+  eventId: string | null;
+  eventName: string | null;
   pairedTransactionId: string | null;
   transferRate: string | null;
 };
@@ -302,6 +341,54 @@ export class ApiClient {
 
   getTransactionImpact(id: string, query: { deleting?: boolean }) {
     return this.transport.request<TransactionImpact>('GET', `/api/v1/transactions/${encodeURIComponent(id)}/impact`, { query });
+  }
+
+  listEvents() {
+    return this.transport.request<Array<MoneyEvent>>('GET', `/api/v1/events`, {});
+  }
+
+  createEvent(body: EventRequest) {
+    return this.transport.request<MoneyEvent>('POST', `/api/v1/events`, { body });
+  }
+
+  getEvent(id: string) {
+    return this.transport.request<MoneyEvent>('GET', `/api/v1/events/${encodeURIComponent(id)}`, {});
+  }
+
+  updateEvent(id: string, body: EventRequest) {
+    return this.transport.request<MoneyEvent>('PUT', `/api/v1/events/${encodeURIComponent(id)}`, { body });
+  }
+
+  deleteEvent(id: string) {
+    return this.transport.request<void>('DELETE', `/api/v1/events/${encodeURIComponent(id)}`, {});
+  }
+
+  getEventImpact(id: string) {
+    return this.transport.request<ReferenceImpact>('GET', `/api/v1/events/${encodeURIComponent(id)}/impact`, {});
+  }
+
+  listParticipants() {
+    return this.transport.request<Array<Participant>>('GET', `/api/v1/participants`, {});
+  }
+
+  createParticipant(body: CreateParticipantRequest) {
+    return this.transport.request<Participant>('POST', `/api/v1/participants`, { body });
+  }
+
+  getParticipant(id: string) {
+    return this.transport.request<Participant>('GET', `/api/v1/participants/${encodeURIComponent(id)}`, {});
+  }
+
+  updateParticipant(id: string, body: RenameParticipantRequest) {
+    return this.transport.request<Participant>('PUT', `/api/v1/participants/${encodeURIComponent(id)}`, { body });
+  }
+
+  deleteParticipant(id: string) {
+    return this.transport.request<void>('DELETE', `/api/v1/participants/${encodeURIComponent(id)}`, {});
+  }
+
+  getParticipantImpact(id: string) {
+    return this.transport.request<ReferenceImpact>('GET', `/api/v1/participants/${encodeURIComponent(id)}/impact`, {});
   }
 
   listTransactions(query: { from?: string; to?: string; walletId?: string }) {

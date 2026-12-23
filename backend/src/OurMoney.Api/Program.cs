@@ -55,6 +55,8 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<IconPackService>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<EventService>();
+builder.Services.AddScoped<ParticipantService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddHttpContextAccessor();

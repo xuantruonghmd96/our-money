@@ -1,0 +1,44 @@
+<dialog #dialog [attr.aria-label]="t.with" (cancel)="busy() && $event.preventDefault()">
+  <div class="page">
+    <header class="top">
+      <button class="icon" [attr.aria-label]="t.back" [disabled]="busy()" (click)="dialog.close()"><app-icon name="back" /></button>
+      <h2>{{ t.with }}</h2>
+    </header>
+    <div class="row card search">
+      <app-icon name="search" class="muted" [size]="24" />
+      <input #search class="grow" [attr.aria-label]="t.typeName" [placeholder]="t.typeName" autocomplete="off"
+        [disabled]="busy()" [value]="query()" (input)="query.set(search.value)" />
+      @if (query()) {
+        <button type="button" class="icon" [attr.aria-label]="t.clear" (click)="query.set(''); search.focus()"><app-icon name="close" /></button>
+      }
+    </div>
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (loading()) { <p class="empty" role="status">{{ t.loading }}</p> }
+    @else if (loadError()) {
+      <div class="empty"><p role="alert">{{ loadError() }}</p><button class="link" (click)="load()">{{ t.retry }}</button></div>
+    } @else {
+      @if (canAdd()) {
+        <button class="card row action" (click)="add()" [disabled]="busy()">
+          <span class="avatar"><app-icon name="plus" /></span>
+          <span class="grow">{{ t.addPerson(query().trim()) }}<span class="sub">{{ t.newParticipant }}</span></span>
+        </button>
+      }
+      <section class="card">
+        @for (person of matches(); track person.id) {
+          <button class="row label" [disabled]="busy()" (click)="select(person)">
+            <app-person-avatar [person]="person" /><span class="grow">{{ person.name }}</span>
+            @if (person.id === selected()) { <app-icon name="check" /> }
+          </button>
+        }
+        @if (!query().trim()) {
+          <button class="row muted" [disabled]="busy()" (click)="select(null)">{{ t.someone }}</button>
+        }
+      </section>
+      @if (contacts) {
+        <button class="card row action" (click)="add(true)" [disabled]="busy()">
+          <app-icon name="user" /><span class="grow">{{ t.pickContact }}<span class="sub">{{ t.contactHint }}</span></span>
+        </button>
+      }
+    }
+  </div>
+</dialog>

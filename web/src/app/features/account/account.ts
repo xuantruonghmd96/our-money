@@ -15,6 +15,12 @@ import { Icon } from '../../shared/icon';
         <a class="row" routerLink="/categories">
           <app-icon name="tag" /><span class="grow">{{ t.categories }}</span><app-icon class="muted" name="right" [size]="18" />
         </a>
+        <a class="row" routerLink="/events">
+          <app-icon name="calendar" /><span class="grow">{{ t.events }}</span><app-icon class="muted" name="right" [size]="18" />
+        </a>
+        <a class="row" routerLink="/participants">
+          <app-icon name="user" /><span class="grow">{{ t.participants }}</span><app-icon class="muted" name="right" [size]="18" />
+        </a>
         <button class="row out" type="button" (click)="session.signOut()">
           <app-icon name="logout" />{{ t.logout }}
         </button>
