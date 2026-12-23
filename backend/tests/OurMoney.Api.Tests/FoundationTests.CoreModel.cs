@@ -37,7 +37,14 @@ public partial class FoundationTests
         };
         transaction.EventId = trip.Id;
         transaction.ParticipantId = person.Id;
-        OwnedRow[] rows = [assignment, trip, person];
+        var preference = new UserCategorySetting
+        {
+            OwnerId = owner,
+            CategoryId = categoryId,
+            ClientUpdatedAt = DateTime.UnixEpoch,
+            HiddenFromCreation = true
+        };
+        OwnedRow[] rows = [assignment, preference, trip, person];
         db.AddRange(rows);
         await db.SaveChangesAsync();
         var inserted = rows.ToDictionary(row => row.Id, row => row.UpdatedAt);
@@ -53,6 +60,7 @@ public partial class FoundationTests
             Assert.False(await hidden.Events.AnyAsync());
             Assert.False(await hidden.Participants.AnyAsync());
             Assert.False(await hidden.CategoryWallets.AnyAsync());
+            Assert.False(await hidden.UserCategorySettings.AnyAsync());
         }
 
         Assert.Equal(trip.Id, await db.Events.Select(e => e.Id).SingleAsync());
@@ -73,6 +81,7 @@ public partial class FoundationTests
         Assert.False(await db.Events.AnyAsync());
         Assert.False(await db.Participants.AnyAsync());
         Assert.False(await db.CategoryWallets.AnyAsync());
+        Assert.False(await db.UserCategorySettings.AnyAsync());
         Assert.Equal("Summer", (await db.Events.IgnoreQueryFilters(["Live"]).SingleAsync()).Note);
         Assert.Equal("Minh", (await db.Participants.IgnoreQueryFilters(["Live"]).SingleAsync()).Name);
         var saved = await db.Transactions.SingleAsync();
@@ -108,6 +117,9 @@ public partial class FoundationTests
         await RejectAsync(() => second.Transactions.ExecuteUpdateAsync(s => s.SetProperty(t => t.TransferDestinationId, foreign.Id)));
         await RejectAsync(() => second.Categories.Where(c => c.Id == otherCategoryId)
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.ParentId, categoryId)));
+        second.Add(new UserCategorySetting { OwnerId = bob, CategoryId = categoryId, ClientUpdatedAt = DateTime.UnixEpoch });
+        await AssertDatabaseErrorAsync(second, PostgresErrorCodes.ForeignKeyViolation);
+        second.ChangeTracker.Clear();
         second.Add(Assignment(bob, categoryId, local.WalletId));
         await AssertDatabaseErrorAsync(second, PostgresErrorCodes.ForeignKeyViolation);
         second.ChangeTracker.Clear();

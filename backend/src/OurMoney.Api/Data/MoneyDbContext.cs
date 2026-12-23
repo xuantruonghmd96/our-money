@@ -13,6 +13,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     public DbSet<UserIconPack> UserIconPacks => Set<UserIconPack>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<UserCategorySetting> UserCategorySettings => Set<UserCategorySetting>();
     public DbSet<CategoryWallet> CategoryWallets => Set<CategoryWallet>();
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Participant> Participants => Set<Participant>();
@@ -128,6 +129,13 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
                 "(owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL AND btrim(name) <> '') OR " +
                 "(owner_id IS NULL AND system_key IS NOT NULL AND btrim(system_key) <> '' AND name IS NULL AND NOT is_deleted)");
         });
+
+        var settings = ConfigureOwnedRow<UserCategorySetting>(model, "user_category_settings");
+        settings.Property(s => s.CategoryId).HasColumnName("category_id");
+        settings.Property(s => s.HiddenFromCreation).HasColumnName("hidden_from_creation");
+        settings.Property(s => s.RestrictSystemWallets).HasColumnName("restrict_system_wallets");
+        settings.HasIndex(s => new { s.OwnerId, s.CategoryId }).IsUnique().HasFilter("NOT is_deleted");
+        settings.HasOne<Category>().WithMany().HasForeignKey(s => s.CategoryId).OnDelete(DeleteBehavior.Restrict);
 
         var assignments = ConfigureOwnedRow<CategoryWallet>(model, "category_wallets");
         assignments.Property(a => a.CategoryId).HasColumnName("category_id");

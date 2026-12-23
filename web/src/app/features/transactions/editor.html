@@ -27,7 +27,7 @@
             autocomplete="off" (blur)="formatAmount()" required />
         </label>
         @if (submitted() && !amount) { <p class="error" role="alert">{{ t.invalidAmount }}</p> }
-        <button type="button" class="row category" (click)="showCategories()" [attr.aria-label]="t.category">
+        <button type="button" class="row category" (click)="categorySheet.open()" [attr.aria-label]="t.category">
           @if (selected(); as category) {
             <app-avatar [category]="category" /><span class="grow">{{ name(category) }}</span>
           } @else {
@@ -64,32 +64,24 @@
 </main>
 <app-sheet #walletSheet [title]="t.changeWallet">
   @for (w of ledger.view().activeWallets; track w.id) {
-    <button class="row" (click)="fields.walletId.setValue(w.id); walletSheet.close()">
+    <button class="row" (click)="changeWallet(w.id); walletSheet.close()">
       <app-catalog-icon [icon]="w.displayIcon" [small]="true" /><span class="grow">{{ w.name }} · {{ w.currency }}</span>
       @if (walletId() === w.id) { <app-icon name="check" /> }
     </button>
   }
 </app-sheet>
-<app-sheet #categorySheet [title]="adding() ? t.addCategory : t.chooseCategory">
-  @if (adding()) {
-    <form class="stack" (ngSubmit)="createCategory()" [formGroup]="categoryForm">
-      <label class="field">{{ t.categoryName }}
-        <input class="control" formControlName="name" required />
-      </label>
-      @if (categoryName.invalid && categoryName.touched) { <p class="error" role="alert">{{ t.nameRequired }}</p> }
-      @if (categoryError()) { <p class="error" role="alert">{{ categoryError() }}</p> }
-      <button class="primary" type="submit" [disabled]="busy()">{{ t.save }}</button>
-    </form>
-  } @else {
-    <button type="button" class="row link" (click)="adding.set(true)"><app-icon name="plus" />{{ t.addCategory }}</button>
-    @for (c of choices(); track c.id) {
-      <button class="row" (click)="select(c)">
-        <app-avatar [category]="c" /><span class="grow">{{ name(c) }}</span>
-        @if (selected()?.id === c.id) { <app-icon name="check" /> }
-      </button>
-    }
+<app-sheet #categorySheet [title]="t.chooseCategory">
+  <button type="button" class="row link" (click)="categorySheet.close(); categoryForm.open(direction(), null, walletId())">
+    <app-icon name="plus" />{{ t.addCategory }}
+  </button>
+  @for (c of choices(); track c.id) {
+    <button class="row" [class.child]="c.parentId" (click)="select(c)">
+      <app-avatar [category]="c" [small]="!!c.parentId" /><span class="grow">{{ name(c) }}</span>
+      @if (selected()?.id === c.id) { <app-icon name="check" /> }
+    </button>
   }
 </app-sheet>
+<app-category-form #categoryForm (changed)="createdCategory($event)" />
 <app-sheet #confirm [title]="t.confirmDelete">
   @if (original) {
     <div class="stack">

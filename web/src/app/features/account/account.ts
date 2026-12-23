@@ -1,16 +1,20 @@
 import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../core/auth/session';
 import { en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'app-account',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   template: `
     <main class="page">
       <h1 class="sr">{{ t.account }}</h1>
       <section class="card">
         <p class="row"><app-icon name="user" /><span class="grow">{{ session.email }}</span></p>
+        <a class="row" routerLink="/categories">
+          <app-icon name="tag" /><span class="grow">{{ t.categories }}</span><app-icon class="muted" name="right" [size]="18" />
+        </a>
         <button class="row out" type="button" (click)="session.signOut()">
           <app-icon name="logout" />{{ t.logout }}
         </button>

@@ -4,7 +4,7 @@ import { isLosslessNumber, parse, stringify } from 'lossless-json';
 import { map } from 'rxjs';
 
 interface Options {
-  query?: Record<string, string | undefined>;
+  query?: Record<string, string | boolean | undefined>;
   body?: unknown;
 }
 

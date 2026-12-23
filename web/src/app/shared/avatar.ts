@@ -15,10 +15,10 @@ const motifs: [RegExp, string][] = [
 
 export function appearance(category: Category) {
   const match = motifs.find(([pattern]) => pattern.test(category.name ?? ''));
-  const icon = category.systemKey ?? match?.[1] ?? (category.type === 'income' ? 'income.other' : 'expense.other');
+  const icon = category.systemKey ?? category.icon ?? match?.[1] ?? (category.type === 'income' ? 'income.other' : 'expense.other');
   const colors = ['teal', 'orange', 'blue', 'purple', 'red', 'gray'];
   const index = Array.from(category.name ?? '').reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const color = category.systemKey || match ? iconByKey.get(icon)?.color : colors[index % colors.length];
+  const color = category.systemKey || category.icon || match ? iconByKey.get(icon)?.color : colors[index % colors.length];
   return { icon, color: 'var(--cat-' + (color ?? 'gray') + ')' };
 }
 

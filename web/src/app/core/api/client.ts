@@ -5,8 +5,12 @@ import { Transport } from './transport';
 export type Currency = string;
 export type CategoryType = "income" | "expense";
 export type Name = string;
-export type RenameRequest = {
-  name: Name;
+export type UpdateCategoryRequest = {
+  name?: Name;
+  icon?: string | null;
+  hiddenFromCreation?: boolean;
+  parentId?: string | null;
+  walletIds?: Array<string> | null;
 };
 export type CreateWalletRequest = {
   name: Name;
@@ -39,13 +43,29 @@ export type Wallet = {
 };
 export type CreateCategoryRequest = {
   name: Name;
+  icon?: string | null;
+  hiddenFromCreation?: boolean;
+  parentId?: string | null;
+  walletIds?: Array<string> | null;
   type: CategoryType;
 };
 export type Category = {
   id: string;
-  type: CategoryType;
+  type: "income" | "expense" | "debt";
   name: string | null;
   systemKey: string | null;
+  icon: string | null;
+  hiddenFromCreation: boolean;
+  parentId: string | null;
+  walletIds: Array<string> | null;
+};
+export type MergeCategoryRequest = {
+  destinationId: string;
+};
+export type CategoryImpact = {
+  transactionCount: number;
+  childCount: number;
+  walletIds: Array<string>;
 };
 export type TransactionRequest = {
   walletId: string;
@@ -204,8 +224,8 @@ export class ApiClient {
     return this.transport.request<void>('DELETE', `/api/v1/wallets/${encodeURIComponent(id)}`, {});
   }
 
-  listCategories() {
-    return this.transport.request<Array<Category>>('GET', `/api/v1/categories`, {});
+  listCategories(query: { includeDebt?: boolean }) {
+    return this.transport.request<Array<Category>>('GET', `/api/v1/categories`, { query });
   }
 
   createCategory(body: CreateCategoryRequest) {
@@ -216,12 +236,20 @@ export class ApiClient {
     return this.transport.request<Category>('GET', `/api/v1/categories/${encodeURIComponent(id)}`, {});
   }
 
-  updateCategory(id: string, body: RenameRequest) {
+  updateCategory(id: string, body: UpdateCategoryRequest) {
     return this.transport.request<Category>('PUT', `/api/v1/categories/${encodeURIComponent(id)}`, { body });
   }
 
   deleteCategory(id: string) {
     return this.transport.request<void>('DELETE', `/api/v1/categories/${encodeURIComponent(id)}`, {});
+  }
+
+  getCategoryImpact(id: string) {
+    return this.transport.request<CategoryImpact>('GET', `/api/v1/categories/${encodeURIComponent(id)}/impact`, {});
+  }
+
+  mergeCategory(id: string, body: MergeCategoryRequest) {
+    return this.transport.request<void>('POST', `/api/v1/categories/${encodeURIComponent(id)}/merge`, { body });
   }
 
   listTransactions(query: { from?: string; to?: string; walletId?: string }) {

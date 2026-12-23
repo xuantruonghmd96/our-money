@@ -57,7 +57,38 @@ public sealed class UpdateWalletRequest : RenameRequest
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class CreateCategoryRequest : RenameRequest
+public class UpdateCategoryRequest : IValidatableObject
+{
+    [RegularExpression(@"[^\0]+")]
+    public string? Name { get; init; }
+    public bool? HiddenFromCreation { get; init; }
+
+    // Omission preserves the old value on rename. Explicit null clears it.
+    internal bool HasIcon { get; private set; }
+    internal bool HasParent { get; private set; }
+    internal bool HasWallets { get; private set; }
+    public string? Icon { get; init { field = value; HasIcon = true; } }
+    public Guid? ParentId { get; init { field = value; HasParent = true; } }
+    public Guid[]? WalletIds { get; init { field = value; HasWallets = true; } }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if ((this is CreateCategoryRequest || Name is not null) && string.IsNullOrWhiteSpace(Name))
+            yield return new ValidationResult("Enter a name.", ["name"]);
+        if (WalletIds is { } ids && (ids.Length == 0 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length))
+            yield return new ValidationResult("Choose one or more distinct wallets.", ["walletIds"]);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class MergeCategoryRequest
+{
+    [Required]
+    public Guid? DestinationId { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class CreateCategoryRequest : UpdateCategoryRequest
 {
     [Required, AllowedValues("income", "expense")]
     public string Type { get; init; } = string.Empty;

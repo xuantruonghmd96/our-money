@@ -10,7 +10,7 @@ using Xunit;
 
 namespace OurMoney.Api.Tests;
 
-public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
+public partial class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private const string Wallets = "/api/v1/wallets";
     private const string Categories = "/api/v1/categories";

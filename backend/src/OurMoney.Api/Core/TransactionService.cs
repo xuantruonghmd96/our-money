@@ -6,7 +6,7 @@ namespace OurMoney.Api.Core;
 public sealed record TransactionResponse(Guid Id, Guid WalletId, Guid CategoryId, string Type,
     string Currency, long AmountMinor, DateTime OccurredAt, DateOnly LocalDate, string? Note, bool IncludeInReports);
 
-public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
+public sealed class TransactionService(MoneyDbContext db, TimeProvider clock, CategoryService categories)
 {
     private static IQueryable<TransactionResponse> Details(IQueryable<Transaction> transactions) =>
         transactions.Select(t => new TransactionResponse(t.Id, t.WalletId, t.CategoryId, t.Category.Type,
@@ -31,17 +31,22 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
     {
         var walletId = request.WalletId!.Value;
         var categoryId = request.CategoryId!.Value;
-        // Archived history remains editable in place. New entries and moves need an active wallet.
-        if (!await db.Wallets.AnyAsync(w => w.Id == walletId &&
-                (!w.IsArchived || db.Transactions.Any(t => t.Id == id && t.WalletId == walletId)), ct)
-            || !await db.IncomeAndExpenseCategories().AnyAsync(c => c.Id == categoryId, ct))
-        {
+        var existing = id is null ? null : await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
+        if (id is not null && existing is null) return null;
+        // An existing entry can keep its wallet and category even after restrictions change.
+        if (existing?.WalletId != walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId && !w.IsArchived, ct))
             return null;
+        if (existing?.WalletId != walletId || existing.CategoryId != categoryId)
+        {
+            var category = await categories.GetAsync(categoryId, ct);
+            if (category is null || (id is null && category.HiddenFromCreation)
+                || (category.WalletIds is { } wallets && !wallets.Contains(walletId)))
+                return null;
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
         Transaction transaction;
-        if (id is null)
+        if (existing is null)
         {
             transaction = new Transaction
             {
@@ -59,12 +64,6 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
         }
         else
         {
-            var existing = await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
-            if (existing is null)
-            {
-                return null;
-            }
-
             transaction = existing;
             transaction.LastEditedBy = db.OwnerId;
             transaction.ClientUpdatedAt = now;

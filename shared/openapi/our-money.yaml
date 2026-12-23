@@ -255,6 +255,11 @@ paths:
   /api/v1/categories:
     get:
       operationId: listCategories
+      parameters:
+        - in: query
+          name: includeDebt
+          description: Include the locked debt catalog for category management.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: Read-only system keys and the signed-in user’s custom categories.
@@ -271,6 +276,7 @@ paths:
             schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
       responses:
         '201': { $ref: '#/components/responses/Category' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/categories/{id}:
@@ -284,12 +290,13 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: updateCategory
-      summary: Rename a custom category
+      description: Custom categories require a name. System categories accept only walletIds and hiddenFromCreation. Omitted preferences are preserved.
+      summary: Edit a custom category or set personal preferences on a system category
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RenameRequest' }
+            schema: { $ref: '#/components/schemas/UpdateCategoryRequest' }
       responses:
         '200': { $ref: '#/components/responses/Category' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -302,6 +309,37 @@ paths:
       summary: Soft-delete an unused custom category
       responses:
         '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/LockedCategory' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/categories/{id}/impact:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getCategoryImpact
+      responses:
+        '200':
+          description: Direct live transactions including hidden wallets, and children promoted on deletion.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/categories/{id}/merge:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: mergeCategory
+      summary: Move only your direct live income or expense transactions and keep the source category.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MergeCategoryRequest' }
+      responses:
+        '204': { description: Merged. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/LockedCategory' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -435,12 +473,21 @@ components:
       type: string
       pattern: '\S'
       description: Trimmed before saving.
-    RenameRequest:
+    UpdateCategoryRequest:
       type: object
       additionalProperties: false
-      required: [name]
       properties:
         name: { $ref: '#/components/schemas/Name' }
+        icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
+        parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
+        walletIds:
+          type: array
+          items: { type: string, format: uuid }
+          nullable: true
+          minItems: 1
+          uniqueItems: true
+          description: Selected wallets, or null for all wallets.
     CreateWalletRequest:
       type: object
       additionalProperties: false
@@ -484,15 +531,48 @@ components:
       required: [name, type]
       properties:
         name: { $ref: '#/components/schemas/Name' }
+        icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
+        parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
+        walletIds:
+          type: array
+          items: { type: string, format: uuid }
+          nullable: true
+          minItems: 1
+          uniqueItems: true
+          description: Selected wallets, or null for all wallets.
         type: { $ref: '#/components/schemas/CategoryType' }
     Category:
       type: object
-      required: [id, type, name, systemKey]
+      required: [id, type, name, systemKey, icon, parentId, walletIds, hiddenFromCreation]
       properties:
         id: { type: string, format: uuid }
-        type: { $ref: '#/components/schemas/CategoryType' }
+        type: { type: string, enum: [income, expense, debt] }
         name: { type: string, nullable: true }
         systemKey: { type: string, nullable: true, description: Translation key for a locked system category. }
+        icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
+        parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
+        walletIds:
+          type: array
+          items: { type: string, format: uuid }
+          nullable: true
+          minItems: 1
+          uniqueItems: true
+          description: Selected wallets, or null for all wallets.
+    MergeCategoryRequest:
+      type: object
+      additionalProperties: false
+      required: [destinationId]
+      properties:
+        destinationId: { type: string, format: uuid }
+    CategoryImpact:
+      type: object
+      required: [transactionCount, childCount, walletIds]
+      properties:
+        transactionCount: { type: integer, minimum: 0 }
+        childCount: { type: integer, minimum: 0 }
+        walletIds: { type: array, items: { type: string, format: uuid }, uniqueItems: true }
     TransactionRequest:
       type: object
       additionalProperties: false
@@ -663,7 +743,7 @@ components:
     Unauthorized:
       description: A valid access token is required.
     LockedCategory:
-      description: A system category cannot be changed.
+      description: System definitions are locked and debt categories cannot be merged.
     NotFound:
       description: The resource or a referenced wallet or category is unavailable.
     Conflict:

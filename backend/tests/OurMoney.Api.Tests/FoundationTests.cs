@@ -116,7 +116,7 @@ public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
             ORDER BY table_name
             """).ToListAsync();
 
-        Assert.Equal(["categories:YES", "category_wallets:NO", "events:NO", "participants:NO", "transactions:NO", "wallets:NO"], owners);
+        Assert.Equal(["categories:YES", "category_wallets:NO", "events:NO", "participants:NO", "transactions:NO", "user_category_settings:NO", "wallets:NO"], owners);
     }
 
     [Fact]

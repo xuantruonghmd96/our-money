@@ -619,6 +619,59 @@ namespace OurMoney.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OurMoney.Api.Data.UserCategorySetting", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime>("ClientUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_updated_at");
+
+                    b.Property<bool>("HiddenFromCreation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden_from_creation");
+
+                    b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<bool>("RestrictSystemWallets")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restrict_system_wallets");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.HasIndex("OwnerId", "CategoryId")
+                        .IsUnique()
+                        .HasFilter("NOT is_deleted");
+
+                    b.ToTable("user_category_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_category_settings_uuidv7", "coalesce(uuid_extract_version(id), 0) = 7");
+                        });
+                });
+
             modelBuilder.Entity("OurMoney.Api.Data.UserIconPack", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -864,6 +917,21 @@ namespace OurMoney.Api.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Wallet");
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.UserCategorySetting", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OurMoney.Api.Data.UserIconPack", b =>
