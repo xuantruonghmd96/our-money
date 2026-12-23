@@ -356,6 +356,11 @@ namespace OurMoney.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("RevokedAt")
+                        .HasFilter("revoked_at IS NOT NULL");
+
                     b.HasIndex("TokenHash")
                         .IsUnique();
 

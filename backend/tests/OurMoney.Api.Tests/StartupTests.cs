@@ -11,6 +11,7 @@ public class StartupTests
     private static WebApplicationFactory<Program> CreateHostWithoutDatabase() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseEnvironment("Testing")
+            .UseSetting("Auth:JwtPrivateKey", ApiFixture.NewSigningKey())
             .UseSetting("ConnectionStrings:OurMoney", string.Empty));
 
     [Fact]

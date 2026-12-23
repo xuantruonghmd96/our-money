@@ -147,7 +147,7 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task ResetInvalidatesPasswordLinkAndAllSessions()
+    public async Task ResetRevokesAllRefreshSessionsButKeepsIssuedJwtValid()
     {
         using var client = api.Factory.CreateClient(Options);
         var account = Credentials();
@@ -162,28 +162,44 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Post(client, "reset-password", reset, HttpStatusCode.BadRequest);
         await Post(client, "login", account, HttpStatusCode.Unauthorized);
         await Post(client, "login", new { account.Email, reset.password }, HttpStatusCode.OK);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/wallets")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/wallets")).StatusCode);
+        await using var db = api.OpenDatabase();
+        Assert.Equal(2, await db.RefreshSessions.CountAsync(s => s.UserId == link.UserId && s.RevokedAt != null));
         foreach (var session in new[] { login, second })
             Assert.Equal(HttpStatusCode.Unauthorized, (await WithCookie(client, Cookie(session))).StatusCode);
     }
 
     [Fact]
-    public async Task RefreshRotatesOnceSlidesExpiryAndLogoutRevokesBearer()
+    public async Task DeletedAccountCannotRefresh()
     {
         using var client = api.Factory.CreateClient(Options);
-        var login = await Register(client, Credentials());
-        var header = login.Headers.GetValues("Set-Cookie").Single();
-        foreach (var flag in new[] { "httponly", "secure", "samesite=strict", "max-age=7776000" })
-            Assert.Contains(flag, header, StringComparison.OrdinalIgnoreCase);
+        var account = Credentials();
+        var login = await Register(client, account);
+        await using var db = api.OpenDatabase();
+        var user = await db.Users.SingleAsync(u => u.Email == account.Email);
+        user.IsDeleted = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WithCookie(client, Cookie(login))).StatusCode);
+    }
+
+    [Fact]
+    public async Task RefreshRotatesOnceSlidesExpiryAndLogoutOnlyRevokesRefresh()
+    {
+        using var client = api.Factory.CreateClient(Options);
         var now = api.Clock.Now;
         try
         {
-            api.Clock.Now = now.AddDays(89);
+            api.Clock.Now = now.AddDays(-31);
+            var login = await Register(client, Credentials());
+            var header = login.Headers.GetValues("Set-Cookie").Single();
+            foreach (var flag in new[] { "httponly", "secure", "samesite=strict", "max-age=2592000" })
+                Assert.Contains(flag, header, StringComparison.OrdinalIgnoreCase);
+            api.Clock.Now = now.AddDays(-2);
             var attempts = await Task.WhenAll(WithCookie(client, Cookie(login)), WithCookie(client, Cookie(login)));
             var next = Assert.Single(attempts, a => a.StatusCode == HttpStatusCode.OK);
             Assert.Single(attempts, a => a.StatusCode == HttpStatusCode.Unauthorized);
             Assert.NotEqual(Cookie(login), Cookie(next));
-            api.Clock.Now = now.AddDays(91);
+            api.Clock.Now = now;
             var current = await WithCookie(client, Cookie(next));
             Assert.Equal(HttpStatusCode.OK, current.StatusCode);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
@@ -192,9 +208,9 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
             var logout = await WithCookie(client, Cookie(current), "logout");
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await WithCookie(client, Cookie(current))).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/wallets")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/wallets")).StatusCode);
             var another = await Register(client, Credentials());
-            api.Clock.Now = api.Clock.Now.AddDays(90);
+            api.Clock.Now = now.AddDays(30);
             Assert.Equal(HttpStatusCode.Unauthorized, (await WithCookie(client, Cookie(another))).StatusCode);
         }
         finally { api.Clock.Now = now; }

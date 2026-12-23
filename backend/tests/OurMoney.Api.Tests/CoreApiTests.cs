@@ -336,7 +336,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task DeletedAccountCannotUseAnUnexpiredToken()
+    public async Task SoftDeletionDoesNotRevokeAnAlreadyIssuedJwt()
     {
         var email = $"{Guid.NewGuid():N}@example.com";
         using var client = await SignInAsync(email);
@@ -346,9 +346,9 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         account.IsDeleted = true;
         await db.SaveChangesAsync();
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Wallets)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Wallets)).StatusCode);
         using var write = await client.PostAsJsonAsync(Categories, new { name = "Rent", type = "expense" });
-        Assert.Equal(HttpStatusCode.Unauthorized, write.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, write.StatusCode);
     }
 
     [Fact]

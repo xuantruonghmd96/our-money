@@ -65,8 +65,8 @@ public sealed class AuthController(AuthService auth, SessionService sessions) : 
     }
 
     [HttpPost("reset-password")]
-    public async Task<IActionResult> Reset(ResetRequest request) =>
-        await auth.ResetAsync(request) ? NoContent() : BadRequest();
+    public async Task<IActionResult> Reset(ResetRequest request, CancellationToken ct) =>
+        await auth.ResetAsync(request, ct) ? NoContent() : BadRequest();
 
     [HttpPost("google")]
     public async Task<IActionResult> Google(GoogleRequest request, CancellationToken ct)

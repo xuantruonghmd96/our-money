@@ -4,31 +4,17 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OurMoney.Api.Data;
-using OurMoney.Api.Auth;
 
 namespace OurMoney.Api.Controllers;
 
 [ApiController]
 [Authorize]
-[TypeFilter<LiveAccountFilter>]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 [WriteConflict]
 public abstract class MoneyController : ControllerBase;
-
-// An opaque bearer ticket can outlive the account that issued it.
-internal sealed class LiveAccountFilter(SessionService sessions) : IAsyncAuthorizationFilter
-{
-    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
-    {
-        if (!await sessions.IsActiveAsync(context.HttpContext.RequestAborted))
-        {
-            context.Result = new ChallengeResult();
-        }
-    }
-}
 
 internal sealed class WriteConflictAttribute : ExceptionFilterAttribute
 {

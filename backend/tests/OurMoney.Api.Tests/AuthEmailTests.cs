@@ -8,9 +8,8 @@ using System.Text;
 using System.Text.Json;
 using MailKit.Net.Smtp;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using OurMoney.Api.Auth;
 using Xunit;
 
@@ -18,6 +17,9 @@ namespace OurMoney.Api.Tests;
 
 public class AuthEmailTests
 {
+    private static IWebHostEnvironment MailEnvironment(string name) =>
+        WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = name }).Environment;
+
     private sealed class MailHandler(HttpStatusCode status) : HttpMessageHandler
     {
         public JsonElement Message { get; private set; }
@@ -40,7 +42,6 @@ public class AuthEmailTests
     [InlineData("Testing", "http://localhost:4200", false)]
     public async Task ResendAllowsHttpLinksOnlyForDevelopmentLoopback(string environment, string origin, bool allowed)
     {
-        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment(environment));
         var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Auth:WebUrl"] = origin,
@@ -52,7 +53,7 @@ public class AuthEmailTests
         var handler = new MailHandler(HttpStatusCode.OK);
         using var client = new HttpClient(handler);
         using var smtp = new SmtpClient();
-        var mail = new AuthEmail(client, settings, host.Services.GetRequiredService<IWebHostEnvironment>(), smtp);
+        var mail = new AuthEmail(client, settings, MailEnvironment(environment), smtp);
         var send = mail.SendAsync("user@example.com", "Verify", "/verify-email#token=example", default);
         if (!allowed)
         {
@@ -71,7 +72,6 @@ public class AuthEmailTests
     [InlineData(HttpStatusCode.BadGateway)]
     public async Task ResendUsesConfiguredOriginAndReportsProviderErrors(HttpStatusCode status)
     {
-        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseEnvironment("Production"));
         var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Auth:WebUrl"] = "https://money.example",
@@ -82,7 +82,7 @@ public class AuthEmailTests
         var handler = new MailHandler(status);
         using var client = new HttpClient(handler);
         using var smtp = new SmtpClient();
-        var mail = new AuthEmail(client, settings, host.Services.GetRequiredService<IWebHostEnvironment>(), smtp);
+        var mail = new AuthEmail(client, settings, MailEnvironment("Production"), smtp);
         var send = mail.SendAsync("user@example.com", "Verify", "/verify-email#token=example", default);
         if (status == HttpStatusCode.OK) await send;
         else await Assert.ThrowsAsync<AuthProviderException>(() => send);
@@ -104,7 +104,6 @@ public class AuthEmailTests
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
         using var smtp = new SmtpClient { ServerCertificateValidationCallback = (_, cert, _, _) => certificate.Equals(cert) };
-        await using var host = new WebApplicationFactory<Program>();
         var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Auth:WebUrl"] = "https://money.example",
@@ -116,7 +115,7 @@ public class AuthEmailTests
             ["Auth:ResendApiKey"] = "never-forward-this-key"
         }).Build();
         using var client = new HttpClient(new MailHandler(HttpStatusCode.BadRequest));
-        var mail = new AuthEmail(client, settings, host.Services.GetRequiredService<IWebHostEnvironment>(), smtp);
+        var mail = new AuthEmail(client, settings, MailEnvironment("Development"), smtp);
         Task Send() => mail.SendAsync("user@example.com", "Verify", "/verify-email#token=example", ct);
         await Assert.ThrowsAsync<AuthProviderException>(Send);
         Assert.False(listener.Pending());
