@@ -1,8 +1,14 @@
 {
   "name": "our-money-web",
   "compatibility_date": "2026-12-22",
+  "main": "./worker.mjs",
   "assets": {
     "directory": "./dist/our-money/browser",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "vars": {
+    "API_ORIGIN": "https://our-money-2hty.onrender.com"
   }
 }
