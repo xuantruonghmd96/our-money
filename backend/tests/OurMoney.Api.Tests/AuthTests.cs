@@ -122,7 +122,10 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Single(results, r => r.StatusCode == HttpStatusCode.BadRequest);
         await using var db = api.OpenDatabase();
-        Assert.True((await db.Users.SingleAsync(u => u.Email == account.Email)).EmailConfirmed);
+        var user = await db.Users.SingleAsync(u => u.Email == account.Email);
+        Assert.True(user.EmailConfirmed);
+        await using var owned = api.OpenDatabase(user.Id);
+        Assert.Equal("Leather Wallet", (await owned.Wallets.SingleAsync()).Name);
     }
 
     [Fact]
@@ -212,6 +215,35 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         api.Factory.WithWebHostBuilder(b => b.UseSetting("Auth:RegistrationEnabled", registration.ToString())
             .ConfigureServices(services => services.AddSingleton<IGoogleVerifier>(new GoogleStub(email))));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegistrationCreatesOneLeatherWalletAndSigningInKeepsIt(bool viaGoogle)
+    {
+        var account = Credentials();
+        await using var host = GoogleHost(account.Email);
+        using var client = host.CreateClient(Options);
+        var token = new { idToken = Guid.NewGuid().ToString() };
+        var registration = viaGoogle
+            ? await Post(client, "google", token, HttpStatusCode.OK)
+            : await Register(client, account);
+        var session = (await registration.Content.ReadFromJsonAsync<SessionResponse>())!;
+        await using var db = api.OpenDatabase(session.UserId);
+        var wallet = await db.Wallets.SingleAsync();
+        Assert.Equal(session.UserId, wallet.OwnerId);
+        Assert.Equal(7, wallet.Id.Version);
+        Assert.Equal("Leather Wallet", wallet.Name);
+        Assert.Equal("regular", wallet.Type);
+        Assert.Equal("VND", wallet.Currency);
+        Assert.Equal("basic.wallet", wallet.Icon);
+        Assert.False(wallet.IsArchived);
+        Assert.Empty(await db.Transactions.ToListAsync());
+
+        if (!viaGoogle) await Post(client, "login", account, HttpStatusCode.OK);
+        await Post(client, "google", token, HttpStatusCode.OK);
+        Assert.Equal(wallet.Id, (await db.Wallets.SingleAsync()).Id);
+    }
+
     [Fact]
     public async Task GoogleRequiresBothVerifiedAddressesAndNeverReplacesLinkedIdentity()
     {
@@ -236,6 +268,8 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Post(client, "google", new { idToken = "other" }, HttpStatusCode.Conflict);
         await Post(client, "google", token, HttpStatusCode.OK);
         await Post(client, "login", account, HttpStatusCode.OK);
+        await using var owned = api.OpenDatabase(id);
+        Assert.Empty(await owned.Wallets.ToListAsync());
     }
 
     [Fact]

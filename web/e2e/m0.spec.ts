@@ -22,7 +22,7 @@ async function expectTextContrast(control: Locator) {
   expect.soft(ratio, control.toString()).toBeGreaterThanOrEqual(4.5);
 }
 
-test('sign up, create a wallet, record five entries, reload and verify reports', async ({ page }, info) => {
+test('sign up, record five entries in Leather Wallet, reload and verify reports', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
@@ -50,13 +50,9 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await page.getByLabel('Email address').fill(email);
   await button('Send verification link').click();
   await verifyAndSignIn(page, email);
-  await expect(page.getByText('Create your first wallet')).toBeVisible();
+  await expect(page.getByText('No transactions this month')).toBeVisible();
   await expectTab('Transactions');
   await capture('empty');
-  await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
-  await dialog.getByLabel('Wallet name').fill('Cash');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('No transactions this month')).toBeVisible();
 
   async function enter(amount: string, category: string, note: string, excluded = false) {
     await tab('Add transaction').click();
@@ -109,13 +105,13 @@ test('sign up, create a wallet, record five entries, reload and verify reports',
   await expect(page.locator('main header')).toHaveCount(0);
   await expect(page.locator('.balance')).toHaveText('3,999,056,001 ₫');
   await capture('wallets');
-  await page.getByRole('button', { name: /Cash/ }).click();
-  await page.getByText('Cash · Lunch').click();
+  await page.getByRole('button', { name: /Leather Wallet/ }).click();
+  await page.getByText('Leather Wallet · Lunch').click();
   await expect(nav).toHaveCount(0);
   await page.getByLabel('Amount').fill('90000');
   await button('Save').click();
   await expect(page.locator('.balance')).toHaveText('3,999,046,001 ₫');
-  await page.getByText('Cash · Lunch').click();
+  await page.getByText('Leather Wallet · Lunch').click();
   await button('Delete transaction').click();
   await button('Delete').click();
   await expect(page.locator('.balance')).toHaveText('3,999,136,001 ₫');
@@ -166,17 +162,14 @@ test('small-screen validation, multiple currencies, account isolation and expiry
   await page.getByLabel('Email address').fill(email);
   await button('Send verification link').click();
   await verifyAndSignIn(page, email);
-  await expect(page.getByText('Create your first wallet')).toBeVisible();
+  await expect(page.getByText('No transactions this month')).toBeVisible();
   await page.getByRole('link', { name: 'Wallets' }).click();
-  for (const [name, currency] of [['Pocket', 'VND'], ['Bank', 'USD']]) {
-    const region = page.getByRole(name === 'Pocket' ? 'navigation' : 'main');
-    await region.getByRole('button', { name: 'Add wallet' }).click();
-    await dialog.getByLabel('Wallet name').fill(name);
-    await dialog.getByRole('combobox').selectOption(currency);
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: new RegExp(name) })).toBeVisible();
-  }
-  await page.getByRole('button', { name: /Pocket/ }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
+  await dialog.getByLabel('Wallet name').fill('Bank');
+  await dialog.getByRole('combobox').selectOption('USD');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /Bank/ })).toBeVisible();
+  await page.getByRole('button', { name: /Leather Wallet/ }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).click();
   await button('Wallet').click();
   await dialog.getByRole('button', { name: /Bank/ }).click();

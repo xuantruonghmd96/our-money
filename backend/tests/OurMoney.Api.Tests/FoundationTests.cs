@@ -466,16 +466,16 @@ public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(new DateTime(2026, 11, 30, 18, 0, 0, DateTimeKind.Utc), saved.OccurredAt);
         Assert.Equal(DateTimeKind.Utc, saved.OccurredAt.Kind);
 
-        var storedWallet = await db.Wallets.SingleAsync();
+        var storedWallet = await db.Wallets.SingleAsync(w => w.Id == wallet.Id);
         storedWallet.IsDeleted = true;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        Assert.Empty(await db.Wallets.ToListAsync());
+        Assert.Equal("Leather Wallet", (await db.Wallets.SingleAsync()).Name);
         Assert.Empty(await db.Transactions.ToListAsync());
         var preserved = await db.Transactions.IgnoreQueryFilters(["VisibleWallet"]).SingleAsync();
         Assert.Equal("Changed", preserved.Note);
         Assert.False(preserved.IsDeleted);
-        Assert.Equal("Cash", (await db.Wallets.IgnoreQueryFilters(["Live"]).SingleAsync()).Name);
+        Assert.Equal("Cash", (await db.Wallets.IgnoreQueryFilters(["Live"]).SingleAsync(w => w.Id == wallet.Id)).Name);
     }
 
     [Fact]
@@ -502,7 +502,7 @@ public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(await anonymous.Wallets.ToListAsync());
         Assert.Empty(await anonymous.Transactions.ToListAsync());
         Assert.Empty(await anonymous.Categories.ToListAsync());
-        Assert.Empty(await second.Wallets.ToListAsync());
+        Assert.Equal(bob, (await second.Wallets.SingleAsync()).OwnerId);
         Assert.Empty(await second.Transactions.ToListAsync());
         Assert.False(await second.Categories.AnyAsync(c => c.Id == categoryId));
 

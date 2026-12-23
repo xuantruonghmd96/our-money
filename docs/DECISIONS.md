@@ -75,6 +75,7 @@
 
 ## M1 package 1.3 — Wallets and icon packs
 
+- Email verification and first-time Google signup create a Regular wallet named “Leather Wallet” in the new account’s base currency with the `basic.wallet` icon. It starts at zero with no opening transaction. Existing accounts are unchanged. Signing in or linking Google never recreates a deleted wallet.
 - The browser supplies a signed opening balance in integer minor units and the local date. The Credit form accepts a nonnegative amount owed and negates it for the API. A single save creates the wallet and, for nonzero amounts, a report-excluded transaction named “Opening balance” in income Other for positive balances or expense Other for negative balances. Subsequent edits use the ordinary transaction flow.
 - Credit owed is the greater of zero and the negative balance. Available credit is the optional limit plus the signed balance, even below zero or above the limit. Both use the balance through the requested date.
 - Archive is reversible. Archived wallets remain in all-wallet totals and history, including reports. Pickers omit them. Existing transactions can be edited in place, but new entries and moves into archived wallets require unarchiving. The wallet list keeps row selection and adds a separate edit action.

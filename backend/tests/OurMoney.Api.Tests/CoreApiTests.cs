@@ -71,7 +71,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
 
         using var fresh = await SignInAsync(email, login: true);
-        var reloaded = Assert.Single((await fresh.GetFromJsonAsync<WalletResponse[]>(Wallets + "?asOf=2026-12-31"))!);
+        var reloaded = Assert.Single((await fresh.GetFromJsonAsync<WalletResponse[]>(Wallets + "?asOf=2026-12-31"))!, w => w.Id == wallet.Id);
         var expected = fixture.Expected;
         Assert.Equal(expected.BalanceMinor, reloaded.BalanceMinor);
         Assert.Equal(5, reloaded.TransactionCount);
@@ -137,7 +137,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(-10, wallet.GetProperty("balanceMinor").GetInt64());
         Assert.Equal(40, wallet.GetProperty("projectedBalanceMinor").GetInt64());
         Assert.Equal(4, wallet.GetProperty("transactionCount").GetInt32());
-        var next = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>($"{Wallets}?asOf=2026-12-15"))!);
+        var next = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>($"{Wallets}?asOf=2026-12-15"))!, w => w.Id == cash.Id);
         Assert.Equal(-30, next.BalanceMinor);
 
         const string midnight = "2026-12-15T00:00:00%2B07:00";
@@ -180,7 +180,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
                 includeInReports = false
             });
         }
-        var wallet = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        var wallet = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!, w => w.Id == cash.Id);
         Assert.Equal(75, wallet.BalanceMinor);
         Assert.Equal(150, wallet.ProjectedBalanceMinor);
         Assert.Equal(wallet, await client.GetFromJsonAsync<WalletResponse>($"{Wallets}/{cash.Id}"));
@@ -280,7 +280,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Wallets}/{wallet.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(categoryUrl)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Transactions}/{item.Id}")).StatusCode);
-        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        await AssertOnlyStarterWalletAsync(client);
         Assert.Empty((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions + December))!);
         Assert.Empty((await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.Categories);
         using var rejected = await client.PostAsJsonAsync(Transactions, Entry(wallet.Id, food.Id));
@@ -311,7 +311,10 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"{Monthly}&walletId={cash.Id}")).StatusCode);
         Assert.Empty((await bob.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.Categories);
         Assert.Empty((await bob.GetFromJsonAsync<TransactionResponse[]>(Transactions + December))!);
-        Assert.Equal(otherWallet.Id, Assert.Single((await bob.GetFromJsonAsync<WalletResponse[]>(Wallets))!).Id);
+        var visible = (await bob.GetFromJsonAsync<WalletResponse[]>(Wallets))!;
+        Assert.Equal(2, visible.Length);
+        Assert.Contains(visible, w => w.Id == otherWallet.Id);
+        Assert.Contains(visible, w => w.Name == "Leather Wallet");
         Assert.DoesNotContain((await bob.GetFromJsonAsync<CategoryResponse[]>(Categories))!, c => c.Id == food.Id);
         Assert.Equal(-item.AmountMinor, (await GetWalletAsync(alice, cash.Id)).BalanceMinor);
     }
@@ -382,7 +385,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         await AssertFieldErrorAsync(await client.GetAsync($"{Transactions}?from=2026-12-01T00:00:00Z&to=2026-12-01T00:00:00Z"), "to");
         await AssertFieldErrorAsync(await client.GetAsync($"{Reports}?from=2026-02-29T00:00:00Z&currency=VND"), "from");
         await AssertFieldErrorAsync(await client.GetAsync($"{Wallets}?asOf=invalid"), "asOf");
-        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        await AssertOnlyStarterWalletAsync(client);
 
         var wallet = await CreateWalletAsync(client);
         var category = await CreateExpenseAsync(client);
@@ -497,7 +500,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
             OpeningBalanceMinor = 10,
             LocalDate = new DateOnly(2026, 12, 1)
         }, default));
-        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        await AssertOnlyStarterWalletAsync(client);
     }
 
     [Fact]
@@ -616,7 +619,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var request = new { name = "Trip", currency = "VND", type = "credit", icon = "event.tent", creditLimitMinor = 120 };
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Wallets, request)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Wallets, request with { icon = "basic.fake" })).StatusCode);
-        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        await AssertOnlyStarterWalletAsync(client);
         await access.SetAccessAsync(owner, "travel", true);
         Assert.Contains("travel", (await client.GetFromJsonAsync<string[]>(packs))!);
         Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync(Wallets, request)).StatusCode);
@@ -634,6 +637,14 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new { name = "X", icon = request.icon })).StatusCode);
         await access.SetAccessAsync(owner, "travel", true);
         (await client.PutAsJsonAsync(path, new { name = "X", icon = request.icon })).EnsureSuccessStatusCode();
+    }
+
+    private static async Task AssertOnlyStarterWalletAsync(HttpClient client)
+    {
+        var starter = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        Assert.Equal("Leather Wallet", starter.Name);
+        Assert.Equal(0, starter.BalanceMinor);
+        Assert.Equal(0, starter.TransactionCount);
     }
 
     private async Task<HttpClient> SignInAsync(string? email = null, bool login = false)

@@ -124,7 +124,7 @@ Run each project in its own terminal. Start the API and web app together.
 Angular proxies `/api` requests to port 5080. To use another local API, set `OUR_MONEY_API` before starting the web server. Run `npm --prefix web run generate:api` after changing the shared OpenAPI contract. The lint command checks the generated client for drift.
 
 1. Open [Our Money](http://localhost:4200), select **Create account** and enter just your email. Select **Send verification link** and open the link within one hour. Check the address, choose a password of 6 to 128 characters and select **Finish signup** to create the account and sign in.
-2. Create a VND wallet. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
+2. Your new account starts with **Leather Wallet**, a Regular wallet with a zero VND balance. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
 3. Tap a transaction to edit or delete it. Exclude an expense from reports and reload. It still reduces the wallet balance.
 4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
 5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.

@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 test.use({ hasTouch: true, timezoneId: 'Asia/Ho_Chi_Minh' });
 
 test.beforeEach(async ({ page }) => {
-  const dialog = page.getByRole('dialog');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   // One minute before local midnight on January 15.
   await page.clock.setFixedTime(new Date('2026-01-15T16:59:00Z'));
@@ -14,9 +13,6 @@ test.beforeEach(async ({ page }) => {
   await page.getByLabel('Email address').fill(email);
   await button('Send verification link').click();
   await verifyAndSignIn(page, email);
-  await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
-  await dialog.getByLabel('Wallet name').fill('Cash');
-  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('No transactions this month')).toBeVisible();
 });
 
@@ -243,7 +239,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(rows).toHaveCount(1);
   await expect(balance).toHaveText('−10,000 ₫');
   await tab(/future/i).click();
-  await expect(rows).toContainText('Cash · Distant');
+  await expect(rows).toContainText('Leather Wallet · Distant');
   await expect(balance).toHaveText('−40,000 ₫');
   await enter('Tomorrow', '20000');
   await expect(rows).toHaveCount(2);
@@ -259,7 +255,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(page.locator('.ring')).toHaveText('10,000');
   await transactions.click();
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('Cash · Today');
+  await expect(rows).toContainText('Leather Wallet · Today');
   await expect(balance).toHaveText('−10,000 ₫');
   await tab(/last month/i).click();
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
@@ -268,16 +264,16 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await page.getByRole('link', { name: 'Wallets' }).click();
   await expect(balance).toHaveText('−10,000 ₫');
   await transactions.click();
-  await page.getByText('Cash · Distant').click();
+  await page.getByText('Leather Wallet · Distant').click();
   await page.getByLabel('Amount').fill('40000');
   await button('Save').click();
   await expect(balance).toHaveText('−70,000 ₫');
-  await page.getByText('Cash · Distant').click();
+  await page.getByText('Leather Wallet · Distant').click();
   await button('Delete transaction').click();
   await button('Delete').click();
   await expect(balance).toHaveText('−30,000 ₫');
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('Cash · Tomorrow');
+  await expect(rows).toContainText('Leather Wallet · Tomorrow');
 
   // Simulate a background tab returning after midnight, while UTC is still January 15.
   await page.clock.setFixedTime(new Date('2026-01-15T17:01:00Z'));
