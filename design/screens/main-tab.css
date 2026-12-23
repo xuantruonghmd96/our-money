@@ -7,6 +7,12 @@
   flex-direction: column;
 }
 
+/* Only the content below the period strip scrolls. Keep the jump button above it. */
+.mockup-main-tab > .period-header {
+  flex: none;
+  z-index: 1;
+}
+
 .mockup-tab-content {
   flex: 1;
   overflow: auto;

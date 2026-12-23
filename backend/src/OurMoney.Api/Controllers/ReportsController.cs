@@ -21,4 +21,16 @@ public sealed class ReportsController(ReportService reports) : MoneyController
         }
         return Ok(report);
     }
+
+    [HttpGet("debts")]
+    public async Task<ActionResult<DebtBalances>> Debts(CancellationToken ct) =>
+        await reports.GetDebtsAsync(ct) is { } balances ? Ok(balances) : NotFound();
+
+    [HttpGet("settings")]
+    public async Task<ActionResult<ReportSettings>> Settings(CancellationToken ct) =>
+        await reports.GetSettingsAsync(ct) is { } settings ? Ok(settings) : NotFound();
+
+    [HttpPut("settings")]
+    public async Task<ActionResult<ReportSettings>> UpdateSettings(ReportSettingsRequest request, CancellationToken ct) =>
+        await reports.UpdateSettingsAsync(request, ct) is { } settings ? Ok(settings) : NotFound();
 }

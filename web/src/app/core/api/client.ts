@@ -163,6 +163,30 @@ export type Transaction = {
   pairedTransactionId: string | null;
   transferRate: string | null;
 };
+export type ReportSettings = {
+  baseCurrency: Currency;
+  weekStartsOn: number;
+};
+export type DebtTotals = {
+  theyOweYouMinor: bigint;
+  youOweMinor: bigint;
+  netMinor: bigint;
+};
+export type DebtBalance = {
+  participantId: string | null;
+  participantName: string | null;
+  avatar: string | null;
+  balanceMinor: bigint;
+  lastLocalDate: string;
+  lastCategoryId: string;
+};
+export type DebtBalances = {
+  currency: Currency;
+  totals: DebtTotals;
+  people: Array<DebtBalance>;
+  omittedCurrencies: OmittedCurrencies;
+};
+export type OmittedCurrencies = Array<Currency>;
 export type Report = {
   from: string | null;
   to: string | null;
@@ -171,7 +195,8 @@ export type Report = {
   outflowMinor: bigint;
   netMinor: bigint;
   categories: Array<CategoryTotal>;
-  omittedCurrencies: Array<Currency>;
+  debt: DebtTotals;
+  omittedCurrencies: OmittedCurrencies;
 };
 export type CategoryTotal = {
   categoryId: string;
@@ -411,7 +436,19 @@ export class ApiClient {
     return this.transport.request<void>('DELETE', `/api/v1/transactions/${encodeURIComponent(id)}`, { query });
   }
 
-  getReport(query: { from?: string; to?: string; walletId?: string; currency?: Currency }) {
+  getReport(query: { period?: "day" | "week" | "month" | "quarter" | "year" | "custom" | "all"; anchor?: string; asOf?: string; from?: string; to?: string; walletId?: string; currency?: Currency }) {
     return this.transport.request<Report>('GET', `/api/v1/reports`, { query });
+  }
+
+  getDebtBalances() {
+    return this.transport.request<DebtBalances>('GET', `/api/v1/reports/debts`, {});
+  }
+
+  getReportSettings() {
+    return this.transport.request<ReportSettings>('GET', `/api/v1/reports/settings`, {});
+  }
+
+  updateReportSettings(body: ReportSettings) {
+    return this.transport.request<ReportSettings>('PUT', `/api/v1/reports/settings`, { body });
   }
 }

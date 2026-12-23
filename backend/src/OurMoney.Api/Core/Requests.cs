@@ -216,20 +216,85 @@ public class PeriodQuery : IValidatableObject
 
 public sealed class ReportQuery : PeriodQuery
 {
+    [FromQuery(Name = "period"), RegularExpression("day|week|month|quarter|year|custom|all")]
+    public string? Period { get; init; }
+
+    [FromQuery(Name = "anchor")]
+    public DateOnly? Anchor { get; init; }
+
+    [FromQuery(Name = "asOf")]
+    public DateOnly? AsOf { get; init; }
+
     [FromQuery(Name = "currency"), RegularExpression("[A-Z]{3}")]
     public string? Currency { get; init; }
 
     public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        foreach (var error in base.Validate(validationContext))
-        {
-            yield return error;
-        }
-        if (WalletId is null && Currency is null)
-        {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+        if (Period is null && WalletId is null && Currency is null)
             yield return new ValidationResult("Select a reporting currency for all wallets.", ["currency"]);
+        if (Period is not null && Currency is not null)
+            yield return new ValidationResult("Named periods use the account base currency.", ["currency"]);
+
+        if (Period == "custom")
+        {
+            if (From is null) yield return new ValidationResult("Supply the start of the range.", ["from"]);
+            if (To is null) yield return new ValidationResult("Supply the end of the range.", ["to"]);
+        }
+        else if (Period is not null)
+        {
+            if (From is not null) yield return new ValidationResult("Only custom ranges accept a start.", ["from"]);
+            if (To is not null) yield return new ValidationResult("Only custom ranges accept an end.", ["to"]);
+        }
+        if (Period is null or "all" or "custom")
+        {
+            if (Anchor is not null) yield return new ValidationResult("Select a calendar period for an anchor.", ["anchor"]);
+            if (AsOf is not null) yield return new ValidationResult("Select a calendar period for asOf.", ["asOf"]);
         }
     }
+
+    public PeriodQuery ResolvePeriod(DayOfWeek weekStartsOn, DateOnly today)
+    {
+        if (Period is null or "custom" or "all") return this;
+
+        today = AsOf ?? today;
+        var anchor = Anchor ?? today;
+        var first = anchor;
+        var last = anchor;
+        if (Period == "week")
+        {
+            var start = anchor.DayNumber - ((int)anchor.DayOfWeek - (int)weekStartsOn + 7) % 7;
+            first = DateOnly.FromDayNumber(Math.Max(start, 0));
+            last = DateOnly.FromDayNumber(Math.Min(start + 6, DateOnly.MaxValue.DayNumber));
+        }
+        else if (Period != "day")
+        {
+            var months = Period switch { "month" => 1, "quarter" => 3, "year" => 12, _ => throw new InvalidOperationException() };
+            var startMonth = anchor.Month - (anchor.Month - 1) % months;
+            var endMonth = startMonth + months - 1;
+            first = new DateOnly(anchor.Year, startMonth, 1);
+            last = new DateOnly(anchor.Year, endMonth, DateTime.DaysInMonth(anchor.Year, endMonth));
+        }
+
+        if (first <= today && today < last) last = today;
+        // Calendar bounds represent local dates. At the maximum date no later exclusive bound exists.
+        return new PeriodQuery
+        {
+            WalletId = WalletId,
+            From = first.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            To = last == DateOnly.MaxValue ? null : last.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+        };
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class ReportSettingsRequest
+{
+    [Required, RegularExpression("[A-Z]{3}")]
+    public string BaseCurrency { get; init; } = string.Empty;
+
+    [Required, Range(0, 6), JsonNumberHandling(JsonNumberHandling.Strict)]
+    public int? WeekStartsOn { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

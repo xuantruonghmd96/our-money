@@ -55,6 +55,38 @@ public class CoreRequestTests
     }
 
     [Theory]
+    [InlineData("day", "2024-02-29", "2024-02-29", "2024-03-01")]
+    [InlineData("week", "2025-01-01", "2024-12-30", "2025-01-06")]
+    [InlineData("month", "2024-02-29", "2024-02-01", "2024-03-01")]
+    [InlineData("quarter", "2025-12-01", "2025-10-01", "2026-01-01")]
+    [InlineData("year", "2025-11-30", "2025-01-01", "2026-01-01")]
+    [InlineData("week", "2026-12-20", "2026-12-14", "2026-12-17")]
+    [InlineData("month", "2026-12-01", "2026-12-01", "2026-12-17")]
+    [InlineData("quarter", "2026-11-30", "2026-10-01", "2026-12-17")]
+    [InlineData("year", "2026-01-01", "2026-01-01", "2026-12-17")]
+    [InlineData("quarter", "2027-04-01", "2027-04-01", "2027-07-01")]
+    public void CalendarPeriodsUseHalfOpenBoundsAndOnlyTruncateTheCurrentPeriod(
+        string period, string anchor, string from, string to)
+    {
+        var query = new ReportQuery { Period = period, Anchor = DateOnly.Parse(anchor) };
+        Assert.True(IsValid(query));
+        var range = query.ResolvePeriod(DayOfWeek.Monday, new DateOnly(2026, 12, 16));
+        Assert.Equal(from, range.From!.Value.ToString("yyyy-MM-dd"));
+        Assert.Equal(to, range.To!.Value.ToString("yyyy-MM-dd"));
+        Assert.True(IsValid(range));
+    }
+
+    [Fact]
+    public void DebtTotalsNetEachPersonSeparatelyUsingWideAmounts()
+    {
+        var large = (decimal)long.MaxValue;
+        var totals = DebtTotals.FromBalances([large, -20, 0, large, -10]);
+        Assert.Equal(large * 2, totals.TheyOweYouMinor);
+        Assert.Equal(30, totals.YouOweMinor);
+        Assert.Equal(large * 2 - 30, totals.NetMinor);
+    }
+
+    [Theory]
     [InlineData(0, false)]
     [InlineData(-1, false)]
     [InlineData(1, true)]
