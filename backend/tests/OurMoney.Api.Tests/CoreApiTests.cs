@@ -21,7 +21,7 @@ public partial class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     private const string Password = "a long test passphrase";
 
     [Fact]
-    public async Task IncomeAndExpenseApiDoesNotExposeOrAcceptSeededDebtCategories()
+    public async Task DefaultCatalogRemainsCompatibleAndTransactionsAcceptDebt()
     {
         using var client = await SignInAsync();
         await using var db = api.OpenDatabase();
@@ -34,12 +34,13 @@ public partial class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         var wallet = await CreateWalletAsync(client);
         var debt = Entry(wallet.Id, debtId);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Transactions, debt)).StatusCode);
+        var borrowed = await CreateAsync<TransactionResponse>(client, Transactions, debt);
+        Assert.False(borrowed.IncludeInReports);
         var child = categories.Single(c => c.SystemKey == "expense.bills_and_utilities.house_rental");
         var item = await CreateAsync<TransactionResponse>(client, Transactions, Entry(wallet.Id, child.Id));
         Assert.Equal(child.Id, item.CategoryId);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Transactions}/{item.Id}", debt)).StatusCode);
-        Assert.Equal(item.CategoryId, (await client.GetFromJsonAsync<TransactionResponse>($"{Transactions}/{item.Id}"))!.CategoryId);
+        (await client.PutAsJsonAsync($"{Transactions}/{item.Id}", debt)).EnsureSuccessStatusCode();
+        Assert.False((await client.GetFromJsonAsync<TransactionResponse>($"{Transactions}/{item.Id}"))!.IncludeInReports);
     }
 
     [Fact]

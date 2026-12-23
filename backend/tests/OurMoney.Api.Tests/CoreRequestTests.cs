@@ -7,6 +7,16 @@ namespace OurMoney.Api.Tests;
 public class CoreRequestTests
 {
     [Fact]
+    public void TransferRatesUseMajorUnitsAndRejectUnrepresentableValues()
+    {
+        Assert.Equal(25000m, TransferRate.Calculate("USD", 100, "VND", 25000));
+        Assert.Equal(0.00004m, TransferRate.Calculate("VND", 25000, "USD", 100));
+        Assert.Equal(0.3333333333333333m, TransferRate.Calculate("KWD", 3000, "USD", 100));
+        Assert.Null(TransferRate.Calculate("VND", long.MaxValue, "USD", 1));
+        Assert.Null(TransferRate.Calculate("USD", 1, "VND", long.MaxValue));
+    }
+
+    [Fact]
     public void PeriodsAllowOpenBoundsAndCompareLocalDates()
     {
         var start = new DateTimeOffset(2024, 2, 29, 0, 0, 0, TimeSpan.FromHours(7));

@@ -1,23 +1,38 @@
+using System.Data;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Core;
 
 public sealed record TransactionResponse(Guid Id, Guid WalletId, Guid CategoryId, string Type,
-    string Currency, long AmountMinor, DateTime OccurredAt, DateOnly LocalDate, string? Note, bool IncludeInReports);
+    string Currency, long AmountMinor, DateTime OccurredAt, DateOnly LocalDate, string? Note, bool IncludeInReports,
+    string Direction, bool ReportFlagOverridden, Guid? ParticipantId, string? ParticipantName, Guid? PairedTransactionId,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)] decimal? TransferRate);
 
-public sealed class TransactionService(MoneyDbContext db, TimeProvider clock, CategoryService categories)
+public sealed record TransactionImpact(int TransactionCount, Guid[] WalletIds, long? PairedAmountMinor,
+    Guid? FeeWalletId, long? FeeMinor);
+public sealed record ParticipantChoice(Guid Id, string Name);
+public sealed record TransactionWrite(TransactionResponse? Item = null, string? InvalidField = null, bool Conflict = false);
+
+public sealed partial class TransactionService(MoneyDbContext db, TimeProvider clock, CategoryService categories, WalletService wallets)
 {
-    private static IQueryable<TransactionResponse> Details(IQueryable<Transaction> transactions) =>
+    private IQueryable<TransactionResponse> Details(IQueryable<Transaction> transactions) =>
         transactions.Select(t => new TransactionResponse(t.Id, t.WalletId, t.CategoryId, t.Category.Type,
-            t.Wallet.Currency, t.AmountMinor, t.OccurredAt, t.LocalDate, t.Note, t.IncludeInReports));
+            t.Wallet.Currency, t.AmountMinor, t.OccurredAt, t.LocalDate, t.Note, t.IncludeInReports,
+            t.Category.DebtDirection ?? (t.Category.Type == "income" ? "inflow" : "outflow"),
+            t.ReportFlagOverridden, t.ParticipantId,
+            db.Participants.Where(p => p.Id == t.ParticipantId).Select(p => p.Name).SingleOrDefault(),
+            db.Transactions.Where(p => p.Id == t.TransferDestinationId || p.TransferDestinationId == t.Id)
+                .Select(p => (Guid?)p.Id).SingleOrDefault(), t.TransferRate));
+
+    public Task<List<ParticipantChoice>> ParticipantsAsync(CancellationToken ct) =>
+        db.Participants.OrderByDescending(p => p.Id).Select(p => new ParticipantChoice(p.Id, p.Name)).ToListAsync(ct);
 
     public async Task<List<TransactionResponse>?> ListAsync(PeriodQuery query, CancellationToken ct)
     {
         if (query.WalletId is Guid walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId, ct))
-        {
             return null;
-        }
 
         var transactions = db.Transactions.InPeriod(query)
             .OrderByDescending(t => t.LocalDate).ThenByDescending(t => t.OccurredAt).ThenByDescending(t => t.Id);
@@ -27,75 +42,152 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock, Ca
     public Task<TransactionResponse?> GetAsync(Guid id, CancellationToken ct) =>
         Details(db.Transactions.Where(t => t.Id == id)).SingleOrDefaultAsync(ct);
 
-    public async Task<TransactionResponse?> SaveAsync(Guid? id, TransactionRequest request, CancellationToken ct)
+    private Task<Transaction?> PairAsync(Transaction item, CancellationToken ct) =>
+        db.Transactions.Include(t => t.Wallet)
+            .SingleOrDefaultAsync(t => t.Id == item.TransferDestinationId || t.TransferDestinationId == item.Id, ct);
+
+    // A hidden wallet does not delete its transactions. Only a real tombstone makes the
+    // remaining side the last one. Look up the original link without relaxing ownership.
+    private async Task<Transaction?> FeeForDeletionAsync(Transaction item, Transaction? pair, CancellationToken ct)
     {
-        var walletId = request.WalletId!.Value;
-        var categoryId = request.CategoryId!.Value;
-        var existing = id is null ? null : await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
-        if (id is not null && existing is null) return null;
-        // An existing entry can keep its wallet and category even after restrictions change.
-        if (existing?.WalletId != walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId && !w.IsArchived, ct))
-            return null;
-        if (existing?.WalletId != walletId || existing.CategoryId != categoryId)
+        var feeId = item.TransferFeeId ?? pair?.TransferFeeId;
+        if (pair is null)
         {
-            var category = await categories.GetAsync(categoryId, ct);
-            if (category is null || (id is null && category.HiddenFromCreation)
-                || (category.WalletIds is { } wallets && !wallets.Contains(walletId)))
-                return null;
-        }
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        Transaction transaction;
-        if (existing is null)
-        {
-            transaction = new Transaction
+            var deleted = db.Transactions.IgnoreQueryFilters(["Live", "VisibleWallet"]).Where(t => t.IsDeleted);
+            if (item.TransferDestinationId is Guid destinationId)
             {
-                OwnerId = db.OwnerId,
-                CreatedBy = db.OwnerId,
-                LastEditedBy = db.OwnerId,
-                ClientUpdatedAt = now,
-                WalletId = walletId,
-                CategoryId = categoryId,
-                AmountMinor = request.AmountMinor,
-                OccurredAt = request.OccurredAt!.Value,
-                LocalDate = request.LocalDate!.Value
-            };
-            db.Transactions.Add(transaction);
+                if (feeId is null || !await deleted.AnyAsync(t => t.Id == destinationId, ct)) return null;
+            }
+            else
+            {
+                feeId = await deleted.Where(t => t.TransferDestinationId == item.Id)
+                    .Select(t => t.TransferFeeId).SingleOrDefaultAsync(ct);
+            }
         }
-        else
-        {
-            transaction = existing;
-            transaction.LastEditedBy = db.OwnerId;
-            transaction.ClientUpdatedAt = now;
-            transaction.WalletId = walletId;
-            transaction.CategoryId = categoryId;
-            transaction.AmountMinor = request.AmountMinor;
-            transaction.OccurredAt = request.OccurredAt!.Value;
-            transaction.LocalDate = request.LocalDate!.Value;
-        }
-
-        transaction.Note = request.Note;
-        if (request.IncludeInReports is bool include && include != transaction.IncludeInReports)
-        {
-            transaction.IncludeInReports = include;
-            transaction.ReportFlagOverridden = true;
-        }
-        await db.SaveChangesAsync(ct);
-        return await GetAsync(transaction.Id, ct);
+        return feeId is Guid id ? await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct) : null;
     }
 
-    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct)
+    public async Task<TransactionImpact?> ImpactAsync(Guid id, bool deleting, CancellationToken ct)
     {
-        var transaction = await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
-        if (transaction is null)
-        {
-            return false;
-        }
+        var item = await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
+        if (item is null) return null;
+        var pair = await PairAsync(item, ct);
+        var fee = deleting ? await FeeForDeletionAsync(item, pair, ct) : null;
+        var affected = new[] { item, pair, fee }.OfType<Transaction>().ToArray();
+        return new(affected.Length, affected.Select(t => t.WalletId).Distinct().ToArray(),
+            pair?.AmountMinor, fee?.WalletId, fee?.AmountMinor);
+    }
 
-        transaction.IsDeleted = true;
-        transaction.LastEditedBy = db.OwnerId;
-        transaction.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
+    private Transaction Add(Guid walletId, Guid categoryId, long amount, DatedRequest request, string? note)
+    {
+        var item = new Transaction
+        {
+            OwnerId = db.OwnerId,
+            CreatedBy = db.OwnerId,
+            LastEditedBy = db.OwnerId,
+            ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
+            WalletId = walletId,
+            CategoryId = categoryId,
+            AmountMinor = amount,
+            OccurredAt = request.OccurredAt!.Value,
+            LocalDate = request.LocalDate!.Value,
+            Note = note
+        };
+        db.Transactions.Add(item);
+        return item;
+    }
+
+    private void Touch(Transaction item)
+    {
+        item.LastEditedBy = db.OwnerId;
+        item.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
+    }
+
+    private static void SetReportFlag(Transaction item, bool? manual, bool? defaultValue = null)
+    {
+        if (manual is bool include)
+        {
+            item.IncludeInReports = include;
+            item.ReportFlagOverridden = true;
+        }
+        else if (!item.ReportFlagOverridden && defaultValue.HasValue)
+        {
+            item.IncludeInReports = defaultValue.Value;
+        }
+    }
+
+    public async Task<TransactionWrite> SaveAsync(Guid? id, TransactionRequest request, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var walletId = request.WalletId!.Value;
+        var categoryId = request.CategoryId!.Value;
+        var existing = id is null ? null : await db.Transactions.Include(t => t.Wallet).SingleOrDefaultAsync(t => t.Id == id, ct);
+        if (id is not null && existing is null) return new();
+        var pair = existing is null ? null : await PairAsync(existing, ct);
+        if ((pair is not null && !request.ApplyToPair.HasValue) || (pair is null && request.ApplyToPair == true))
+            return new(Conflict: true);
+        if (pair is not null && walletId != existing!.WalletId) return new(InvalidField: "walletId");
+        if (pair is not null && categoryId != existing!.CategoryId) return new(InvalidField: "categoryId");
+
+        // An existing entry can keep its wallet and category even after restrictions change.
+        if (existing?.WalletId != walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId && !w.IsArchived, ct))
+            return new();
+        var categoryChanged = existing?.CategoryId != categoryId;
+        bool? defaultFlag = null;
+        if (existing?.WalletId != walletId || categoryChanged)
+        {
+            var category = await categories.GetAsync(categoryId, ct, includeDebt: true);
+            if (category is null || (id is null && category.HiddenFromCreation)
+                || (category.WalletIds is { } allowed && !allowed.Contains(walletId)))
+                return new();
+            if (categoryChanged) defaultFlag = category.Type != "debt";
+        }
+        if (request.ParticipantId is Guid participant && existing?.ParticipantId != participant &&
+            !await db.Participants.AnyAsync(p => p.Id == participant, ct))
+            return new();
+
+        var item = existing ?? Add(walletId, categoryId, request.AmountMinor, request, request.Note);
+        if (pair is not null && !UpdateTransfer(item, pair, request))
+            return new(InvalidField: "pairedAmountMinor");
+        if (existing is not null)
+        {
+            Touch(item);
+            item.WalletId = walletId;
+            item.CategoryId = categoryId;
+            item.AmountMinor = request.AmountMinor;
+            item.OccurredAt = request.OccurredAt!.Value;
+            item.LocalDate = request.LocalDate!.Value;
+            if (request.HasNote) item.Note = request.Note;
+        }
+        if (request.HasParticipant) item.ParticipantId = request.ParticipantId;
+        SetReportFlag(item, request.IncludeInReports, defaultFlag);
         await db.SaveChangesAsync(ct);
+        var result = await GetAsync(item.Id, ct);
+        await tx.CommitAsync(ct);
+        return new(result);
+    }
+
+    private void SoftDelete(Transaction item)
+    {
+        item.IsDeleted = true;
+        Touch(item);
+    }
+
+    public async Task<bool?> DeleteAsync(Guid id, bool? applyToPair, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var item = await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
+        if (item is null) return false;
+        var pair = await PairAsync(item, ct);
+        if ((pair is not null && !applyToPair.HasValue) || (pair is null && applyToPair == true)) return null;
+        var fee = pair is null || applyToPair == true ? await FeeForDeletionAsync(item, pair, ct) : null;
+        // A stale single-side choice must not accidentally delete the last side and its fee.
+        if (fee is not null && applyToPair == false) return null;
+        SoftDelete(item);
+        if (pair is not null && applyToPair == true) SoftDelete(pair);
+        if (fee is not null) SoftDelete(fee);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return true;
     }
 }

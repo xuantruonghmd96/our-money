@@ -67,6 +67,33 @@ export type CategoryImpact = {
   childCount: number;
   walletIds: Array<string>;
 };
+export type BalanceRequest = {
+  newBalanceMinor: bigint;
+  occurredAt: string;
+  localDate: string;
+};
+export type TransferRequest = {
+  fromWalletId: string;
+  toWalletId: string;
+  amountMinor: bigint;
+  receivedAmountMinor?: bigint;
+  feeMinor?: bigint;
+  occurredAt: string;
+  localDate: string;
+  note?: string | null;
+  includeInReports?: boolean;
+};
+export type ParticipantChoice = {
+  id: string;
+  name: string;
+};
+export type TransactionImpact = {
+  transactionCount: number;
+  walletIds: Array<string>;
+  feeWalletId: string | null;
+  feeMinor: bigint | null;
+  pairedAmountMinor: bigint | null;
+};
 export type TransactionRequest = {
   walletId: string;
   categoryId: string;
@@ -75,6 +102,9 @@ export type TransactionRequest = {
   localDate: string;
   note?: string | null;
   includeInReports?: boolean;
+  participantId?: string | null;
+  applyToPair?: boolean;
+  pairedAmountMinor?: bigint;
 };
 export type Transaction = {
   id: string;
@@ -86,7 +116,13 @@ export type Transaction = {
   note: string | null;
   includeInReports: boolean;
   currency: Currency;
-  type: CategoryType;
+  type: "income" | "expense" | "debt";
+  direction: "inflow" | "outflow";
+  reportFlagOverridden: boolean;
+  participantId: string | null;
+  participantName: string | null;
+  pairedTransactionId: string | null;
+  transferRate: string | null;
 };
 export type Report = {
   from: string | null;
@@ -252,6 +288,22 @@ export class ApiClient {
     return this.transport.request<void>('POST', `/api/v1/categories/${encodeURIComponent(id)}/merge`, { body });
   }
 
+  createTransfer(body: TransferRequest) {
+    return this.transport.request<Transaction>('POST', `/api/v1/transfers`, { body });
+  }
+
+  adjustBalance(id: string, body: BalanceRequest) {
+    return this.transport.request<Transaction>('POST', `/api/v1/wallets/${encodeURIComponent(id)}/adjust-balance`, { body });
+  }
+
+  listTransactionParticipants() {
+    return this.transport.request<Array<ParticipantChoice>>('GET', `/api/v1/transactions/participants`, {});
+  }
+
+  getTransactionImpact(id: string, query: { deleting?: boolean }) {
+    return this.transport.request<TransactionImpact>('GET', `/api/v1/transactions/${encodeURIComponent(id)}/impact`, { query });
+  }
+
   listTransactions(query: { from?: string; to?: string; walletId?: string }) {
     return this.transport.request<Array<Transaction>>('GET', `/api/v1/transactions`, { query });
   }
@@ -268,8 +320,8 @@ export class ApiClient {
     return this.transport.request<Transaction>('PUT', `/api/v1/transactions/${encodeURIComponent(id)}`, { body });
   }
 
-  deleteTransaction(id: string) {
-    return this.transport.request<void>('DELETE', `/api/v1/transactions/${encodeURIComponent(id)}`, {});
+  deleteTransaction(id: string, query: { applyToPair?: boolean }) {
+    return this.transport.request<void>('DELETE', `/api/v1/transactions/${encodeURIComponent(id)}`, { query });
   }
 
   getReport(query: { from?: string; to?: string; walletId?: string; currency?: Currency }) {

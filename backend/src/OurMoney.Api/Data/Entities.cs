@@ -103,6 +103,7 @@ public sealed class Transaction : OwnedRow
     public Guid? EventId { get; set; }
     public Guid? ParticipantId { get; set; }
     public Guid? TransferDestinationId { get; set; }
+    public Guid? TransferFeeId { get; set; }
     public decimal? TransferRate { get; set; }
     public required Guid CreatedBy { get; init; }
     public required Guid LastEditedBy { get; set; }

@@ -18,3 +18,12 @@ main { background: var(--band); }
 .day .sub { margin: 0; }
 main .row { gap: 12px; padding-block: 10px; font-size: 15px; }
 .amount .sub { font-size: 11px; }
+.options { margin: 60px max(12px, calc(50% - 248px)) auto auto; padding: 0; width: 232px; border: 0;
+  background: var(--surface); color: var(--text); border-radius: 14px; }
+.options::backdrop { background: color-mix(in srgb, var(--text) 50%, transparent); }
+:host-context([data-theme=image]) .options { background: var(--scrim), var(--dialog-base); }
+.options div { padding-block: 6px; }
+.options :is(a,button,input) { width: 100%; min-height: 52px; display: flex; align-items: center;
+  font-size: 15px; font-weight: 500; gap: 14px; padding: 0 16px; }
+.options app-icon { color: var(--muted); }
+.options :is(a,button):hover { background: var(--pill); }

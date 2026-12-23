@@ -17,3 +17,15 @@ section .error, .warning { padding: 0 20px 10px; }
 footer { margin-top: auto; padding: 12px 16px 24px; border-top: 1px solid var(--divider-strong); }
 footer .error { margin-bottom: 12px; }
 .row.child { padding-left: 44px; }
+.side { width: 44px; }
+.entry.adjust { min-height: 84px; padding-block: 4px; }
+.entry.secondary { padding-block: 6px; }
+.entry.secondary input { height: 38px; font-size: 28px; letter-spacing: -.5px; }
+.current { min-height: 48px; }
+.current .amount { font-weight: 400; }
+.delta, .fee { min-height: 64px; }
+.fee { cursor: pointer; }
+.exclude.fixed { cursor: default; }
+.fixed input:checked { appearance: none; background: var(--accent); border-radius: 3px; display: grid; place-items: center; }
+.fixed input:checked::before { content: ''; width: 6px; height: 12px; margin-top: -3px; transform: rotate(45deg);
+  border: solid var(--on-accent); border-width: 0 3px 3px 0; }

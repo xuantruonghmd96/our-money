@@ -22,8 +22,8 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
         Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories())
             .OrderBy(c => c.Type).ThenBy(c => c.SystemKey).ThenBy(c => c.Name).ThenBy(c => c.Id)).ToListAsync(ct);
 
-    public Task<CategoryResponse?> GetAsync(Guid id, CancellationToken ct) =>
-        Details(db.IncomeAndExpenseCategories().Where(c => c.Id == id)).SingleOrDefaultAsync(ct);
+    public Task<CategoryResponse?> GetAsync(Guid id, CancellationToken ct, bool includeDebt = false) =>
+        Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories()).Where(c => c.Id == id)).SingleOrDefaultAsync(ct);
 
     // A wallet tombstone hides history, but its live entries still block deletion and must move on merge.
     private IQueryable<Transaction> References(Guid id) =>

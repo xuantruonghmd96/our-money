@@ -95,7 +95,68 @@ public sealed class CreateCategoryRequest : UpdateCategoryRequest
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class TransactionRequest : IValidatableObject
+public abstract class DatedRequest : IValidatableObject
+{
+    [Required]
+    public DateTime? OccurredAt { get; init; }
+
+    [Required]
+    public DateOnly? LocalDate { get; init; }
+
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (OccurredAt is { Kind: not DateTimeKind.Utc })
+            yield return new ValidationResult("Supply a UTC instant ending in Z.", ["occurredAt"]);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class BalanceRequest : DatedRequest
+{
+    [Required, JsonNumberHandling(JsonNumberHandling.Strict)]
+    public long? NewBalanceMinor { get; init; }
+}
+
+public abstract class EntryRequest : DatedRequest
+{
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    [Range(typeof(long), "1", "9223372036854775807")]
+    public long AmountMinor { get; init; }
+
+    [RegularExpression(@"[^\0]*")]
+    public string? Note { get; init { field = value; HasNote = true; } }
+    internal bool HasNote { get; private set; }
+
+    public bool? IncludeInReports { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class TransferRequest : EntryRequest
+{
+    [Required]
+    public Guid? FromWalletId { get; init; }
+
+    [Required]
+    public Guid? ToWalletId { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    [Range(typeof(long), "1", "9223372036854775807")]
+    public long? ReceivedAmountMinor { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    [Range(typeof(long), "1", "9223372036854775807")]
+    public long? FeeMinor { get; init; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+        if (FromWalletId == Guid.Empty || ToWalletId == Guid.Empty || FromWalletId == ToWalletId)
+            yield return new ValidationResult("Choose two different wallets.", ["toWalletId"]);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class TransactionRequest : EntryRequest
 {
     [Required]
     public Guid? WalletId { get; init; }
@@ -103,35 +164,23 @@ public sealed class TransactionRequest : IValidatableObject
     [Required]
     public Guid? CategoryId { get; init; }
 
+    internal bool HasParticipant { get; private set; }
+    public Guid? ParticipantId { get; init { field = value; HasParticipant = true; } }
+    public bool? ApplyToPair { get; init; }
+
     [JsonNumberHandling(JsonNumberHandling.Strict)]
     [Range(typeof(long), "1", "9223372036854775807")]
-    public long AmountMinor { get; init; }
+    public long? PairedAmountMinor { get; init; }
 
-    [Required]
-    public DateTime? OccurredAt { get; init; }
-
-    [Required]
-    public DateOnly? LocalDate { get; init; }
-
-    [RegularExpression(@"[^\0]*")]
-    public string? Note { get; init; }
-
-    public bool? IncludeInReports { get; init; }
-
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (OccurredAt is { Kind: not DateTimeKind.Utc })
-        {
-            yield return new ValidationResult("Supply a UTC instant ending in Z.", ["occurredAt"]);
-        }
+        foreach (var error in base.Validate(validationContext)) yield return error;
         if (WalletId == Guid.Empty)
-        {
             yield return new ValidationResult("Select a wallet.", ["walletId"]);
-        }
         if (CategoryId == Guid.Empty)
-        {
             yield return new ValidationResult("Select a category.", ["categoryId"]);
-        }
+        if (PairedAmountMinor.HasValue && ApplyToPair != true)
+            yield return new ValidationResult("Choose both transactions to change the other amount.", ["pairedAmountMinor"]);
     }
 }
 

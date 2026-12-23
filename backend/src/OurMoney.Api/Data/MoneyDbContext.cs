@@ -174,6 +174,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         transactions.Property(x => x.EventId).HasColumnName("event_id");
         transactions.Property(x => x.ParticipantId).HasColumnName("participant_id");
         transactions.Property(x => x.TransferDestinationId).HasColumnName("transfer_destination_id");
+        transactions.Property(x => x.TransferFeeId).HasColumnName("transfer_fee_id");
         transactions.Property(x => x.TransferRate).HasColumnName("transfer_rate").HasPrecision(28, 16);
         transactions.Property(x => x.CreatedBy).HasColumnName("created_by");
         transactions.Property(x => x.LastEditedBy).HasColumnName("last_edited_by");
@@ -181,6 +182,8 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         {
             t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0");
             t.HasCheckConstraint("ck_transactions_destination", "transfer_destination_id <> id");
+            t.HasCheckConstraint("ck_transactions_fee",
+                "transfer_fee_id IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_fee_id <> id AND transfer_fee_id <> transfer_destination_id)");
             t.HasCheckConstraint("ck_transactions_rate",
                 "transfer_rate IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_rate > 0 AND transfer_rate <> 'NaN')");
         });
@@ -205,6 +208,11 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
             .HasPrincipalKey<Transaction>(x => new { x.OwnerId, x.Id }).OnDelete(DeleteBehavior.Restrict);
         transactions.HasIndex(x => new { x.OwnerId, x.TransferDestinationId }).IsUnique()
             .HasFilter("transfer_destination_id IS NOT NULL");
+        transactions.HasOne<Transaction>().WithOne()
+            .HasForeignKey<Transaction>(x => new { x.OwnerId, x.TransferFeeId })
+            .HasPrincipalKey<Transaction>(x => new { x.OwnerId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        transactions.HasIndex(x => new { x.OwnerId, x.TransferFeeId }).IsUnique()
+            .HasFilter("transfer_fee_id IS NOT NULL");
         transactions.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
         transactions.HasOne<User>().WithMany().HasForeignKey(x => x.LastEditedBy).OnDelete(DeleteBehavior.Restrict);
     }
