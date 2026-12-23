@@ -27,10 +27,11 @@ export class CategoryForm {
   readonly label = categoryName;
   readonly original = signal<Category | null>(null);
   readonly name = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] });
-  readonly type = signal<CategoryType>('expense');
+  readonly type = signal<Category['type']>('expense');
   readonly icon = signal<string | null>(null);
   readonly parent = signal<Category | null>(null);
   readonly all = signal(true);
+  readonly hidden = signal(false);
   readonly selected = signal<string[]>([]);
   readonly impact = signal<CategoryImpact | null>(null);
   readonly target = signal<Category | null>(null);
@@ -53,20 +54,21 @@ export class CategoryForm {
   });
 
   open(type: Category['type'], category: Category | null = null, walletId?: string) {
-    if (type === 'debt' || category?.systemKey || this.busy()) return;
+    if ((type === 'debt' && !category) || this.busy()) return;
     this.original.set(category);
     this.name.reset(category?.name ?? '');
     this.icon.set(category?.icon ?? null);
     this.type.set(type);
     this.parent.set(this.ledger.view().categoryById.get(category?.parentId ?? '') ?? null);
     this.all.set(!category?.walletIds);
+    this.hidden.set(category?.hiddenFromCreation ?? false);
     this.selected.set(category?.walletIds ?? (walletId ? [walletId] : []));
     this.target.set(null);
     this.impact.set(null);
     this.error.set('');
     this.opened.set(true);
     this.dialog().nativeElement.showModal();
-    if (category) void this.loadImpact(category);
+    if (category && type !== 'debt') void this.loadImpact(category);
   }
 
   async loadImpact(category: Category) {
@@ -89,16 +91,17 @@ export class CategoryForm {
   }
 
   save() {
-    this.name.markAsTouched();
-    if (this.name.invalid) return;
     if (!this.all() && !this.selected().length) return this.error.set(en.chooseWallets);
     const category = this.original();
-    const details = {
-      name: this.name.value.trim(), icon: this.icon(), parentId: this.parent()?.id ?? null,
-      walletIds: this.all() ? null : this.selected(),
-    };
+    const settings = { walletIds: this.all() ? null : this.selected(), hiddenFromCreation: this.hidden() };
+    if (category?.systemKey) return this.write(this.api.updateCategory(category.id, settings));
+
+    this.name.markAsTouched();
+    const type = this.type();
+    if (this.name.invalid || type === 'debt') return;
+    const details = { ...settings, name: this.name.value.trim(), icon: this.icon(), parentId: this.parent()?.id ?? null };
     return this.write(category ? this.api.updateCategory(category.id, details)
-      : this.api.createCategory({ ...details, type: this.type() }));
+      : this.api.createCategory({ ...details, type }));
   }
 
   confirm(category: Category) {

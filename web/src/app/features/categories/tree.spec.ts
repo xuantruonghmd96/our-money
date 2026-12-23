@@ -4,7 +4,7 @@ import { appliesTo, categoryTree } from './tree';
 
 describe('categories', () => {
   const root: Category = {
-    id: 'root', type: 'expense', name: 'Food', systemKey: null, parentId: null, walletIds: ['bank'], icon: 'basic.wallet',
+    hiddenFromCreation: false, id: 'root', type: 'expense', name: 'Food', systemKey: null, parentId: null, walletIds: ['bank'], icon: 'basic.wallet',
   };
   const child = { ...root, id: 'child', parentId: root.id, walletIds: null };
   const system = { ...root, id: 'system', name: null, systemKey: 'expense.other', icon: null, walletIds: null };

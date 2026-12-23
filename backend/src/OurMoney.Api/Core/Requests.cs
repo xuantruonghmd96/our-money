@@ -57,8 +57,12 @@ public sealed class UpdateWalletRequest : RenameRequest
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public class UpdateCategoryRequest : RenameRequest, IValidatableObject
+public class UpdateCategoryRequest : IValidatableObject
 {
+    [RegularExpression(@"[^\0]+")]
+    public string? Name { get; init; }
+    public bool? HiddenFromCreation { get; init; }
+
     // Omission preserves the old value on rename. Explicit null clears it.
     internal bool HasIcon { get; private set; }
     internal bool HasParent { get; private set; }
@@ -69,6 +73,8 @@ public class UpdateCategoryRequest : RenameRequest, IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if ((this is CreateCategoryRequest || Name is not null) && string.IsNullOrWhiteSpace(Name))
+            yield return new ValidationResult("Enter a name.", ["name"]);
         if (WalletIds is { } ids && (ids.Length == 0 || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Length))
             yield return new ValidationResult("Choose one or more distinct wallets.", ["walletIds"]);
     }

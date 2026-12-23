@@ -144,8 +144,6 @@ public partial class CoreApiTests
         Assert.Equal(2, impact.TransactionCount);
         Assert.Contains(hidden.Id, impact.WalletIds);
         Assert.Contains(cash.Id, impact.WalletIds);
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync($"{Categories}/{other.Id}/merge",
-            new { destinationId = source.Id })).StatusCode);
         foreach (var destinationId in new[] { source.Id, income.Id, limited.Id })
             await AssertFieldErrorAsync(await client.PostAsJsonAsync(path + "/merge", new { destinationId }), "destinationId");
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(path)).StatusCode);

@@ -38,6 +38,7 @@ export class Editor {
   readonly created = signal<Category[]>([]);
   readonly choices = computed(() =>
     categoryTree([...this.created(), ...this.ledger.view().categories], this.direction()).flat()
+      .filter(c => this.original || !c.hiddenFromCreation)
       .filter(c => appliesTo(c, this.walletId()) ||
         (this.original?.categoryId === c.id && this.original.walletId === this.walletId())));
   readonly busy = signal(false);

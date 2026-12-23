@@ -30,10 +30,13 @@ import { categoryTree } from './tree';
       @for (group of groups(); track $index) {
         <section class="card">
           @for (c of group; track c.id) {
-            <button class="row label" [class.child]="c.parentId" [disabled]="!!c.systemKey" (click)="editor.open(c.type, c)">
+            <button class="row label" [class.child]="c.parentId" (click)="editor.open(c.type, c)">
               <app-avatar [category]="c" [small]="!!c.parentId" /><span class="grow">{{ name(c) }}</span>
+              @if (c.hiddenFromCreation) {
+                <span class="sr">{{ t.hiddenCategory }}</span><app-icon name="hidden" class="muted" [size]="18" />
+              }
               @if (c.systemKey) {
-                <span class="sr">{{ t.locked }}</span><app-icon name="lock" class="muted" [size]="18" />
+                <span class="sr">{{ t.systemCategory }}</span><app-icon name="right" class="muted" [size]="18" />
               }
             </button>
           }
@@ -44,9 +47,7 @@ import { categoryTree } from './tree';
   `,
   styles: `
     .segments { margin-block: 8px; }
-    .row:disabled { opacity: 1; }
     .row.child { padding-left: 44px; }
-    .row:disabled:hover { background: transparent; }
   `,
 })
 export class Categories {

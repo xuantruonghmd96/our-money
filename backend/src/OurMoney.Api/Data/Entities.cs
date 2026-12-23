@@ -60,6 +60,13 @@ public sealed class Category : OwnedRow
     public string? DebtDirection { get; init; }
 }
 
+public sealed class UserCategorySetting : OwnedRow
+{
+    public required Guid CategoryId { get; init; }
+    public bool HiddenFromCreation { get; set; }
+    public bool RestrictSystemWallets { get; set; }
+}
+
 public sealed class CategoryWallet : OwnedRow
 {
     public required Guid CategoryId { get; init; }

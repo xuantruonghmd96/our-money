@@ -5,7 +5,7 @@ using OurMoney.Api.Data;
 namespace OurMoney.Api.Core;
 
 public sealed record CategoryResponse(Guid Id, string Type, string? Name, string? SystemKey,
-    string? Icon, Guid? ParentId, Guid[]? WalletIds);
+    string? Icon, Guid? ParentId, Guid[]? WalletIds, bool HiddenFromCreation);
 public sealed record CategoryImpact(int TransactionCount, int ChildCount, Guid[] WalletIds);
 public sealed record CategoryWrite(CategoryResponse? Category = null, string? InvalidField = null, bool Locked = false, bool Missing = false);
 
@@ -13,8 +13,10 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
 {
     private IQueryable<CategoryResponse> Details(IQueryable<Category> categories) =>
         categories.Select(c => new CategoryResponse(c.Id, c.Type, c.Name, c.SystemKey, c.Icon, c.ParentId,
-            c.AppliesToAllWallets ? null : db.CategoryWallets.Where(a => a.CategoryId == c.Id)
-                .OrderBy(a => a.WalletId).Select(a => a.WalletId).ToArray()));
+            c.AppliesToAllWallets && !db.UserCategorySettings.Any(s => s.CategoryId == c.Id && s.RestrictSystemWallets)
+                ? null : db.CategoryWallets.Where(a => a.CategoryId == c.Id)
+                    .OrderBy(a => a.WalletId).Select(a => a.WalletId).ToArray(),
+            db.UserCategorySettings.Any(s => s.CategoryId == c.Id && s.HiddenFromCreation)));
 
     public Task<List<CategoryResponse>> ListAsync(bool includeDebt, CancellationToken ct) =>
         Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories())
@@ -50,7 +52,10 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
         {
             var current = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct);
             if (current is null) return new(Missing: true);
-            if (current.OwnerId is null) return new(Locked: true);
+            if (current.OwnerId is null && (request.Name is not null || request.HasIcon || request.HasParent))
+                return new(Locked: true);
+            if (current.OwnerId is not null && request.Name is null)
+                return new(InvalidField: "name");
             category = current;
         }
 
@@ -70,7 +75,7 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
             if (added.Length != 0 && await db.Wallets.CountAsync(w => added.Contains(w.Id) && !w.IsArchived, ct) != added.Length)
                 return new(InvalidField: "walletIds");
 
-            category.AppliesToAllWallets = request.WalletIds is null;
+            if (category.OwnerId is not null) category.AppliesToAllWallets = request.WalletIds is null;
             foreach (var assignment in existing.Where(a => !selected.Contains(a.WalletId)))
             {
                 assignment.IsDeleted = true;
@@ -88,14 +93,38 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
             }
         }
 
-        category.Name = request.Name.Trim();
-        category.ClientUpdatedAt = now;
-        if (request.HasIcon) category.Icon = request.Icon;
-        if (request.HasParent) category.ParentId = request.ParentId;
+        if (category.OwnerId is not null)
+        {
+            category.Name = request.Name!.Trim();
+            category.ClientUpdatedAt = now;
+            if (request.HasIcon) category.Icon = request.Icon;
+            if (request.HasParent) category.ParentId = request.ParentId;
+        }
+        if (request.HiddenFromCreation.HasValue || (category.OwnerId is null && request.HasWallets))
+            await SaveSettingsAsync(category, request, now, ct);
+
         await db.SaveChangesAsync(ct);
-        var saved = await GetAsync(category.Id, ct);
+        var saved = await Details(db.Categories.Where(c => c.Id == category.Id)).SingleAsync(ct);
         await tx.CommitAsync(ct);
         return new(saved);
+    }
+
+    private async Task SaveSettingsAsync(Category category, UpdateCategoryRequest request, DateTime now, CancellationToken ct)
+    {
+        var settings = await db.UserCategorySettings.SingleOrDefaultAsync(s => s.CategoryId == category.Id, ct);
+        var hidden = request.HiddenFromCreation ?? settings?.HiddenFromCreation ?? false;
+        // Custom categories already store wallet scope on their own private row.
+        var restricted = category.OwnerId is null && (request.HasWallets
+            ? request.WalletIds is not null : settings?.RestrictSystemWallets == true);
+        if (settings is null)
+        {
+            if (!hidden && !restricted) return;
+            settings = new UserCategorySetting { OwnerId = db.OwnerId, CategoryId = category.Id, ClientUpdatedAt = now };
+            db.UserCategorySettings.Add(settings);
+        }
+        settings.HiddenFromCreation = hidden;
+        settings.RestrictSystemWallets = restricted;
+        settings.ClientUpdatedAt = now;
     }
 
     public async Task<CategoryWrite> DeleteAsync(Guid id, CancellationToken ct)
@@ -116,6 +145,12 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
             assignment.IsDeleted = true;
             assignment.ClientUpdatedAt = now;
         }
+        var settings = await db.UserCategorySettings.SingleOrDefaultAsync(s => s.CategoryId == id, ct);
+        if (settings is not null)
+        {
+            settings.IsDeleted = true;
+            settings.ClientUpdatedAt = now;
+        }
         category.IsDeleted = true;
         category.ClientUpdatedAt = now;
         // The context and database both guard against live references.
@@ -129,7 +164,7 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var source = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct);
         if (source is null) return new(Missing: true);
-        if (source.OwnerId is null) return new(Locked: true);
+        if (source.Type == "debt") return new(Locked: true);
         var destination = await GetAsync(destinationId, ct);
         if (destination is null) return new(Missing: true);
         var entries = References(id);

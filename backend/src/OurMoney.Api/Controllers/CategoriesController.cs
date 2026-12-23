@@ -42,6 +42,7 @@ public sealed class CategoriesController(CategoryService categories) : MoneyCont
         {
             ModelState.AddModelError(field, field switch
             {
+                "name" => "Enter a category name.",
                 "parentId" => "Choose a root of the same type without creating a third level.",
                 "walletIds" => "Choose available wallets.",
                 "icon" => "Choose an available icon.",

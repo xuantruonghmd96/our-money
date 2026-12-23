@@ -64,6 +64,8 @@ export const en = {
   amount: 'Amount', invalidAmount: 'Enter a positive amount with the correct number of decimal places.',
   categories: 'Categories', categoryType: 'Type', debt: 'Debt', editCategory: 'Edit category',
   parent: 'Parent category', noParent: 'No parent', applyAll: 'Apply to all wallets',
+  hideFromCreation: 'Hide from transaction creation', hiddenCategory: 'Hidden from new transactions',
+  systemCategory: 'System category', noDestination: 'No other category covers all affected wallets.',
   chooseWallets: 'Select at least one wallet.', deleteCategory: 'Delete category',
   mergeInto: 'Merge into another category', merge: 'Merge', deletedWallet: 'Deleted wallet',
   deleteCategoryWarning: (name: string) => 'Delete “' + name + '”?',

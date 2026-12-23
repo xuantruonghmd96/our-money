@@ -290,7 +290,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: updateCategory
-      summary: Edit a custom category, preserving omitted settings
+      description: Custom categories require a name. System categories accept only walletIds and hiddenFromCreation. Omitted preferences are preserved.
+      summary: Edit a custom category or set personal preferences on a system category
       requestBody:
         required: true
         content:
@@ -330,7 +331,7 @@ paths:
       - $ref: '#/components/parameters/Id'
     post:
       operationId: mergeCategory
-      summary: Move all direct live transactions to a compatible category and keep the source.
+      summary: Move only your direct live income or expense transactions and keep the source category.
       requestBody:
         required: true
         content:
@@ -475,10 +476,10 @@ components:
     UpdateCategoryRequest:
       type: object
       additionalProperties: false
-      required: [name]
       properties:
         name: { $ref: '#/components/schemas/Name' }
         icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
         parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
         walletIds:
           type: array
@@ -531,6 +532,7 @@ components:
       properties:
         name: { $ref: '#/components/schemas/Name' }
         icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
         parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
         walletIds:
           type: array
@@ -542,13 +544,14 @@ components:
         type: { $ref: '#/components/schemas/CategoryType' }
     Category:
       type: object
-      required: [id, type, name, systemKey, icon, parentId, walletIds]
+      required: [id, type, name, systemKey, icon, parentId, walletIds, hiddenFromCreation]
       properties:
         id: { type: string, format: uuid }
         type: { type: string, enum: [income, expense, debt] }
         name: { type: string, nullable: true }
         systemKey: { type: string, nullable: true, description: Translation key for a locked system category. }
         icon: { type: string, nullable: true }
+        hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
         parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
         walletIds:
           type: array
@@ -740,7 +743,7 @@ components:
     Unauthorized:
       description: A valid access token is required.
     LockedCategory:
-      description: A system category cannot be changed.
+      description: System definitions are locked and debt categories cannot be merged.
     NotFound:
       description: The resource or a referenced wallet or category is unavailable.
     Conflict:

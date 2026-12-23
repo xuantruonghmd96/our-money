@@ -6,8 +6,9 @@ export type Currency = string;
 export type CategoryType = "income" | "expense";
 export type Name = string;
 export type UpdateCategoryRequest = {
-  name: Name;
+  name?: Name;
   icon?: string | null;
+  hiddenFromCreation?: boolean;
   parentId?: string | null;
   walletIds?: Array<string> | null;
 };
@@ -43,6 +44,7 @@ export type Wallet = {
 export type CreateCategoryRequest = {
   name: Name;
   icon?: string | null;
+  hiddenFromCreation?: boolean;
   parentId?: string | null;
   walletIds?: Array<string> | null;
   type: CategoryType;
@@ -53,6 +55,7 @@ export type Category = {
   name: string | null;
   systemKey: string | null;
   icon: string | null;
+  hiddenFromCreation: boolean;
   parentId: string | null;
   walletIds: Array<string> | null;
 };
