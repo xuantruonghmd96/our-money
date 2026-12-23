@@ -185,7 +185,7 @@ test('swipe below the last card, including while a period is loading', async ({ 
   } finally {
     pending.resolve();
   }
-  await expect(content).toHaveCSS('animation-name', 'period-enter');
+  await expect(content).toHaveCSS('opacity', '1');
   await expect(panel).toHaveAttribute('data-motion', 'previous');
   await nav.getByRole('link', { name: 'Report' }).tap();
   await expect(page.locator('.ring')).toBeVisible();
@@ -193,8 +193,49 @@ test('swipe below the last card, including while a period is loading', async ({ 
   await swipeBlank(-150);
   await expect(selected).toHaveText(/last month/i);
   await expect(panel).toHaveAttribute('data-motion', 'next');
-  await expect(content).toHaveCSS('animation-name', 'period-enter');
+  await expect(content).toHaveCSS('opacity', '1');
   await expect(nav).toBeInViewport({ ratio: 1 });
+});
+
+test('list and strip track the finger before release and snap back on a short drag', async ({ page }) => {
+  const session = await page.context().newCDPSession(page);
+  const content = page.locator('.period-content');
+  const strip = page.getByRole('tablist');
+  const indicator = page.locator('app-period-tabs .indicator');
+  const selected = page.getByRole('tab', { selected: true });
+  const point = (x: number) => [{ x, y: 410 }];
+
+  for (const screen of ['Transactions', 'Report']) {
+    if (screen === 'Report') await page.getByRole('navigation').getByRole('link', { name: screen }).tap();
+    await expect(selected).toHaveText(/this month/i);
+    const initial = await strip.evaluate(el => el.scrollLeft);
+    const width = (await selected.boundingBox())!.width;
+    const middle = (await selected.boundingBox())!.x + width / 2;
+    const panelWidth = (await content.boundingBox())!.width;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(160) });
+    for (const dx of [100, 150, -80, 30]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(160 + dx) });
+      await expect.poll(async () => Math.round((await content.boundingBox())!.x)).toBe(dx);
+      const scroll = await strip.evaluate(el => el.scrollLeft);
+      expect(Math.abs(initial - scroll - width * dx / panelWidth)).toBeLessThan(2);
+      const marker = (await indicator.boundingBox())!;
+      expect(Math.abs(marker.x + marker.width / 2 - middle)).toBeLessThan(1);
+      expect(await selected.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+      await expect(content).toHaveCSS('opacity', '1');
+      await expect(selected).toHaveText(/this month/i);
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await content.boundingBox())!.x).toBe(0);
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBe(initial);
+    await expect(indicator).toBeVisible();
+    await expect(selected).toHaveText(/this month/i);
+    await strip.hover();
+    await page.mouse.wheel(0, -width);
+    await expect(indicator).toBeHidden();
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeLessThan(initial - width / 2);
+    expect(await selected.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
+    await expect(selected).toHaveText(/this month/i);
+  }
 });
 
 test('reduced motion keeps period navigation, report controls and sheets usable', async ({ page }) => {
@@ -215,6 +256,8 @@ test('reduced motion keeps period navigation, report controls and sheets usable'
 });
 
 test('swiping the content changes one period on Transactions and Report', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
   const swipe = await touchSwipes(page);
   const selected = page.getByRole('tab', { selected: true });
   const summary = page.getByRole('link', { name: /View report/ });
@@ -272,6 +315,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);
   await expect(selected).toHaveText(/last month/i);
+  expect(errors).toEqual([]);
 });
 
 test('future includes tomorrow and distant entries while ordinary balances stop today', async ({ page }, info) => {

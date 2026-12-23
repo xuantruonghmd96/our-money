@@ -73,7 +73,8 @@ app-icon svg { display: block; }
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; }
 app-report #period-panel { padding-top: 8px; }
 .period-content { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.period-content[inert] { visibility: hidden; opacity: 0; }
+#period-panel.dragging .period-content { translate: var(--drag-x) 0; }
+.period-content[inert] { visibility: hidden; }
 /* A slow request can outlast a swipe even when the list is scrolled down. */
 #period-panel [role=status] { grid-area: 1 / 1; position: sticky; top: 0; animation: wait-for-period 150ms step-end; }
 @keyframes wait-for-period { from { visibility: hidden; } }
@@ -86,10 +87,22 @@ app-report #period-panel { padding-top: 8px; }
   #period-panel[data-motion="previous"] { --period-offset: -24px; }
   #period-panel[data-motion="next"] { --period-offset: 24px; }
   #period-panel[data-motion="fade"] { --period-duration: var(--motion-fade); }
-  .period-content[inert] { transition: opacity 120ms ease-out, visibility 120ms; }
-  #period-panel[data-motion] .period-content:not([inert]) {
+  #period-panel:not(.swipe) .period-content[inert] { opacity: 0; transition: opacity 120ms ease-out, visibility 120ms; }
+  #period-panel[data-motion]:not(.swipe) .period-content:not([inert]) {
     animation: period-enter var(--period-duration, var(--motion-slide)) var(--motion-ease);
   }
+  #period-panel.returning .period-content { transition: translate var(--motion-fade) var(--motion-ease); }
+  #period-panel.swipe:not(.scoped) .period-content:not([inert]) {
+    animation: period-slide var(--motion-slide) var(--motion-ease);
+  }
+  @keyframes period-slide { from { transform: translateX(var(--slide-from)); } }
+  @keyframes period-exit { to { transform: translateX(calc(-1 * var(--slide-from))); } }
+  /* Scoped snapshots keep the outgoing list under the navigation and out of the accessibility tree. */
+  #period-panel:active-view-transition :is(.ring, .breakdown) { view-transition-name: none; }
+  #period-panel::view-transition { overflow: clip; }
+  #period-panel::view-transition-group(*) { animation: none; }
+  #period-panel::view-transition-new(*) { animation: period-slide var(--motion-slide) var(--motion-ease); }
+  #period-panel::view-transition-old(*) { animation: period-exit var(--motion-slide) var(--motion-ease); }
   @keyframes tab-enter { from { opacity: 0; transform: translateY(var(--tab-rise)); } }
   @keyframes period-enter { from { opacity: .45; transform: translateX(var(--period-offset, 0)); } }
 
