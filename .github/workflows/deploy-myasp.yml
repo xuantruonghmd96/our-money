@@ -38,5 +38,7 @@ jobs:
           $source = (Resolve-Path -LiteralPath ./release).Path
           $destination = '-dest:contentPath="{0}",computerName="{1}",userName="{2}",password="{3}",authType=Basic,includeAcls=False' -f $env:WEBSITE_NAME, $env:SERVER_COMPUTER_NAME, $env:SERVER_USERNAME, $env:SERVER_PASSWORD
 
-          & $msdeploy '-verb:sync' "-source:contentPath=$source" $destination '-enableRule:AppOffline' '-enableRule:DoNotDeleteRule'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Web Deploy parses a single command line and expects quotes around provider settings.
+          $arguments = '-verb:sync -source:contentPath="{0}" {1} -enableRule:AppOffline -enableRule:DoNotDeleteRule' -f $source, $destination
+          $process = Start-Process -FilePath $msdeploy -ArgumentList $arguments -NoNewWindow -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
