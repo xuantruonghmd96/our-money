@@ -23,7 +23,8 @@ export class Ledger {
     return saved > this.currentMonth() ? 'future' : saved;
   });
   readonly future = computed(() => this.period() === 'future');
-  readonly range = computed(() => tabRange(this.period(), this.today()));
+  // Keep the outgoing list's labels paired with its data during a period change.
+  readonly range = computed(() => ({ period: this.period(), ...tabRange(this.period(), this.today()) }));
   private readonly ranges = toObservable(this.range);
 
   readonly data = rxResource({

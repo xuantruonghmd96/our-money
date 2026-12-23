@@ -39,7 +39,7 @@ test('sign up, record five entries in Leather Wallet, reload and verify reports'
   };
   const capture = async (name: string) => {
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true });
+    await page.screenshot({ animations: 'disabled', path: info.outputPath(name + '.png'), fullPage: true });
   };
 
   await page.goto('/');
@@ -188,17 +188,17 @@ test('small-screen validation, multiple currencies, account isolation and expiry
   await expect(page.locator('app-summary')).toContainText('Excluded currencies USD');
   await expect(page.locator('.balance')).toHaveText('0 ₫');
   await noOverflow();
-  await page.screenshot({ path: info.outputPath('small.png'), fullPage: true });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('small.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.reload();
   await expect(page.locator('.balance')).toHaveText('0 ₫');
   await expect(page.locator('main a.row')).toHaveCount(1);
   await noOverflow();
-  await page.screenshot({ path: info.outputPath('wide.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('wide.png') });
   await page.route('**/api/v1/wallets?*', route => route.fulfill({ status: 401 }));
   await page.reload();
   await expect(page.getByText(/session expired/)).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
-  await page.screenshot({ path: info.outputPath('expired.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('expired.png') });
   expect(errors).toEqual([]);
 });

@@ -44,6 +44,7 @@ describe('period ledger', () => {
     TestBed.tick();
     const stale = reads('2025-12-01', '2026-01-01');
     expect(ledger.loadingPeriod()).toBe(true);
+    expect(ledger.view().range.period).toBe('2026-01');
     ledger.selectPeriod('future');
     TestBed.tick();
     expect(stale.entries.cancelled).toBe(true);
@@ -53,6 +54,7 @@ describe('period ledger', () => {
     expect(ledger.loadingPeriod()).toBe(true);
     latest.report.flush('{"netMinor":-90}');
     expect(ledger.loadingPeriod()).toBe(false);
+    expect(ledger.view().range.period).toBe('future');
     expect(ledger.view().report?.netMinor).toBe(-90n);
     expect(ledger.view().transactions[0].localDate).toBe('2031-11-05');
     expect(ledger.balance()).toBe(810n);

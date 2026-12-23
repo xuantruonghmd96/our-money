@@ -1,5 +1,5 @@
 import { verifyAndSignIn } from './auth';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 test.use({ hasTouch: true, timezoneId: 'Asia/Ho_Chi_Minh' });
@@ -118,16 +118,17 @@ test('browse months without fetching, then select the same period on either scre
   await earlier.tap();
   await expect(page.getByText('No expenses in this report')).toBeVisible();
   expect(reads.sort()).toEqual(['/api/v1/reports:2025-01-01:2025-02-01', '/api/v1/transactions:2025-01-01:2025-02-01']);
-  await page.screenshot({ path: info.outputPath('past-report.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('past-report.png') });
   await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).click();
   await expect(selected).toHaveText('01/2025');
   await expect(page.locator('.balance')).toHaveText('−43,000 ₫');
   await expect(rows).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(earlier).toBeInViewport({ ratio: 0.98 });
-  await page.screenshot({ path: info.outputPath('past-transactions.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('past-transactions.png') });
   await button('Jump to this month').click();
   await expect(rows).toContainText('January groceries');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('data-motion', 'fade');
   await expect(current).toBeInViewport({ ratio: 0.98 });
   await expect(current).toBeFocused();
   reads.length = 0;
@@ -138,13 +139,13 @@ test('browse months without fetching, then select the same period on either scre
   expect(errors).toEqual([]);
 });
 
-test('swiping the content changes one period on Transactions and Report', async ({ page }) => {
+async function touchSwipes(page: Page) {
   // Send real touch sequences so Chrome also handles scrolling, link activation and cancellation.
   const session = await page.context().newCDPSession(page);
-  async function swipe(area: Locator, dx: number, dy = 0) {
+  return async (area: Locator, dx: number, dy = 0, startY?: number) => {
     const box = (await area.boundingBox())!;
     const x = box.x + (box.width - dx) / 2;
-    const y = box.y + box.height / 2;
+    const y = startY ?? box.y + box.height / 2;
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     for (let i = 1; i <= 6; i++) {
       await session.send('Input.dispatchTouchEvent', {
@@ -152,8 +153,112 @@ test('swiping the content changes one period on Transactions and Report', async 
       });
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+}
+
+test('swipe below the last card, including while a period is loading', async ({ page }) => {
+  const swipe = await touchSwipes(page);
+  const panel = page.getByRole('tabpanel');
+  const nav = page.getByRole('navigation');
+  const selected = page.getByRole('tab', { selected: true });
+  const content = panel.locator('.period-content');
+  async function swipeBlank(dx: number) {
+    const y = (await nav.boundingBox())!.y - 48;
+    expect(y).toBeGreaterThan(await content.evaluate(el => el.getBoundingClientRect().bottom));
+    await swipe(panel, dx, 0, y);
   }
 
+  await page.setViewportSize({ width: 320, height: 900 });
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/api/v1/reports?*', async route => {
+    await pending.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await swipeBlank(150);
+    await expect(selected).toHaveText(/last month/i);
+    await expect(panel.getByRole('status')).toBeVisible();
+    await expect(content).toBeHidden();
+    await swipeBlank(150);
+    await expect(selected).toHaveText('11/2025');
+    await expect(panel).toHaveAttribute('aria-busy', 'false');
+  } finally {
+    pending.resolve();
+  }
+  await expect(content).toHaveCSS('opacity', '1');
+  await expect(panel).toHaveAttribute('data-motion', 'previous');
+  await nav.getByRole('link', { name: 'Report' }).tap();
+  await expect(page.locator('.ring')).toBeVisible();
+  await expect(page.locator('app-report')).toHaveCSS('animation-name', 'tab-enter');
+  await swipeBlank(-150);
+  await expect(selected).toHaveText(/last month/i);
+  await expect(panel).toHaveAttribute('data-motion', 'next');
+  await expect(content).toHaveCSS('opacity', '1');
+  await expect(nav).toBeInViewport({ ratio: 1 });
+});
+
+test('list and strip track the finger before release and snap back on a short drag', async ({ page }) => {
+  const session = await page.context().newCDPSession(page);
+  const content = page.locator('.period-content');
+  const strip = page.getByRole('tablist');
+  const indicator = page.locator('app-period-tabs .indicator');
+  const selected = page.getByRole('tab', { selected: true });
+  const point = (x: number) => [{ x, y: 410 }];
+
+  for (const screen of ['Transactions', 'Report']) {
+    if (screen === 'Report') await page.getByRole('navigation').getByRole('link', { name: screen }).tap();
+    await expect(selected).toHaveText(/this month/i);
+    const initial = await strip.evaluate(el => el.scrollLeft);
+    const width = (await selected.boundingBox())!.width;
+    const middle = (await selected.boundingBox())!.x + width / 2;
+    const panelWidth = (await content.boundingBox())!.width;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(160) });
+    for (const dx of [100, 150, -80, 30]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(160 + dx) });
+      await expect.poll(async () => Math.round((await content.boundingBox())!.x)).toBe(dx);
+      const scroll = await strip.evaluate(el => el.scrollLeft);
+      expect(Math.abs(initial - scroll - width * dx / panelWidth)).toBeLessThan(2);
+      const marker = (await indicator.boundingBox())!;
+      expect(Math.abs(marker.x + marker.width / 2 - middle)).toBeLessThan(1);
+      expect(await selected.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+      await expect(content).toHaveCSS('opacity', '1');
+      await expect(selected).toHaveText(/this month/i);
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await content.boundingBox())!.x).toBe(0);
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBe(initial);
+    await expect(indicator).toBeVisible();
+    await expect(selected).toHaveText(/this month/i);
+    await strip.hover();
+    await page.mouse.wheel(0, -width);
+    await expect(indicator).toBeHidden();
+    await expect.poll(() => strip.evaluate(el => el.scrollLeft)).toBeLessThan(initial - width / 2);
+    expect(await selected.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
+    await expect(selected).toHaveText(/this month/i);
+  }
+});
+
+test('reduced motion keeps period navigation, report controls and sheets usable', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Choose wallet' }).tap();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveCSS('transition-duration', '0s');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('navigation').getByRole('link', { name: 'Report' }).tap();
+  await expect(page.locator('app-report')).toHaveCSS('animation-name', 'none');
+  await page.getByRole('tab', { name: /last month/i }).tap();
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.period-content')).toHaveCSS('animation-name', 'none');
+  await page.getByRole('button', { name: 'Income' }).tap();
+  await expect(page.getByText('No income in this report')).toBeVisible();
+  await expect(page.locator('.ring')).toHaveCSS('view-transition-name', 'none');
+});
+
+test('swiping the content changes one period on Transactions and Report', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const swipe = await touchSwipes(page);
   const selected = page.getByRole('tab', { selected: true });
   const summary = page.getByRole('link', { name: /View report/ });
   const row = page.locator('main a.row');
@@ -210,6 +315,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);
   await expect(selected).toHaveText(/last month/i);
+  expect(errors).toEqual([]);
 });
 
 test('future includes tomorrow and distant entries while ordinary balances stop today', async ({ page }, info) => {
@@ -248,7 +354,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(balance).toHaveText('−60,000 ₫');
   await expect(rows).toHaveCount(2);
   await expect(page.locator('app-summary')).toContainText('20,000');
-  await page.screenshot({ path: info.outputPath('future.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('future.png') });
   await page.getByRole('link', { name: /View report/ }).click();
   await expect(page.locator('.ring')).toHaveText('20,000');
   await tab(/this month/i).click();

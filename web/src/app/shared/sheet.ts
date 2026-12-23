@@ -6,7 +6,7 @@ import { Icon } from './icon';
   selector: 'app-sheet',
   imports: [Icon],
   template: `
-    <dialog #dialog [attr.aria-label]="title()" (pointerdown)="dismiss($event)">
+    <dialog #dialog [attr.aria-label]="title()" (pointerdown)="dismiss($event)" (cancel)="$event.preventDefault(); close()">
       <section>
         <header class="top">
           <h2>{{ title() }}</h2>
@@ -21,6 +21,20 @@ import { Icon } from './icon';
       background: var(--surface); color: var(--text); border-radius: 20px 20px 0 0; margin: auto auto 0; }
     :host-context([data-theme=image]) dialog { background: var(--scrim), var(--dialog-base); }
     dialog::backdrop { background: color-mix(in srgb, var(--text) 33%, transparent); }
+    @media (prefers-reduced-motion: no-preference) {
+      dialog, dialog::backdrop {
+        opacity: 0;
+        transition: opacity var(--motion-slide) var(--motion-ease), transform var(--motion-slide) var(--motion-ease),
+          display var(--motion-slide) allow-discrete, overlay var(--motion-slide) allow-discrete;
+      }
+      dialog { transform: translateY(32px); }
+      dialog[open], dialog[open]::backdrop { opacity: 1; }
+      dialog[open] { transform: none; }
+      @starting-style {
+        dialog[open], dialog[open]::backdrop { opacity: 0; }
+        dialog[open] { transform: translateY(32px); }
+      }
+    }
     section { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
     header { position: sticky; top: 0; z-index: 1; padding-left: 20px; border-bottom: 1px solid var(--divider); }
     @media (min-width: 540px) { dialog { margin: auto; border-radius: 20px; } }
@@ -31,8 +45,21 @@ export class Sheet {
   readonly closeLabel = en.close;
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  open() { this.dialog().nativeElement.showModal(); }
-  close() { this.dialog().nativeElement.close(); }
+  open() {
+    const dialog = this.dialog().nativeElement;
+    dialog.inert = false;
+    dialog.removeAttribute('aria-hidden');
+    dialog.showModal();
+  }
+
+  close() {
+    const dialog = this.dialog().nativeElement;
+    dialog.close();
+    // The exit transition keeps the closed sheet painted briefly after focus returns.
+    dialog.inert = true;
+    dialog.setAttribute('aria-hidden', 'true');
+  }
+
   dismiss(event: PointerEvent) {
     if (event.target === this.dialog().nativeElement) this.close();
   }

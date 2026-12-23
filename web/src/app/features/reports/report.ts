@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CategoryType } from '../../core/api/client';
 import { Ledger } from '../../core/ledger';
@@ -25,11 +25,28 @@ import { Summary } from '../../shared/summary';
   `,
 })
 export class Report {
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly directions: CategoryType[] = ['expense', 'income'];
   readonly t = en;
   readonly ledger = inject(Ledger);
   readonly money = money;
   readonly name = categoryName;
   readonly type = signal<CategoryType>('expense');
+
+  selectType(direction: CategoryType) {
+    if (this.type() === direction) return;
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.type.set(direction);
+      return;
+    }
+    document.startViewTransition(() => {
+      if (this.destroyRef.destroyed) return;
+      this.type.set(direction);
+      this.changeDetector.detectChanges();
+    });
+  }
+
   readonly chart = computed(() => {
     const { report, categoryById } = this.ledger.view();
     if (!report) return null;

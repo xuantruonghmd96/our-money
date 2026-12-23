@@ -3,6 +3,12 @@
 [role=tablist] { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: 28px;
   overflow: auto hidden; overscroll-behavior-x: contain;
   scrollbar-width: none; scroll-snap-type: x proximity; }
+/* Keep the marker in the stationary frame as labels scroll underneath it. */
+[role=tablist].tracking { scroll-snap-type: none; }
+.indicator { display: none; }
+.tracking + .indicator { display: block; position: absolute; inset: auto 0 0; margin-inline: auto;
+  width: calc((100% - 56px) / 3 * .56); pointer-events: none; }
+.tracking [role=tab][aria-selected=true]::after { content: none; }
 /* One shared row grows to fit the tallest label without changing the three equal slots. */
 [role=tablist]::before, [role=tab] { grid-area: 1 / 1; }
 /* Leave one slot at each end so even the first and last months can be centered. */
@@ -12,7 +18,13 @@
   text-transform: uppercase; letter-spacing: .4px; line-height: 1.2; font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; }
 [role=tab][aria-selected=true] { color: var(--text); }
-[role=tab][aria-selected=true]::after { content: ''; position: absolute; inset: auto 22% 0; height: 3px;
+@media (prefers-reduced-motion: no-preference) {
+  [role=tablist]:not(.swipe) [role=tab] { transition: color var(--motion-fade) var(--motion-ease); }
+  [role=tablist]:not(.swipe) [aria-selected=true]::after { animation: select-tab var(--motion-fade) var(--motion-ease); }
+  @keyframes select-tab { from { opacity: 0; transform: scaleX(.65); } }
+}
+[role=tab][aria-selected=true]::after { content: ''; position: absolute; inset: auto 22% 0; }
+.indicator, [role=tab][aria-selected=true]::after { height: 3px;
   border-radius: 3px 3px 0 0; background: var(--accent); }
 .jump { position: absolute; right: 4px; bottom: -8px; width: 44px; height: 44px; display: grid;
   place-items: center; border-radius: 50%; background: var(--text); color: var(--surface);
@@ -24,7 +36,8 @@
 }
 /* Keep the same total gutter so showing the jump button never changes the scroll offset. */
 @container periods (width < calc(176px + 21ch)) {
-  [role=tablist]:has(+ .jump) { margin-inline: 8px 48px; }
+  [role=tablist] { margin-inline: 8px 48px; }
+  .tracking + .indicator { translate: -20px 0; }
 }
 @container periods (width < calc(56px + 20ch)) {
   [role=tab] { text-transform: none; letter-spacing: normal; }
