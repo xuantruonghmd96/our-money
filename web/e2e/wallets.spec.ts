@@ -29,7 +29,7 @@ test('credit, icon packs, archive, unarchive and delete', async ({ page }, info)
   await page.getByRole('textbox', { name: 'Credit limit' }).fill('10000000');
   await page.getByRole('textbox', { name: 'Amount owed now' }).fill('2300000');
   await page.getByRole('textbox', { name: 'Amount owed now' }).blur();
-  await page.screenshot({ path: info.outputPath('credit.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('credit.png') });
   await button('Choose icon').click();
   const picker = page.getByRole('dialog', { name: 'Choose icon' });
   const images = picker.locator('img');
@@ -55,7 +55,7 @@ test('credit, icon packs, archive, unarchive and delete', async ({ page }, info)
   await search.fill('Camping');
   await expect(button('Camping')).toBeDisabled();
   await expect(page.getByText('Locked')).toBeVisible();
-  await page.screenshot({ path: info.outputPath('locked.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('locked.png') });
   await search.fill('MoMo');
   await button('MoMo').click();
   await button('Save').click();
@@ -63,13 +63,13 @@ test('credit, icon packs, archive, unarchive and delete', async ({ page }, info)
   await page.reload();
   await expect(page.locator('.balance')).toHaveText('−2,300,000 ₫');
   await expect(page.locator('main img')).toHaveAttribute('src', '/icons/971025.png');
-  await page.screenshot({ path: info.outputPath('wallets.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('wallets.png') });
   await button('Edit wallet').click();
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Wallet name' }).fill('Card');
   await page.getByRole('textbox', { name: 'Credit limit' }).fill('1000000');
   await page.getByRole('switch').check();
-  await page.screenshot({ path: info.outputPath('edit.png') });
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('edit.png') });
   await button('Save').click();
   await expect(page.getByText('Archived wallets', { exact: false })).toBeVisible();
   await page.getByRole('link', { name: 'Transactions', exact: true }).click();
@@ -119,13 +119,13 @@ test('operator can grant and revoke the travel pack while preserving a saved ico
     const dialog = page.getByRole('dialog');
     await expect(button('Save')).toBeInViewport();
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: info.outputPath('regular-' + theme + '.png') });
+    await page.screenshot({ animations: 'disabled', path: info.outputPath('regular-' + theme + '.png') });
     await button('Choose icon').click();
     const picker = page.getByRole('dialog', { name: 'Choose icon' });
     const basic = picker.locator('details').first().locator('img');
     await expect(basic).toHaveCount(11);
     await basic.evaluateAll(images => Promise.all(images.map(i => (i as HTMLImageElement).decode())));
-    await picker.screenshot({ path: info.outputPath('icons-' + theme + '.png') });
+    await picker.screenshot({ animations: 'disabled', path: info.outputPath('icons-' + theme + '.png') });
     await picker.getByRole('button', { name: 'Close' }).click();
   }
   await button('Choose icon').click();

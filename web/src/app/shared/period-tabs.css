@@ -12,6 +12,11 @@
   text-transform: uppercase; letter-spacing: .4px; line-height: 1.2; font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; }
 [role=tab][aria-selected=true] { color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  [role=tab] { transition: color var(--motion-fade) var(--motion-ease); }
+  [role=tab][aria-selected=true]::after { animation: select-tab var(--motion-fade) var(--motion-ease); }
+  @keyframes select-tab { from { opacity: 0; transform: scaleX(.65); } }
+}
 [role=tab][aria-selected=true]::after { content: ''; position: absolute; inset: auto 22% 0; height: 3px;
   border-radius: 3px 3px 0 0; background: var(--accent); }
 .jump { position: absolute; right: 4px; bottom: -8px; width: 44px; height: 44px; display: grid;

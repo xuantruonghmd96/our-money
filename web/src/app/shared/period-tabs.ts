@@ -1,5 +1,5 @@
 import {
-  Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, viewChild,
+  Component, ElementRef, Injector, afterNextRender, afterRenderEffect, computed, inject, linkedSignal, signal, viewChild,
 } from '@angular/core';
 import { Ledger } from '../core/ledger';
 import { monthIndex, monthKey } from './dates';
@@ -21,6 +21,7 @@ export class PeriodTabs {
   readonly current = computed(() => monthIndex(this.ledger.currentMonth()));
   readonly selected = computed(() => this.ledger.future() ? this.current() + 1 : monthIndex(this.ledger.period()));
   readonly center = linkedSignal(this.selected);
+  readonly motion = signal<'previous' | 'next' | 'fade' | null>(null);
 
   private key(index: number) {
     return index === this.current() + 1 ? 'future' : monthKey(index);
@@ -72,14 +73,15 @@ export class PeriodTabs {
     strip.scrollLeft += distance;
   }
 
-  select(index: number) {
+  select(index: number, jump = false) {
     if (index < 0 || index > this.current() + 1) return;
-    if (index === this.selected()) this.centerOn(index);
-    else this.ledger.selectPeriod(this.key(index));
+    if (index === this.selected()) return this.centerOn(index);
+    this.motion.set(jump ? 'fade' : index < this.selected() ? 'previous' : 'next');
+    this.ledger.selectPeriod(this.key(index));
   }
 
   jumpToCurrent() {
-    this.select(this.current());
+    this.select(this.current(), true);
     this.focusTab(this.current());
   }
 

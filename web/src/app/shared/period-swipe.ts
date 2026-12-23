@@ -7,6 +7,7 @@ import type { PeriodTabs } from './period-tabs';
     '(pointerdown)': 'start($event)',
     '(pointerup)': 'finish($event)',
     '(pointercancel)': 'origin = undefined',
+    '[attr.data-motion]': 'appPeriodSwipe().motion()',
   },
 })
 export class PeriodSwipe {

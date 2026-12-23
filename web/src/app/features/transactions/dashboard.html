@@ -1,5 +1,5 @@
 @let view = ledger.view();
-<main>
+<main class="period-page">
   <h1 class="sr">{{ t.transactions }}</h1>
   <header class="card">
     <div class="toolbar">
@@ -37,7 +37,8 @@
     [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
     @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
-    } @else {
+    }
+    <div class="period-content" [inert]="ledger.loadingPeriod()">
       @if (view.report; as report) {
         <a routerLink="/report" class="report card"><app-summary [report]="report" [link]="true" /></a>
       }
@@ -78,11 +79,12 @@
             }
           </section>
         } @empty {
+          @let current = view.range.period === ledger.currentMonth();
           <section class="empty">
             <span class="emblem"><app-icon [name]="filter() ? 'search' : 'list'" [size]="28" /></span>
-            <h2>{{ filter() ? t.noMatches : ledger.future() ? t.emptyFuture : ledger.period() === ledger.currentMonth() ? t.empty : t.emptyMonth }}</h2>
+            <h2>{{ filter() ? t.noMatches : view.range.period === 'future' ? t.emptyFuture : current ? t.empty : t.emptyMonth }}</h2>
             @if (!filter()) {
-              @if (ledger.period() === ledger.currentMonth()) { <p>{{ t.emptyHelp }}</p> }
+              @if (current) { <p>{{ t.emptyHelp }}</p> }
               @if (view.activeWallets.length) {
                 <a class="link" routerLink="/transactions/new">{{ t.addTransaction }}</a>
               } @else {
@@ -92,7 +94,7 @@
           </section>
         }
       }
-    }
+    </div>
   </div>
 </main>
 <app-sheet #picker [title]="t.changeWallet">
