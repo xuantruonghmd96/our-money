@@ -1,0 +1,42 @@
+name: Deploy API to myASP.NET
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: windows-2025-vs2026
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+
+      - name: Publish API
+        run: dotnet publish backend/src/OurMoney.Api/OurMoney.Api.csproj -c Release -p:RestoreLockedMode=true -o release
+
+      - name: Deploy to site1
+        shell: pwsh
+        env:
+          WEBSITE_NAME: ${{ secrets.WEBSITE_NAME }}
+          SERVER_COMPUTER_NAME: ${{ secrets.SERVER_COMPUTER_NAME }}
+          SERVER_USERNAME: ${{ secrets.SERVER_USERNAME }}
+          SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
+        run: |
+          $msdeploy = @(
+            "$env:ProgramFiles\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+            "$env:ProgramFiles\IIS\Microsoft Web Deploy V4\msdeploy.exe"
+            "${env:ProgramFiles(x86)}\IIS\Microsoft Web Deploy V3\msdeploy.exe"
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $msdeploy) { throw "msdeploy.exe was not found on the runner." }
+
+          $source = (Resolve-Path -LiteralPath ./release).Path
+          $destination = '-dest:contentPath="{0}",computerName="{1}",userName="{2}",password="{3}",authType=Basic,includeAcls=False' -f $env:WEBSITE_NAME, $env:SERVER_COMPUTER_NAME, $env:SERVER_USERNAME, $env:SERVER_PASSWORD
+
+          & $msdeploy '-verb:sync' "-source:contentPath=$source" $destination '-enableRule:AppOffline' '-enableRule:DoNotDeleteRule'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
