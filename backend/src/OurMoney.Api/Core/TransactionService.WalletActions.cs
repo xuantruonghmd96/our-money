@@ -49,7 +49,8 @@ public sealed partial class TransactionService
         SetReportFlag(incoming, request.IncludeInReports, false);
         SetReportFlag(outgoing, request.IncludeInReports, false);
         if (request.FeeMinor is long fee)
-            Add(from.Id, ids["expense.other"], fee, request, $"Transfer fee from {from.Name} to {to.Name}");
+            outgoing.TransferFeeId = Add(from.Id, ids["expense.other"], fee, request,
+                $"Transfer fee from {from.Name} to {to.Name}").Id;
 
         await db.SaveChangesAsync(ct);
         var result = await GetAsync(outgoing.Id, ct);

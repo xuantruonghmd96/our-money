@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { verifyAndSignIn } from './auth';
 
-test('debt, report choices, adjustments and a cross-currency transfer with an independent fee', async ({ page }, info) => {
+test('debt, report choices, adjustments and a cross-currency transfer with a linked fee', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const link = (name: string) => page.getByRole('link', { name, exact: true });
   const input = (name: string) => page.getByRole('textbox', { name, exact: true });
@@ -93,11 +93,40 @@ test('debt, report choices, adjustments and a cross-currency transfer with an in
   await expect(page.locator('.balance')).toHaveText('2.00 USD');
   await page.getByText(/· Transfer from Leather Wallet/).click();
   await button('Delete transaction').click();
-  await button('Delete both transactions').click();
+  const confirmation = page.getByRole('dialog');
+  await expect(confirmation).toContainText('3 transactions');
+  await expect(confirmation).toContainText('Transfer fee · Leather Wallet · 700 ₫');
+  await button('Delete transfer and fee').click();
   await expect(page.locator('.balance')).toHaveText('0.00 USD');
   await link('Wallets').click();
   await page.getByRole('button', { name: /Leather Wallet/ }).click();
   await page.reload();
-  await expect(page.locator('.balance')).toHaveText('−1,700 ₫');
+  await expect(page.locator('.balance')).toHaveText('−1,000 ₫');
+  await expect(page.getByText(/Transfer fee from Leather Wallet to Bank/)).toHaveCount(0);
+
+  // Delete the sender first. The last side and fee now belong to different wallets.
+  await button('More options').click();
+  await link('Transfer money').click();
+  await input('Amount').fill('25000');
+  await input('Received amount').fill('1.00');
+  await page.getByRole('checkbox', { name: 'Add transfer fee' }).check();
+  await input('Transfer fee').fill('500');
+  await button('Save').click();
+  await page.getByText(/· Transfer to Bank/).click();
+  await button('Delete transaction').click();
+  await button('Delete this transaction only').click();
+  await expect(page.locator('.balance')).toHaveText('−1,500 ₫');
   await expect(page.getByText(/Transfer fee from Leather Wallet to Bank/)).toBeVisible();
+  await link('Wallets').click();
+  await page.getByRole('button', { name: /Bank Regular/ }).click();
+  await page.getByText(/· Transfer from Leather Wallet/).click();
+  await button('Delete transaction').click();
+  await expect(confirmation).toContainText('2 transactions');
+  await expect(confirmation).toContainText('Transfer fee · Leather Wallet · 500 ₫');
+  await expect(button('Delete this transaction only')).toHaveCount(0);
+  await button('Delete transaction and fee').click();
+  await expect(page.locator('.balance')).toHaveText('0.00 USD');
+  await link('Wallets').click();
+  await page.getByRole('button', { name: /Leather Wallet/ }).click();
+  await expect(page.locator('.balance')).toHaveText('−1,000 ₫');
 });

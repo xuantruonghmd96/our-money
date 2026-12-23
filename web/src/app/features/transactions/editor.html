@@ -170,14 +170,17 @@
     } @empty { <p class="row muted">{{ t.noParticipants }}</p> }
   }
 </app-sheet>
-<app-sheet #confirm [title]="deleting() ? t.confirmDelete : t.pairPrompt">
+<app-sheet #confirm [title]="deleting() ? (feeWallet() ? t.confirmTransferDelete : t.confirmDelete) : t.pairPrompt">
   @if (original && impact(); as preview) {
     <div class="stack">
       <p>{{ t.entryCount(preview.transactionCount) }} · {{ ledger.view().walletById.get(original!.walletId)?.name }} · {{ originalAmount }}
         @if (pairedWallet(); as pair) { · {{ pair.name }} · {{ money(preview.pairedAmountMinor!, pair.currency, true) }} }
       </p>
+      @if (feeWallet(); as fee) {
+        <p>{{ t.transferFee }} · {{ fee.name }} · {{ money(preview.feeMinor!, fee.currency, true) }}</p>
+      }
       @if (pairedWallet(); as pair) {
-        @if (deleting()) { <p>{{ t.pairPrompt }}</p> }
+        @if (deleting()) { <p>{{ feeWallet() ? t.keepFeeOnPartial : t.pairPrompt }}</p> }
         @if (!deleting() && pair.currency !== original!.currency) {
           <label class="field">{{ t.pairedAmount }} · {{ pair.currency }}
             <input class="control" inputmode="decimal" [formControl]="pairedAmount" />
@@ -185,11 +188,11 @@
           @if (pairedAmount.invalid) { <p class="error" role="alert">{{ t.invalidAmount }}</p> }
         }
         <button class="primary" [class.danger]="deleting()" (click)="deleting() ? remove(true) : save(true)">
-          {{ deleting() ? t.bothDelete : t.both }}
+          {{ deleting() ? (feeWallet() ? t.deleteTransferFee : t.bothDelete) : t.both }}
         </button>
         <button class="link" (click)="deleting() ? remove(false) : save(false)">{{ deleting() ? t.deleteOnly : t.thisOnly }}</button>
       } @else {
-        <button class="primary danger" (click)="remove()">{{ t.delete }}</button>
+        <button class="primary danger" (click)="remove()">{{ feeWallet() ? t.deleteRemainingFee : t.delete }}</button>
       }
       <button class="link" (click)="confirm.close()">{{ t.cancel }}</button>
     </div>

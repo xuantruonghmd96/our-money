@@ -37,7 +37,11 @@ export class Editor {
   readonly manual = !this.transfer && !this.adjust;
   readonly deleting = signal(false);
   readonly impact = signal<TransactionImpact | null>(null);
-  readonly pairedWallet = computed(() => this.ledger.view().walletById.get(this.impact()?.walletIds[1] ?? ''));
+  readonly pairedWallet = computed(() => {
+    const impact = this.impact();
+    return impact && impact.pairedAmountMinor !== null ? this.ledger.view().walletById.get(impact.walletIds[1]) : undefined;
+  });
+  readonly feeWallet = computed(() => this.ledger.view().walletById.get(this.impact()?.feeWalletId ?? ''));
   readonly pairedAmount = this.fb.control('');
   readonly participant = signal<ParticipantChoice | null | undefined>(undefined);
   readonly people = signal<ParticipantChoice[]>([]);
@@ -184,8 +188,9 @@ export class Editor {
     this.busy.set(true);
     this.error.set('');
     try {
-      const impact = await firstValueFrom(this.api.getTransactionImpact(this.id));
-      if (this.original?.pairedTransactionId && (impact.transactionCount !== 2 || !this.ledger.view().walletById.has(impact.walletIds[1]))) {
+      const impact = await firstValueFrom(this.api.getTransactionImpact(this.id, { deleting }));
+      if (!!this.original?.pairedTransactionId !== (impact.pairedAmountMinor !== null) ||
+          impact.walletIds.some(id => !this.ledger.view().walletById.has(id))) {
         this.error.set(en.pairChanged);
         return;
       }

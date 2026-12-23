@@ -393,6 +393,11 @@ paths:
     get:
       operationId: getTransactionImpact
       summary: Preview changes to this transaction and its visible counterpart
+      parameters:
+        - in: query
+          name: deleting
+          description: Include the linked fee when deleting the full transfer or its last side.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: Counts and wallets for confirmation.
@@ -457,6 +462,7 @@ paths:
     delete:
       operationId: deleteTransaction
       summary: Soft-delete a transaction
+      description: Deleting both sides or the last side also soft-deletes the linked transfer fee. Deleting only one of two live sides keeps the fee.
       parameters:
         - in: query
           name: applyToPair
@@ -653,7 +659,7 @@ components:
         toWalletId: { type: string, format: uuid }
         amountMinor: { type: integer, format: int64, minimum: 1 }
         receivedAmountMinor: { type: integer, format: int64, minimum: 1, description: Required across currencies. Otherwise equal to amountMinor. }
-        feeMinor: { type: integer, format: int64, minimum: 1, description: Separate expense on the source wallet. }
+        feeMinor: { type: integer, format: int64, minimum: 1, description: Linked expense on the source wallet. }
         occurredAt: { type: string, format: date-time }
         localDate: { type: string, format: date }
         note: { type: string, nullable: true, description: Optional outgoing note. }
@@ -666,10 +672,16 @@ components:
         name: { type: string }
     TransactionImpact:
       type: object
-      required: [transactionCount, walletIds, pairedAmountMinor]
+      required: [transactionCount, walletIds, pairedAmountMinor, feeWalletId, feeMinor]
       properties:
         transactionCount: { type: integer, minimum: 1 }
-        walletIds: { type: array, items: { type: string, format: uuid }, description: Selected wallet first, then the paired wallet if present. }
+        walletIds:
+          type: array
+          items: { type: string, format: uuid }
+          uniqueItems: true
+          description: Selected wallet first, then the paired wallet if present and any distinct fee wallet.
+        feeWalletId: { type: string, format: uuid, nullable: true }
+        feeMinor: { type: integer, format: int64, nullable: true, description: Live fee included in the full deletion only. }
         pairedAmountMinor: { type: integer, nullable: true }
     TransactionRequest:
       type: object

@@ -118,8 +118,10 @@ public partial class CoreApiTests
         Assert.Equal(250, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
     }
 
-    [Fact]
-    public async Task SameCurrencyPairRequiresChoiceFromEitherSideAndFeeIsIndependent()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeletingBothSidesAlsoDeletesFeeButEditsLeaveItAlone(bool fromSender)
     {
         using var client = await SignInAsync();
         using var other = await SignInAsync();
@@ -162,12 +164,98 @@ public partial class CoreApiTests
         Assert.Equal(outgoing.Note, revised.Note);
         (await client.PutAsJsonAsync(receive, edit with { includeInReports = false, applyToPair = false })).EnsureSuccessStatusCode();
         Assert.True((await client.GetFromJsonAsync<TransactionResponse>(send))!.IncludeInReports);
-        (await client.DeleteAsync(receive + "?applyToPair=true")).EnsureSuccessStatusCode();
-        var fee = Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!);
+        var fee = Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!,
+            t => t.Id != outgoing.Id && t.Id != incoming.Id);
+        Assert.True(fee.IncludeInReports);
+        Assert.Equal(7, fee.AmountMinor);
         Assert.Equal("Transfer fee from Cash to Bank", fee.Note);
         Assert.Equal((await SystemCategoryAsync(client, "expense.other")).Id, fee.CategoryId);
+        var target = fromSender ? send : receive;
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync(target + "?applyToPair=true")).StatusCode);
+        var deletion = (await client.GetFromJsonAsync<TransactionImpact>(target + "/impact?deleting=true"))!;
+        Assert.Null(impact.FeeMinor);
+        Assert.Equal(3, deletion.TransactionCount);
+        Assert.Equal(7, deletion.FeeMinor);
+        Assert.Equal(cash.Id, deletion.FeeWalletId);
+        Assert.Equal(2, deletion.WalletIds.Length);
+        (await client.DeleteAsync(target + "?applyToPair=true")).EnsureSuccessStatusCode();
+        Assert.Empty((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!);
+        Assert.Equal(0, (await GetWalletAsync(client, cash.Id)).BalanceMinor);
+        Assert.Equal(0, (await GetWalletAsync(client, bank.Id)).BalanceMinor);
+        Assert.Equal(0, (await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&currency=VND"))!.OutflowMinor);
+        await using var db = api.OpenDatabase();
+        var deleted = await db.Transactions.IgnoreQueryFilters().SingleAsync(t => t.Id == fee.Id);
+        Assert.True(deleted.IsDeleted);
+        Assert.Equal(fee.AmountMinor, deleted.AmountMinor);
+        Assert.Equal(fee.Note, deleted.Note);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyTheLastSideRemovesItsLinkedFee(bool senderFirst)
+    {
+        using var client = await SignInAsync();
+        var cash = await CreateWalletAsync(client);
+        var bank = await CreateWalletAsync(client, name: "Bank");
+        var request = new { fromWalletId = cash.Id, toWalletId = bank.Id, amountMinor = 200, feeMinor = 7, occurredAt = Instant, localDate = Day };
+        var outgoing = await CreateAsync<TransactionResponse>(client, Transfers, request);
+        var send = $"{Transactions}/{outgoing.Id}";
+        var receive = $"{Transactions}/{outgoing.PairedTransactionId}";
+        var fee = Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!, t => t.AmountMinor == 7);
+        // A pre-existing, unlinked expense can look identical to an automatically generated fee.
+        var unrelated = await CreateAsync<TransactionResponse>(client, Transactions, new
+        {
+            fee.WalletId,
+            fee.CategoryId,
+            fee.AmountMinor,
+            fee.Note,
+            fee.OccurredAt,
+            fee.LocalDate
+        });
+
+        var first = senderFirst ? send : receive;
+        var last = senderFirst ? receive : send;
+        (await client.DeleteAsync(first + "?applyToPair=false")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"{Transactions}/{fee.Id}")).StatusCode);
+        Assert.Equal(senderFirst ? -14 : -214, (await GetWalletAsync(client, cash.Id)).BalanceMinor);
+        var preview = (await client.GetFromJsonAsync<TransactionImpact>(last + "/impact?deleting=true"))!;
+        Assert.Equal(2, preview.TransactionCount);
+        Assert.Null(preview.PairedAmountMinor);
+        Assert.Equal(7, preview.FeeMinor);
+        Assert.Equal(cash.Id, preview.FeeWalletId);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(last + "?applyToPair=false")).StatusCode);
+        Assert.Equal(senderFirst ? new[] { bank.Id, cash.Id } : new[] { cash.Id }, preview.WalletIds);
+        (await client.DeleteAsync(last)).EnsureSuccessStatusCode();
+        Assert.Equal(unrelated.Id, Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!).Id);
         Assert.Equal(-7, (await GetWalletAsync(client, cash.Id)).BalanceMinor);
         Assert.Equal(0, (await GetWalletAsync(client, bank.Id)).BalanceMinor);
+    }
+
+    [Fact]
+    public async Task PreviouslyDeletedFeeDoesNotBlockTransferDeletion()
+    {
+        using var client = await SignInAsync();
+        var cash = await CreateWalletAsync(client);
+        var bank = await CreateWalletAsync(client, name: "Bank");
+        var outgoing = await CreateAsync<TransactionResponse>(client, Transfers, new
+        {
+            fromWalletId = cash.Id,
+            toWalletId = bank.Id,
+            amountMinor = 200,
+            feeMinor = 7,
+            occurredAt = Instant,
+            localDate = Day
+        });
+        var fee = Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!, t => t.AmountMinor == 7);
+        (await client.DeleteAsync($"{Transactions}/{fee.Id}")).EnsureSuccessStatusCode();
+        var target = $"{Transactions}/{outgoing.Id}";
+        var preview = (await client.GetFromJsonAsync<TransactionImpact>(target + "/impact?deleting=true"))!;
+        Assert.Equal(2, preview.TransactionCount);
+        Assert.Null(preview.FeeMinor);
+        Assert.Equal(-200, (await GetWalletAsync(client, cash.Id)).BalanceMinor);
+        (await client.DeleteAsync(target + "?applyToPair=true")).EnsureSuccessStatusCode();
+        Assert.Empty((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!);
     }
 
     [Fact]
@@ -259,7 +347,7 @@ public partial class CoreApiTests
         (await client.DeleteAsync(bankUrl)).EnsureSuccessStatusCode();
         var url = $"{Transactions}/{outgoing.Id}";
         Assert.Null((await client.GetFromJsonAsync<TransactionResponse>(url))!.PairedTransactionId);
-        var impact = (await client.GetFromJsonAsync<TransactionImpact>(url + "/impact"))!;
+        var impact = (await client.GetFromJsonAsync<TransactionImpact>(url + "/impact?deleting=true"))!;
         Assert.Equal(1, impact.TransactionCount);
         Assert.Equal(cash.Id, Assert.Single(impact.WalletIds));
         Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(url + "?applyToPair=true")).StatusCode);

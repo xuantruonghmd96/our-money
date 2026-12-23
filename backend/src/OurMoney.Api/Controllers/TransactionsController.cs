@@ -18,8 +18,8 @@ public sealed class TransactionsController(TransactionService transactions) : Mo
     public Task<List<ParticipantChoice>> Participants(CancellationToken ct) => transactions.ParticipantsAsync(ct);
 
     [HttpGet("{id:guid}/impact")]
-    public async Task<ActionResult<TransactionImpact>> Impact(Guid id, CancellationToken ct) =>
-        await transactions.ImpactAsync(id, ct) is { } impact ? Ok(impact) : NotFound();
+    public async Task<ActionResult<TransactionImpact>> Impact(Guid id, [FromQuery] bool deleting, CancellationToken ct) =>
+        await transactions.ImpactAsync(id, deleting, ct) is { } impact ? Ok(impact) : NotFound();
 
     [HttpPost("/api/v1/transfers")]
     public async Task<IActionResult> Transfer(TransferRequest request, CancellationToken ct) =>

@@ -90,6 +90,8 @@ export type ParticipantChoice = {
 export type TransactionImpact = {
   transactionCount: number;
   walletIds: Array<string>;
+  feeWalletId: string | null;
+  feeMinor: bigint | null;
   pairedAmountMinor: bigint | null;
 };
 export type TransactionRequest = {
@@ -298,8 +300,8 @@ export class ApiClient {
     return this.transport.request<Array<ParticipantChoice>>('GET', `/api/v1/transactions/participants`, {});
   }
 
-  getTransactionImpact(id: string) {
-    return this.transport.request<TransactionImpact>('GET', `/api/v1/transactions/${encodeURIComponent(id)}/impact`, {});
+  getTransactionImpact(id: string, query: { deleting?: boolean }) {
+    return this.transport.request<TransactionImpact>('GET', `/api/v1/transactions/${encodeURIComponent(id)}/impact`, { query });
   }
 
   listTransactions(query: { from?: string; to?: string; walletId?: string }) {

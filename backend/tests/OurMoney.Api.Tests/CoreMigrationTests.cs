@@ -54,21 +54,16 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         var original = await db.Categories.OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync();
         Assert.Equal(8, original.Count);
-        var entry = new Transaction
-        {
-            OwnerId = owner,
-            CreatedBy = owner,
-            LastEditedBy = owner,
-            ClientUpdatedAt = DateTime.UnixEpoch,
-            WalletId = wallet.Id,
-            CategoryId = original[0].Id,
-            AmountMinor = 100_000,
-            OccurredAt = DateTime.UnixEpoch,
-            LocalDate = new DateOnly(1970, 1, 1),
-            IncludeInReports = false
-        };
-        db.AddRange(account, wallet, entry);
+        db.AddRange(account, wallet);
         await db.SaveChangesAsync();
+        // Use the historical column list. The current model includes the later transfer_fee_id.
+        var entryId = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO transactions (id, owner_id, wallet_id, category_id, amount_minor, occurred_at, local_date,
+                include_in_reports, created_by, last_edited_by, client_updated_at, is_deleted)
+            VALUES ({entryId}, {owner}, {wallet.Id}, {original[0].Id}, 100000, {DateTime.UnixEpoch}, DATE '1970-01-01',
+                false, {owner}, {owner}, {DateTime.UnixEpoch}, false)
+            """);
         db.ChangeTracker.Clear();
 
         await setup.Database.MigrateAsync("20261222031058_AuthenticationSessions");
@@ -113,9 +108,10 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         Assert.Equal(legacyCatalog, await db.Categories.Where(c => legacyIds.Contains(c.Id)).OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt, c.DebtDirection }).ToListAsync());
         var saved = await db.Transactions.SingleAsync();
-        Assert.Equal(entry.Id, saved.Id);
-        Assert.Equal(entry.CategoryId, saved.CategoryId);
-        Assert.Equal(entry.AmountMinor, saved.AmountMinor);
+        Assert.Equal(entryId, saved.Id);
+        Assert.Equal(original[0].Id, saved.CategoryId);
+        Assert.Equal(100_000, saved.AmountMinor);
+        Assert.Null(saved.TransferFeeId);
         Assert.False(saved.IncludeInReports);
         Assert.True(saved.ReportFlagOverridden);
 

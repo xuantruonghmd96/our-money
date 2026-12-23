@@ -439,6 +439,10 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("transfer_destination_id");
 
+                    b.Property<Guid?>("TransferFeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_fee_id");
+
                     b.Property<decimal?>("TransferRate")
                         .HasPrecision(28, 16)
                         .HasColumnType("numeric(28,16)")
@@ -471,6 +475,10 @@ namespace OurMoney.Api.Migrations
                         .IsUnique()
                         .HasFilter("transfer_destination_id IS NOT NULL");
 
+                    b.HasIndex("OwnerId", "TransferFeeId")
+                        .IsUnique()
+                        .HasFilter("transfer_fee_id IS NOT NULL");
+
                     b.HasIndex("OwnerId", "ParticipantId", "LocalDate")
                         .HasFilter("participant_id IS NOT NULL");
 
@@ -481,6 +489,8 @@ namespace OurMoney.Api.Migrations
                             t.HasCheckConstraint("ck_transactions_amount", "amount_minor > 0");
 
                             t.HasCheckConstraint("ck_transactions_destination", "transfer_destination_id <> id");
+
+                            t.HasCheckConstraint("ck_transactions_fee", "transfer_fee_id IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_fee_id <> id AND transfer_fee_id <> transfer_destination_id)");
 
                             t.HasCheckConstraint("ck_transactions_rate", "transfer_rate IS NULL OR (transfer_destination_id IS NOT NULL AND transfer_rate > 0 AND transfer_rate <> 'NaN')");
 
@@ -904,6 +914,12 @@ namespace OurMoney.Api.Migrations
                     b.HasOne("OurMoney.Api.Data.Transaction", null)
                         .WithOne()
                         .HasForeignKey("OurMoney.Api.Data.Transaction", "OwnerId", "TransferDestinationId")
+                        .HasPrincipalKey("OurMoney.Api.Data.Transaction", "OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("OurMoney.Api.Data.Transaction", null)
+                        .WithOne()
+                        .HasForeignKey("OurMoney.Api.Data.Transaction", "OwnerId", "TransferFeeId")
                         .HasPrincipalKey("OurMoney.Api.Data.Transaction", "OwnerId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

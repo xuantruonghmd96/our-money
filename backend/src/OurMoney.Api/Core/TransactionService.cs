@@ -10,7 +10,8 @@ public sealed record TransactionResponse(Guid Id, Guid WalletId, Guid CategoryId
     string Direction, bool ReportFlagOverridden, Guid? ParticipantId, string? ParticipantName, Guid? PairedTransactionId,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)] decimal? TransferRate);
 
-public sealed record TransactionImpact(int TransactionCount, Guid[] WalletIds, long? PairedAmountMinor);
+public sealed record TransactionImpact(int TransactionCount, Guid[] WalletIds, long? PairedAmountMinor,
+    Guid? FeeWalletId, long? FeeMinor);
 public sealed record ParticipantChoice(Guid Id, string Name);
 public sealed record TransactionWrite(TransactionResponse? Item = null, string? InvalidField = null, bool Conflict = false);
 
@@ -45,12 +46,36 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         db.Transactions.Include(t => t.Wallet)
             .SingleOrDefaultAsync(t => t.Id == item.TransferDestinationId || t.TransferDestinationId == item.Id, ct);
 
-    public async Task<TransactionImpact?> ImpactAsync(Guid id, CancellationToken ct)
+    // A hidden wallet does not delete its transactions. Only a real tombstone makes the
+    // remaining side the last one. Look up the original link without relaxing ownership.
+    private async Task<Transaction?> FeeForDeletionAsync(Transaction item, Transaction? pair, CancellationToken ct)
+    {
+        var feeId = item.TransferFeeId ?? pair?.TransferFeeId;
+        if (pair is null)
+        {
+            var deleted = db.Transactions.IgnoreQueryFilters(["Live", "VisibleWallet"]).Where(t => t.IsDeleted);
+            if (item.TransferDestinationId is Guid destinationId)
+            {
+                if (feeId is null || !await deleted.AnyAsync(t => t.Id == destinationId, ct)) return null;
+            }
+            else
+            {
+                feeId = await deleted.Where(t => t.TransferDestinationId == item.Id)
+                    .Select(t => t.TransferFeeId).SingleOrDefaultAsync(ct);
+            }
+        }
+        return feeId is Guid id ? await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct) : null;
+    }
+
+    public async Task<TransactionImpact?> ImpactAsync(Guid id, bool deleting, CancellationToken ct)
     {
         var item = await db.Transactions.SingleOrDefaultAsync(t => t.Id == id, ct);
         if (item is null) return null;
         var pair = await PairAsync(item, ct);
-        return pair is null ? new(1, [item.WalletId], null) : new(2, [item.WalletId, pair.WalletId], pair.AmountMinor);
+        var fee = deleting ? await FeeForDeletionAsync(item, pair, ct) : null;
+        var affected = new[] { item, pair, fee }.OfType<Transaction>().ToArray();
+        return new(affected.Length, affected.Select(t => t.WalletId).Distinct().ToArray(),
+            pair?.AmountMinor, fee?.WalletId, fee?.AmountMinor);
     }
 
     private Transaction Add(Guid walletId, Guid categoryId, long amount, DatedRequest request, string? note)
@@ -142,6 +167,12 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         return new(result);
     }
 
+    private void SoftDelete(Transaction item)
+    {
+        item.IsDeleted = true;
+        Touch(item);
+    }
+
     public async Task<bool?> DeleteAsync(Guid id, bool? applyToPair, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -149,13 +180,12 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         if (item is null) return false;
         var pair = await PairAsync(item, ct);
         if ((pair is not null && !applyToPair.HasValue) || (pair is null && applyToPair == true)) return null;
-        item.IsDeleted = true;
-        Touch(item);
-        if (pair is not null && applyToPair == true)
-        {
-            pair.IsDeleted = true;
-            Touch(pair);
-        }
+        var fee = pair is null || applyToPair == true ? await FeeForDeletionAsync(item, pair, ct) : null;
+        // A stale single-side choice must not accidentally delete the last side and its fee.
+        if (fee is not null && applyToPair == false) return null;
+        SoftDelete(item);
+        if (pair is not null && applyToPair == true) SoftDelete(pair);
+        if (fee is not null) SoftDelete(fee);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
