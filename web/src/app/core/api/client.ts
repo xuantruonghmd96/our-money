@@ -10,13 +10,28 @@ export type RenameRequest = {
 };
 export type CreateWalletRequest = {
   name: Name;
-  type?: "regular";
+  type?: "regular" | "credit";
+  icon?: string | null;
+  creditLimitMinor?: bigint | null;
+  openingBalanceMinor?: bigint;
+  localDate?: string;
   currency: Currency;
+};
+export type UpdateWalletRequest = {
+  name: Name;
+  icon?: string | null;
+  creditLimitMinor?: bigint | null;
+  isArchived?: boolean;
 };
 export type Wallet = {
   id: string;
   name: Name;
-  type: "regular";
+  type: "regular" | "credit";
+  icon: string | null;
+  isArchived: boolean;
+  creditLimitMinor: bigint | null;
+  amountOwedMinor: bigint | null;
+  availableCreditMinor: bigint | null;
   currency: Currency;
   balanceMinor: bigint;
   projectedBalanceMinor: bigint;
@@ -165,6 +180,10 @@ export class ApiClient {
     return this.transport.request<void>('POST', `/api/v1/auth/logout`, {});
   }
 
+  listIconPacks() {
+    return this.transport.request<Array<string>>('GET', `/api/v1/icon-packs`, {});
+  }
+
   listWallets(query: { asOf?: string }) {
     return this.transport.request<Array<Wallet>>('GET', `/api/v1/wallets`, { query });
   }
@@ -177,7 +196,7 @@ export class ApiClient {
     return this.transport.request<Wallet>('GET', `/api/v1/wallets/${encodeURIComponent(id)}`, { query });
   }
 
-  updateWallet(id: string, body: RenameRequest) {
+  updateWallet(id: string, body: UpdateWalletRequest) {
     return this.transport.request<Wallet>('PUT', `/api/v1/wallets/${encodeURIComponent(id)}`, { body });
   }
 

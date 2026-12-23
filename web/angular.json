@@ -16,6 +16,9 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "assets": [
+              { "glob": "*", "input": "tmp/icons", "output": "icons" }
+            ],
             "browser": "src/main.ts",
             "styles": ["../design/tokens.css", "../design/bottom-nav.css", "src/styles.css"],
             "tsConfig": "tsconfig.app.json"

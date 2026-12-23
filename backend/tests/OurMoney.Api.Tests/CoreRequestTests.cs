@@ -47,6 +47,41 @@ public class CoreRequestTests
         Assert.Equal(valid, IsValid(request));
     }
 
+    [Theory]
+    [InlineData("regular", 0, null, true)]
+    [InlineData("regular", -10, null, true)]
+    [InlineData("regular", long.MinValue, null, false)]
+    [InlineData("regular", 0, 100L, false)]
+    [InlineData("credit", -10, null, true)]
+    [InlineData("credit", -50, 0L, true)]
+    [InlineData("credit", 10, 100L, false)]
+    [InlineData("credit", 0, -1L, false)]
+    public void OpeningRules(string type, long amount, long? limit, bool valid)
+    {
+        Assert.Equal(valid, IsValid(new CreateWalletRequest
+        {
+            Name = "Card",
+            Type = type,
+            Currency = "VND",
+            OpeningBalanceMinor = amount,
+            CreditLimitMinor = limit,
+            LocalDate = new DateOnly(2026, 12, 1)
+        }));
+        Assert.False(IsValid(new CreateWalletRequest { Name = "Cash", Currency = "VND", OpeningBalanceMinor = 1 }));
+    }
+
+    [Theory]
+    [InlineData(-150, 150, -50)]
+    [InlineData(0, 0, 100)]
+    [InlineData(50, 0, 150)]
+    public void CreditDetailsUseTheSignedBalance(int balance, int owed, int available)
+    {
+        var wallet = new WalletResponse(Guid.CreateVersion7(), "Visa", "credit", "VND", balance, 0, 0, null, 100, false);
+        Assert.Equal(owed, wallet.AmountOwedMinor);
+        Assert.Equal(available, wallet.AvailableCreditMinor);
+        Assert.Null((wallet with { CreditLimitMinor = null }).AvailableCreditMinor);
+    }
+
     private static bool IsValid(object request) =>
         Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 }

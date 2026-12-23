@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<g transform="translate(1 19) scale(1)">
+<path d="M0 8L2 0H12L14 8Z" fill="#fb8427"/>
+<path d="M0 8L2 0H10L12 8Z" fill="#ffcb38"/>
+<path d="M2 0H12L10 3H1Z" fill="#fff192"/>
+</g>
+<g transform="translate(17 19) scale(1)">
+<path d="M0 8L2 0H12L14 8Z" fill="#fb8427"/>
+<path d="M0 8L2 0H10L12 8Z" fill="#ffcb38"/>
+<path d="M2 0H12L10 3H1Z" fill="#fff192"/>
+</g>
+<g transform="translate(9 10) scale(1)">
+<path d="M0 8L2 0H12L14 8Z" fill="#fb8427"/>
+<path d="M0 8L2 0H10L12 8Z" fill="#ffcb38"/>
+<path d="M2 0H12L10 3H1Z" fill="#fff192"/>
+</g>
+<g transform="translate(24 6) scale(5)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fb8427"/>
+</g>
+<g transform="translate(6 11) scale(4)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#ffcb38"/>
+</g>
+</svg>

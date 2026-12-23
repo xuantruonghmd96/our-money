@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiClient, Category, CategoryType, TransactionRequest } from '../../core/api/client';
 import { errorMessage } from '../../core/auth/session';
 import { Ledger } from '../../core/ledger';
+import { CatalogIcon } from '../../shared/catalog-icon';
 import { Avatar } from '../../shared/avatar';
 import { calendarDay, instantFor, moveDay } from '../../shared/dates';
 import { categoryName, en } from '../../shared/english';
@@ -15,7 +16,7 @@ import { Sheet } from '../../shared/sheet';
 
 @Component({
   selector: 'app-editor',
-  imports: [Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
+  imports: [CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
 })
@@ -44,8 +45,8 @@ export class Editor {
   readonly categoryForm = this.fb.group({ name: this.categoryName });
 
   private readonly initialWallet = this.ledger.view().wallet ??
-    this.ledger.view().walletById.get(sessionStorage.getItem('our-money.last-wallet') ?? '') ??
-    this.ledger.view().wallets[0];
+    this.ledger.view().activeWallets.find(w => w.id === sessionStorage.getItem('our-money.last-wallet')) ??
+    this.ledger.view().activeWallets[0];
 
   readonly form = this.fb.group({
     walletId: this.original?.walletId ?? this.initialWallet?.id ?? '',

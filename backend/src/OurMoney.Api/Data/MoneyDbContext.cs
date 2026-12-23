@@ -10,6 +10,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     : IdentityUserContext<User, Guid>(options)
 {
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<UserIconPack> UserIconPacks => Set<UserIconPack>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<CategoryWallet> CategoryWallets => Set<CategoryWallet>();
@@ -73,6 +74,18 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         sessions.Property(s => s.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
         sessions.HasIndex(s => s.TokenHash).IsUnique();
         sessions.HasOne<User>().WithMany().HasForeignKey(s => s.UserId);
+
+        var packs = model.Entity<UserIconPack>();
+        packs.ToTable("user_icon_packs", t => t.HasCheckConstraint("ck_user_icon_packs_source",
+            "grant_source IN ('manual', 'purchase')"));
+        packs.HasKey(p => new { p.UserId, p.PackKey });
+        packs.Property(p => p.UserId).HasColumnName("user_id");
+        packs.Property(p => p.PackKey).HasColumnName("pack_key");
+        packs.Property(p => p.GrantedAt).HasColumnName("granted_at");
+        packs.Property(p => p.GrantSource).HasColumnName("grant_source");
+        packs.Property(p => p.RevokedAt).HasColumnName("revoked_at");
+        packs.HasOne<User>().WithMany().HasForeignKey(p => p.UserId);
+        packs.HasQueryFilter("Owner", p => p.UserId == CurrentOwnerId);
 
         var wallets = ConfigureOwnedRow<Wallet>(model, "wallets");
         wallets.Property(w => w.Name).HasColumnName("name");

@@ -1,4 +1,4 @@
-import { balances, breakdown, byDay, money, toMinor } from './money';
+import { walletMinor, balances, breakdown, byDay, money, toMinor } from './money';
 import { localDate, moveDay } from './dates';
 import fixture from '../../../../shared/fixtures/reports/monthly.json';
 
@@ -17,6 +17,15 @@ describe('currency minor units', () => {
       expect(toMinor(value, 'VND')).toBeNull();
     }
     expect(toMinor('0.001', 'USD')).toBeNull();
+  });
+
+  it('accepts zero, and signs only on regular wallet opening amounts', () => {
+    expect(walletMinor('0', 'VND')).toBe(0n);
+    expect(walletMinor('-20.04', 'USD', true)).toBe(-2004n);
+    expect(walletMinor('−9,223,372,036,854,775,807', 'VND', true)).toBe(-9223372036854775807n);
+    expect(walletMinor('-20', 'VND')).toBeNull();
+    expect(walletMinor('2.5', 'VND')).toBeNull();
+    expect(walletMinor('-9223372036854775808', 'VND', true)).toBeNull();
   });
 
   it('never combines balances in different currencies', () => {

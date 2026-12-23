@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<circle cx="15" cy="14" r="13" fill="#ffcb38"/>
+<circle cx="11" cy="9" r="3" fill="#fff192"/>
+<circle cx="18" cy="6" r="2" fill="#fff192"/>
+<g transform="translate(26 7) scale(5)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fb8427"/>
+</g>
+<rect x="5" y="19" width="22" height="11" rx="5" fill="#884830"/>
+<rect x="8" y="21" width="3" height="8" rx="1" fill="#bd4335"/>
+<rect x="13" y="21" width="3" height="8" rx="1" fill="#bd4335"/>
+<rect x="18" y="21" width="3" height="8" rx="1" fill="#bd4335"/>
+<rect x="23" y="21" width="3" height="8" rx="1" fill="#bd4335"/>
+<rect x="4" y="15" width="24" height="10" rx="5" fill="#fb8427"/>
+<g transform="translate(9 20) scale(5)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fff192"/>
+</g>
+<g transform="translate(16 20) scale(5)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fff192"/>
+</g>
+<g transform="translate(23 20) scale(5)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fff192"/>
+</g>
+</svg>

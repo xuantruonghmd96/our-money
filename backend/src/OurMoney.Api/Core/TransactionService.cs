@@ -31,7 +31,9 @@ public sealed class TransactionService(MoneyDbContext db, TimeProvider clock)
     {
         var walletId = request.WalletId!.Value;
         var categoryId = request.CategoryId!.Value;
-        if (!await db.Wallets.AnyAsync(w => w.Id == walletId, ct)
+        // Archived history remains editable in place. New entries and moves need an active wallet.
+        if (!await db.Wallets.AnyAsync(w => w.Id == walletId &&
+                (!w.IsArchived || db.Transactions.Any(t => t.Id == id && t.WalletId == walletId)), ct)
             || !await db.IncomeAndExpenseCategories().AnyAsync(c => c.Id == categoryId, ct))
         {
             return null;

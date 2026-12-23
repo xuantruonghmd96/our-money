@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Ledger } from '../../core/ledger';
+import { CatalogIcon } from '../../shared/catalog-icon';
 import { Avatar } from '../../shared/avatar';
 import { categoryName, en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
@@ -16,7 +17,7 @@ import { AddWallet } from '../wallets/add-wallet';
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
-  imports: [Icon, Avatar, PeriodTabs, PeriodSwipe, Summary, AddWallet, Sheet, RouterLink],
+  imports: [CatalogIcon, Icon, Avatar, PeriodTabs, PeriodSwipe, Summary, AddWallet, Sheet, RouterLink],
 })
 export class Dashboard {
   readonly ledger = inject(Ledger);

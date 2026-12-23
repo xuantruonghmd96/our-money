@@ -1,6 +1,6 @@
 # Our Money
 
-Our Money pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create a Regular wallet, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
+Our Money pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create Regular and Credit wallets, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
 
 | Directory | Contents |
 | --- | --- |
@@ -124,7 +124,7 @@ Run each project in its own terminal. Start the API and web app together.
 Angular proxies `/api` requests to port 5080. To use another local API, set `OUR_MONEY_API` before starting the web server. Run `npm --prefix web run generate:api` after changing the shared OpenAPI contract. The lint command checks the generated client for drift.
 
 1. Open [Our Money](http://localhost:4200), select **Create account** and enter just your email. Select **Send verification link** and open the link within one hour. Check the address, choose a password of 6 to 128 characters and select **Finish signup** to create the account and sign in.
-2. Create a VND wallet. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
+2. Your new account starts with **Leather Wallet**, a Regular wallet with a zero VND balance. Use **+** to add an income in Deposit and expenses in Other. Pick **Add category** to create a custom category inside the transaction form.
 3. Tap a transaction to edit or delete it. Exclude an expense from reports and reload. It still reduces the wallet balance.
 4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
 5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.
@@ -157,12 +157,12 @@ Use the login access token in Swagger UI's **Authorize** dialog or send the `Aut
 
 | Path | Operations |
 | --- | --- |
-| `/wallets` | GET current and projected balances and transaction counts. POST a name and three-letter uppercase currency to create a Regular wallet. |
+| `/wallets` | GET active and archived wallets, balances, credit details and transaction counts. POST a name and currency, with optional `type` (`regular` or `credit`), `icon`, `creditLimitMinor`, `openingBalanceMinor` and `localDate`. A nonzero opening requires the local date. Use a negative opening for an amount owed. |
 | `/categories` | GET system keys and custom categories. POST a name and type (`income` or `expense`) to create a custom category. |
 | `/transactions` | GET with optional `from`, `to` and `walletId`. POST a transaction using the example below. |
 | `/reports` | GET with the same date bounds and either `currency=VND` for all wallets or `walletId=<id>` for one wallet. |
 
-Both queries use the recorded local date. Supply ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive. Omit either bound to leave that side open, or omit both for all time. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
+Transaction and report queries use the recorded local date. Supply ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive. Omit either bound to leave that side open, or omit both for all time. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
 
 ```http
 GET /api/v1/transactions?from=2026-12-01T00:00:00%2B07:00&to=2026-12-22T00:00:00%2B07:00
@@ -172,7 +172,7 @@ GET /api/v1/wallets?asOf=2026-12-21
 
 Both wallet GET endpoints accept an inclusive `asOf` date. The web app supplies today's local date. Without it, the API uses the current UTC date. `balanceMinor` includes entries through that day. `projectedBalanceMinor` and `transactionCount` cover all live entries. Report exclusions still affect both balances.
 
-Append `/{id}` to the first three paths for GET, PUT and DELETE. PUT renames wallets and custom categories or edits a transaction. DELETE soft-deletes the record. Deleting a wallet hides its transactions. A live transaction still blocks category deletion when its wallet is hidden.
+Append `/{id}` to the first three paths for GET, PUT and DELETE. Wallet PUT requires a name and accepts an icon key, credit limit and archive flag. Omitted fields retain their values. Use null to clear the limit or icon. Category PUT renames a custom category and transaction PUT edits a transaction. DELETE soft-deletes the record. Deleting a wallet hides its transactions. A live transaction still blocks category deletion when its wallet is hidden.
 
 Use IDs returned by the wallet and category endpoints in this example.
 
@@ -189,6 +189,19 @@ Use IDs returned by the wallet and category endpoints in this example.
 ```
 
 Enter a positive integer in the wallet currency's minor unit. The selected category determines the direction. The example belongs to December by local date. Excluding a transaction from reports still affects the wallet balance. All-wallet reports list other currencies in `omittedCurrencies` until exchange rates are available.
+
+### Manage icon packs
+
+The app bundles [the catalog](shared/icons/catalog.json) locally. `GET /api/v1/icon-packs` lists the signed-in account’s available packs. Every account has `basic`, `system`, `banks` and `ewallets` for free. Optional keys are `travel`, `celebrations`, `culture`, `lifestyle` and `finance`.
+
+Run an operator command from `backend/` with `ConnectionStrings__OurMoney` set to the intended migrated database. Replace `USER_UUID` with the account’s `users.id` and choose one command.
+
+```sh
+dotnet run --no-launch-profile --project src/OurMoney.Api -- icon-pack grant USER_UUID travel
+dotnet run --no-launch-profile --project src/OurMoney.Api -- icon-pack revoke USER_UUID travel
+```
+
+Reopen the icon picker to see changed access. Revoking access preserves existing selections. See [icon sources and rights](shared/icons/README.md) before distributing brand assets.
 
 ## Run the pull request checks
 

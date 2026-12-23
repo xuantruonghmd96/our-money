@@ -15,12 +15,27 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
     public bool RegistrationEnabled => config.GetValue("Auth:RegistrationEnabled", true);
     public string? GoogleClientId => config["Auth:GoogleClientId"];
 
-    private User NewUser(string address) => new()
+    private User NewUserWithWallet(string address)
     {
-        ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
-        Email = address,
-        UserName = address
-    };
+        var user = new User
+        {
+            Id = Guid.CreateVersion7(),
+            ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
+            Email = address,
+            EmailConfirmed = true,
+            UserName = address
+        };
+        // Identity saves both rows together through the same scoped database context.
+        db.Wallets.Add(new Wallet
+        {
+            OwnerId = user.Id,
+            Name = "Leather Wallet",
+            Currency = user.BaseCurrency,
+            Icon = "basic.wallet",
+            ClientUpdatedAt = user.ClientUpdatedAt
+        });
+        return user;
+    }
 
     private readonly ITimeLimitedDataProtector signupLinks =
         protection.CreateProtector("OurMoney.Signup.v1").ToTimeLimitedDataProtector();
@@ -78,8 +93,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
         }
 
         if (!RegistrationEnabled) return null;
-        var user = NewUser(address);
-        user.EmailConfirmed = true;
+        var user = NewUserWithWallet(address);
         try
         {
             var result = await users.CreateAsync(user, request.Password);
@@ -170,8 +184,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
         {
             if (user is null)
             {
-                user = NewUser(claim.Email);
-                user.EmailConfirmed = true;
+                user = NewUserWithWallet(claim.Email);
                 if (!(await users.CreateAsync(user)).Succeeded) return (null, 409);
             }
             var result = await users.AddLoginAsync(user, new UserLoginInfo("Google", claim.Subject, "Google"));

@@ -12,7 +12,7 @@
   }
 </div>
 @if (showNavigation()) {
-  @let wallets = ledger.data.hasValue() ? ledger.view().wallets : undefined;
+  @let wallets = ledger.data.hasValue() ? ledger.view().activeWallets : undefined;
   <nav class="bottom-nav" [attr.aria-label]="t.main">
     <a routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
       <app-icon name="list" />{{ t.transactions }}
@@ -37,5 +37,5 @@
       <app-icon name="user" />{{ t.account }}
     </a>
   </nav>
-  <app-add-wallet #create (created)="ledger.refresh()" />
+  <app-add-wallet #create (changed)="ledger.refresh()" />
 }

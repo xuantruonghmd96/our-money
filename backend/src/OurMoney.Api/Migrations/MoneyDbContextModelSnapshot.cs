@@ -614,6 +614,37 @@ namespace OurMoney.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("OurMoney.Api.Data.UserIconPack", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("PackKey")
+                        .HasColumnType("text")
+                        .HasColumnName("pack_key");
+
+                    b.Property<string>("GrantSource")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("grant_source");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("granted_at");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.HasKey("UserId", "PackKey");
+
+                    b.ToTable("user_icon_packs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_icon_packs_source", "grant_source IN ('manual', 'purchase')");
+                        });
+                });
+
             modelBuilder.Entity("OurMoney.Api.Data.Wallet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -828,6 +859,15 @@ namespace OurMoney.Api.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Wallet");
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.UserIconPack", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OurMoney.Api.Data.Wallet", b =>

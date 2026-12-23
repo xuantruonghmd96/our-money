@@ -16,14 +16,22 @@ public sealed class WalletsController(WalletService wallets) : MoneyController
 
     [HttpPost]
     public async Task<ActionResult<WalletResponse>> Create(CreateWalletRequest request, CancellationToken ct)
-    {
-        var wallet = await wallets.CreateAsync(request, ct);
-        return CreatedAtAction(nameof(Get), new { wallet.Id }, wallet);
-    }
+        => Result(await wallets.CreateAsync(request, ct), created: true);
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<WalletResponse>> Rename(Guid id, RenameRequest request, CancellationToken ct) =>
-        await wallets.RenameAsync(id, request, ct) is { } wallet ? Ok(wallet) : NotFound();
+    public async Task<ActionResult<WalletResponse>> Update(Guid id, UpdateWalletRequest request, CancellationToken ct)
+        => Result(await wallets.UpdateAsync(id, request, ct), created: false);
+
+    private ActionResult<WalletResponse> Result(WalletWrite write, bool created)
+    {
+        if (write.InvalidField is { } field)
+        {
+            ModelState.AddModelError(field, field == "icon" ? "Choose an available icon." : "Only credit wallets have a limit.");
+            return ValidationProblem(ModelState);
+        }
+        if (write.Wallet is not { } wallet) return NotFound();
+        return created ? CreatedAtAction(nameof(Get), new { wallet.Id }, wallet) : Ok(wallet);
+    }
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct) =>

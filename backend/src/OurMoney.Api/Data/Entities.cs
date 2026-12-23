@@ -29,6 +29,16 @@ public sealed class User : IdentityUser<Guid>, IBaseRow
     public bool IsDeleted { get; set; }
 }
 
+// Server-managed access, never part of the client-writable sync model.
+public sealed class UserIconPack
+{
+    public required Guid UserId { get; init; }
+    public required string PackKey { get; init; }
+    public required DateTime GrantedAt { get; set; }
+    public required string GrantSource { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
 public sealed class Wallet : OwnedRow
 {
     public required string Name { get; set; }
