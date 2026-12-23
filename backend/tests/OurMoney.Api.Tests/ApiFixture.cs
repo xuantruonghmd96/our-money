@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using OurMoney.Api.Auth;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -24,6 +25,12 @@ public class ApiFixture : IAsyncLifetime
     public TestMailbox Mail { get; } = new();
     public TestClock Clock { get; } = new();
     protected virtual string? TargetMigration => null;
+
+    internal static string NewSigningKey()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(key.ExportPkcs8PrivateKey());
+    }
 
     public async Task InitializeAsync()
     {
@@ -47,6 +54,8 @@ public class ApiFixture : IAsyncLifetime
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            builder.UseSetting("Auth:JwtPrivateKey", NewSigningKey());
+            builder.UseSetting("Auth:AccessTokenMinutes", "30");
             builder.UseSetting("ConnectionStrings:OurMoney", connectionString);
             builder.UseSetting("Auth:RequestsPerMinute", "1000");
             builder.UseSetting("Auth:GoogleClientId", "test.apps.googleusercontent.com");

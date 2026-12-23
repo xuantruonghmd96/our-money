@@ -91,9 +91,24 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         Assert.Equal(12, legacyCatalog.Count);
         var legacyIds = legacyCatalog.Select(c => c.Id).ToArray();
 
+        var before = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        RefreshSession OldSession(string hash, int days) => new()
+        {
+            UserId = owner,
+            TokenHash = hash,
+            SecurityStamp = "legacy",
+            ExpiresAt = before.AddDays(days)
+        };
+        setup.AddRange(OldSession("short", 2), OldSession("long", 90), OldSession("expired", -1));
+        await setup.SaveChangesAsync();
+
         setup.Database.Migrate();
         await setup.Database.MigrateAsync();
         Assert.Empty(await setup.Database.GetPendingMigrationsAsync());
+        var expiry = await db.RefreshSessions.ToDictionaryAsync(s => s.TokenHash, s => s.ExpiresAt);
+        Assert.Equal(before.AddDays(-1), expiry["expired"]);
+        Assert.Equal(before.AddDays(2), expiry["short"]);
+        Assert.InRange(expiry["long"], before.AddDays(30), DateTimeOffset.UtcNow.AddDays(30));
         Assert.Equal(82, await db.Categories.CountAsync());
         Assert.Equal(legacyCatalog, await db.Categories.Where(c => legacyIds.Contains(c.Id)).OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt, c.DebtDirection }).ToListAsync());

@@ -73,6 +73,8 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         sessions.Property(s => s.ExpiresAt).HasColumnName("expires_at");
         sessions.Property(s => s.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
         sessions.HasIndex(s => s.TokenHash).IsUnique();
+        sessions.HasIndex(s => s.ExpiresAt);
+        sessions.HasIndex(s => s.RevokedAt).HasFilter("revoked_at IS NOT NULL");
         sessions.HasOne<User>().WithMany().HasForeignKey(s => s.UserId);
 
         var packs = model.Entity<UserIconPack>();

@@ -391,11 +391,11 @@ public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task AccessTokenIdentifiesOwnerAndExpiresAfterFifteenMinutes()
+    public async Task AccessTokenIdentifiesOwnerAndExpiresAfterThirtyMinutes()
     {
         var session = await RegisterAsync();
         Assert.Equal("Bearer", session.TokenType);
-        Assert.Equal(900, session.ExpiresIn);
+        Assert.Equal(1800, session.ExpiresIn);
         var result = await AuthenticateAsync(session.AccessToken);
         Assert.Equal(session.UserId.ToString(), result.Principal?.FindFirstValue(ClaimTypes.NameIdentifier));
         Assert.False((await AuthenticateAsync("bad" + session.AccessToken)).Succeeded);
@@ -403,8 +403,10 @@ public partial class FoundationTests(ApiFixture api) : IClassFixture<ApiFixture>
         var now = api.Clock.Now;
         try
         {
-            api.Clock.Now = now.AddMinutes(15);
-            Assert.False((await AuthenticateAsync(session.AccessToken)).Succeeded);
+            // Issue in the past so the JWT middleware checks expiry with its own system clock.
+            api.Clock.Now = now.AddMinutes(-31);
+            var expired = await RegisterAsync();
+            Assert.False((await AuthenticateAsync(expired.AccessToken)).Succeeded);
         }
         finally
         {

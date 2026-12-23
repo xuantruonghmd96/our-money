@@ -44,7 +44,7 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 
 ## Auth
 - Identity accounts use `User.Id` and have no `OwnerId` or owner filter. The `Live` filter hides deleted accounts. Scope profile queries explicitly to the authenticated user's ID.
-- Email and password (verification email, reset by email) and Google sign-in (basic scopes only; verify the ID token on the server). Link accounts by verified email. Refresh tokens last about 90 days. The first sign-in needs internet; the Android app then works offline indefinitely. Logout warns about unsynced changes, then wipes the local database.
+- Email and password (verification email, reset by email) and Google sign-in (basic scopes only; verify the ID token on the server). Link accounts by verified email. Validate ES256 access JWTs without a session lookup (default 30 minutes, configurable). Rotate opaque refresh tokens with a sliding 30-day lifetime. Purge server-only refresh sessions expired or revoked for at least seven days each Monday at 02:00 UTC. The first sign-in needs internet; the Android app then works offline indefinitely. Logout warns about unsynced changes, then wipes the local database.
 
 ## Photos
 - Client resizes (about 1600 px, quality about 80), up to 5 per transaction, separate upload queue after sync. Server re-encodes, strips EXIF/GPS, makes a thumbnail. Private bucket; photo files are deleted 30 days after the transaction, attachment or wallet is soft-deleted. The custom theme background image is also uploaded (one per user).

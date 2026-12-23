@@ -133,12 +133,18 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
             $"/reset-password#userId={user.Id}&token={Uri.EscapeDataString(token)}", ct);
     }
 
-    public async Task<bool> ResetAsync(ResetRequest request)
+    public async Task<bool> ResetAsync(ResetRequest request, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(request.UserId.ToString());
-        // Identity changes SecurityStamp on reset, invalidating all outstanding tickets and links.
-        return user is { EmailConfirmed: true, PasswordHash: not null }
-            && (await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded;
+        if (user is not { EmailConfirmed: true, PasswordHash: not null }) return false;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (!(await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded) return false;
+        // Record revocation for cleanup as well as invalidating refresh through Identity's security stamp.
+        await db.RefreshSessions.Where(s => s.UserId == user.Id && s.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, clock.GetUtcNow()), ct);
+        await transaction.CommitAsync(ct);
+        return true;
     }
 
     public async Task<(User? User, int Status)> GoogleAsync(GoogleRequest request, CancellationToken ct)

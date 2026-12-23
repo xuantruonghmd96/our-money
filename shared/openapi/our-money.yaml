@@ -137,7 +137,7 @@ paths:
     post:
       security: []
       operationId: resetPassword
-      summary: Set a new password and invalidate previous sessions
+      summary: Set a new password and revoke previous refresh sessions
       requestBody:
         required: true
         content:
@@ -422,6 +422,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT
   schemas:
     Currency:
       type: string
@@ -638,11 +639,11 @@ components:
           enum: [Bearer]
         accessToken:
           type: string
-          description: Opaque access token for the Authorization header.
+          description: ES256 access JWT for the Authorization header. Issued tokens remain valid until expiry, including after logout or password reset.
         expiresIn:
           type: integer
           description: Access token lifetime in seconds.
-          example: 900
+          example: 1800
   responses:
     Wallet:
       description: Wallet details.
@@ -674,7 +675,7 @@ components:
       description: Signed in.
       headers:
         Set-Cookie:
-          description: HttpOnly SameSite=Strict refresh cookie with a sliding 90-day lifetime.
+          description: HttpOnly SameSite=Strict refresh cookie with a sliding 30-day lifetime.
           schema: { type: string }
       content:
         application/json:

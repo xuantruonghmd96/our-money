@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 
 const mailbox = process.env.OUR_MONEY_E2E_MAIL;
@@ -22,6 +23,8 @@ export default defineConfig({
       cwd: '../backend',
       env: {
         ConnectionStrings__OurMoney: database, ASPNETCORE_ENVIRONMENT: 'Testing',
+        Auth__JwtPrivateKey: generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+          .privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
         Auth__WebUrl: web, Auth__CaptureDirectory: mailbox, Auth__RequestsPerMinute: '1000',
         Auth__GoogleClientId: '', Auth__RegistrationEnabled: 'true',
       },

@@ -62,11 +62,18 @@ ConnectionStrings__OurMoney="Host=localhost;Port=5432;Database=our_money"
 Auth__WebUrl=http://localhost:4200
 Auth__CaptureDirectory=../../artifacts/mail
 Auth__RegistrationEnabled=true
+Auth__AccessTokenMinutes=30
 Auth__From=noreply@om.ap.vn
 Auth__EmailTransport=Resend
 EOF
 cp -n .env.example .env
 chmod 600 .env
+if ! grep -Eq '^(export )?Auth__JwtPrivateKey=' .env; then
+  key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 |
+    openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)
+  test -n "$key" && printf '\nAuth__JwtPrivateKey=%s\n' "$key" >> .env
+  unset key
+fi
 ```
 
 The .NET host does not read dotenv files automatically. In the API terminal, run `set -a && . ./.env && set +a` from the repository root before migrating or starting the API. Load only trusted files. Keep credentials out of tracked files and the web terminal.
@@ -83,10 +90,15 @@ For local signup and password reset, the template above captures email in `backe
 
 To send real messages from the local API, set `Auth__CaptureDirectory=` (empty) in the ignored `.env`, keep `Auth__EmailTransport=Resend` and set `Auth__ResendApiKey` to a sending key for the verified domain. Reload the file in the API terminal and restart the API. Open the emailed link on the computer running the web app at `http://localhost:4200`. Restore `Auth__CaptureDirectory=../../artifacts/mail` to return to local capture.
 
-For deployment, leave `Auth__CaptureDirectory` unset. Serve the web app and the proxied `/api` routes on the same HTTPS origin. Persist the ASP.NET Core Data Protection key ring securely across restarts and instances so unexpired links and access tickets remain valid.
+The API requires an ES256 signing key at startup. The setup above generates a local key with OpenSSL. For deployment, generate a separate P-256 key, store it as `Auth__JwtPrivateKey` in the deployment secret manager and share it across API instances. Keep it out of the web build. To rotate keys, set `Auth__JwtPreviousPublicKey` to the old public key when switching to a new private key. Remove the old public key once the last JWT it signed has expired, allowing for 30 seconds of clock skew.
+
+For deployment, leave `Auth__CaptureDirectory` unset. Serve the web app and the proxied `/api` routes on the same HTTPS origin. Persist the ASP.NET Core Data Protection key ring securely across restarts and instances so unexpired email links remain valid.
 
 | API environment variable | Purpose |
 | --- | --- |
+| `Auth__AccessTokenMinutes` | Positive whole minutes, default `30`. Reload the environment and restart the API to change the lifetime for new JWTs. |
+| `Auth__JwtPrivateKey` | Required base64-encoded PKCS#8 DER P-256 private key. |
+| `Auth__JwtPreviousPublicKey` | Optional base64-encoded SubjectPublicKeyInfo DER P-256 public key during rotation. |
 | `Auth__WebUrl` | Public HTTPS origin for email links. Development and local test capture also accept HTTP on loopback. |
 | `Auth__From` | Sender address authorized by the provider, e.g. `noreply@om.ap.vn`. |
 | `Auth__EmailTransport` | `Resend` (default, HTTPS) or `Smtp`. Use one transport per deployment. |
@@ -98,6 +110,14 @@ For deployment, leave `Auth__CaptureDirectory` unset. Serve the web app and the 
 | `Auth__GoogleClientId` | Google web client ID. Register the exact web origin in Google Cloud. Leaving it unset hides the Google button. |
 | `Auth__RegistrationEnabled` | Defaults to `true`. Set to `false` to stop new password and Google registrations. |
 | `Auth__RequestsPerMinute` | Defaults to 10 per authentication POST per remote IP on one instance. A reverse proxy can make clients share an IP. Configure trusted forwarding or enforce client limits at the edge when deploying behind a proxy. |
+
+### Session lifecycle
+
+The API validates the ES256 signature, issuer, audience, lifetime and account ID without a session query. After logout, password reset or account deletion, previously issued JWTs remain usable until expiry plus up to 30 seconds. Logout revokes the current refresh cookie, password reset revokes all refresh sessions for that user, and deleted accounts cannot refresh.
+
+On upgrade, existing opaque access tokens receive a 401. The web client exchanges a valid refresh cookie for a JWT. The migration caps existing refresh sessions at 30 days from upgrade and preserves earlier expiry dates. Every successful refresh rotates the cookie and resets its lifetime to 30 days.
+
+Every Monday at 02:00 UTC, the API permanently deletes refresh sessions expired or revoked for at least seven days, in batches of 1,000. A sleeping host catches up on startup using the latest scheduled Monday cutoff. Failed runs retry after one hour. Logs include the number of rows removed and the duration.
 
 ### Set up delivery for om.ap.vn
 
@@ -129,7 +149,7 @@ Angular proxies `/api` requests to port 5080. To use another local API, set `OUR
 4. Scroll left to browse older months. Tap a tab to load it, or use the arrow keys and press Enter. **This month** includes transactions through today. **Future** starts tomorrow and includes all later dates. New entries in Future default to tomorrow.
 5. Open **View report** to see the same period and switch between income and expense totals. The wallet list and regular tabs show balances through today. Future shows the projected balance including every future transaction.
 
-The browser renews the 15-minute access token on reload or an authenticated 401 using a rotating 90-day refresh cookie. Sign out under **Account**.
+The browser keeps the access JWT in memory and renews it on reload or an authenticated 401 using a rotating 30-day refresh cookie. Sign out under **Account**.
 
 ### Run the browser demo
 
@@ -145,7 +165,7 @@ In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the s
 - `GET /api/v1/auth/options` returns the registration switch and public Google client ID.
 - Under `/api/v1/auth/`, POST `signup` with only `email` to receive a verification link. Success returns 204 and leaves the account database unchanged.
 - POST `verify-email/preview` with the fragment's `token` to display the email address. POST `verify-email` with `token` and `password` to create the verified account and receive a session. Once confirmed, every outstanding signup link for that address becomes invalid.
-- POST `resend-verification` or `forgot-password` with `email`. POST `reset-password` with `userId`, `token` and the new `password`. Reset invalidates all previous sessions.
+- POST `resend-verification` or `forgot-password` with `email`. POST `reset-password` with `userId`, `token` and the new `password`. Reset revokes all previous refresh sessions.
 - POST `login` with email and password or `google` with a Google `idToken`. A 428 response requests additional mailbox verification. Repeat Google sign-in with the emailed `emailProof`. Successful login returns the user ID, email, bearer token and expiry, and sets the refresh cookie.
 - POST `refresh` to rotate the cookie and receive another access token. POST `logout` to revoke the session and clear the cookie.
 

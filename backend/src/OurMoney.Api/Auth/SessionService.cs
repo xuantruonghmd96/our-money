@@ -1,22 +1,15 @@
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.BearerToken;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Auth;
 
-public sealed class SessionService(MoneyDbContext db, TimeProvider clock, SignInManager<User> signIn,
-    IOptionsMonitor<BearerTokenOptions> bearer, IHttpContextAccessor context)
+public sealed class SessionService(MoneyDbContext db, TimeProvider clock, JwtTokenService jwt, IHttpContextAccessor context)
 {
     private const string CookieName = "our-money.refresh";
-    private const string SessionClaim = "session_id";
-    private static readonly TimeSpan Lifetime = TimeSpan.FromDays(90);
+    private static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
     private HttpContext Http => context.HttpContext!;
     private static CookieOptions Cookie => new()
     {
@@ -42,11 +35,6 @@ public sealed class SessionService(MoneyDbContext db, TimeProvider clock, SignIn
         where session.RevokedAt == null && session.ExpiresAt > clock.GetUtcNow()
             && user.EmailConfirmed && session.SecurityStamp == user.SecurityStamp
         select new ActiveSession { Session = session, User = user };
-
-    public Task<bool> IsActiveAsync(CancellationToken ct) =>
-        Guid.TryParse(Http.User.FindFirstValue(SessionClaim), out var id)
-            ? Active.AnyAsync(s => s.Session.Id == id && s.User.Id == db.OwnerId, ct)
-            : Task.FromResult(false);
 
     public Task<SessionResponse> StartAsync(User user, CancellationToken ct)
     {
@@ -86,16 +74,9 @@ public sealed class SessionService(MoneyDbContext db, TimeProvider clock, SignIn
         var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         session.TokenHash = Hash(token);
         session.ExpiresAt = clock.GetUtcNow() + Lifetime;
+        var accessToken = jwt.Issue(user.Id, session.Id);
         await db.SaveChangesAsync(ct);
-
-        const string scheme = BearerTokenDefaults.AuthenticationScheme;
-        var options = bearer.Get(scheme);
-        var principal = await signIn.CreateUserPrincipalAsync(user);
-        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(SessionClaim, session.Id.ToString()));
-        var properties = new AuthenticationProperties { ExpiresUtc = clock.GetUtcNow() + options.BearerTokenExpiration };
-        var ticket = new AuthenticationTicket(principal, properties, scheme);
         Http.Response.Cookies.Append(CookieName, token, Cookie);
-        return new SessionResponse(user.Id, user.Email!, "Bearer", options.BearerTokenProtector.Protect(ticket),
-            (int)options.BearerTokenExpiration.TotalSeconds);
+        return new SessionResponse(user.Id, user.Email!, "Bearer", accessToken, jwt.LifetimeSeconds);
     }
 }
