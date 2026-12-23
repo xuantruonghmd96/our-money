@@ -43,8 +43,19 @@ describe('shared monthly fixture', () => {
   const transactions = fixture.transactions.map(t => ({
     ...t, amountMinor: BigInt(t.amountMinor), categoryId: t.category, walletId: 'cash',
     type: t.category.startsWith('income.') ? 'income' as const : 'expense' as const,
+    direction: t.category.startsWith('income.') ? 'inflow' as const : 'outflow' as const,
+    participantId: null, participantName: null, pairedTransactionId: null, transferRate: null, reportFlagOverridden: false,
     note: null, currency: fixture.currency, id: t.occurredAt,
   }));
+
+  it('uses the server direction for debt even when excluded from reports', () => {
+    const debt = { ...transactions[0], type: 'debt' as const, includeInReports: false };
+    const days = byDay([
+      { ...debt, direction: 'inflow', amountMinor: 300n },
+      { ...debt, direction: 'outflow', amountMinor: 200n },
+    ]);
+    expect(days[0].totals.get(debt.currency)).toBe(100n);
+  });
 
   it('groups by local date and includes excluded transactions in balances', () => {
     const days = byDay(transactions);

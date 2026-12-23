@@ -53,7 +53,7 @@ export function byDay(entries: Transaction[]) {
     if (!days.has(t.localDate)) days.set(t.localDate, { date: t.localDate, entries: [], totals: new Map() });
     const day = days.get(t.localDate)!;
     day.entries.push(t);
-    const amount = t.type === 'income' ? t.amountMinor : -t.amountMinor;
+    const amount = t.direction === 'inflow' ? t.amountMinor : -t.amountMinor;
     day.totals.set(t.currency, (day.totals.get(t.currency) ?? 0n) + amount);
   }
   return [...days.values()];

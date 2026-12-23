@@ -24,6 +24,7 @@ export class Dashboard {
   readonly t = en;
   readonly money = money;
   readonly categoryName = categoryName;
+  readonly action = signal<'transfer' | 'adjust-balance'>('transfer');
   readonly search = signal(false);
   readonly filter = signal('');
 
@@ -31,7 +32,8 @@ export class Dashboard {
     const view = this.ledger.view();
     const needle = this.filter().toLowerCase().trim();
     const entries = view.transactions.filter(t => !needle || [
-      t.note, view.walletById.get(t.walletId)?.name, categoryName(view.categoryById.get(t.categoryId)!),
+      t.note, t.participantName ?? (t.type === 'debt' ? en.someone : ''),
+      view.walletById.get(t.walletId)?.name, categoryName(view.categoryById.get(t.categoryId)!),
     ].some(v => v?.toLowerCase().includes(needle)));
     return byDay(entries).map(day => {
       const date = calendarDay(day.date);

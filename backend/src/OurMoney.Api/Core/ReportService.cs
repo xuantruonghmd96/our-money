@@ -27,7 +27,7 @@ public sealed class ReportService(MoneyDbContext db)
 
         // One SQL statement keeps the breakdown, totals and currency exclusions consistent.
         var groups = await db.Transactions.InPeriod(query)
-            .Where(t => t.IncludeInReports)
+            .Where(t => t.IncludeInReports && t.Category.Type != "debt")
             .GroupBy(t => new { t.Wallet.Currency, t.CategoryId, t.Category.Type })
             .Select(g => new { g.Key.Currency, g.Key.CategoryId, g.Key.Type, Amount = g.Sum(t => (decimal)t.AmountMinor) })
             .ToListAsync(ct);

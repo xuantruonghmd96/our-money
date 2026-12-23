@@ -4,10 +4,11 @@ import { Account } from './features/account/account';
 import { AuthPage } from './features/auth/auth';
 import { Categories } from './features/categories/categories';
 import { Dashboard } from './features/transactions/dashboard';
-import { Editor } from './features/transactions/editor';
 import { Wallets } from './features/wallets/wallets';
 import { Report } from './features/reports/report';
 import { Shell } from './shell';
+
+const loadEditor = () => import('./features/transactions/editor').then(module => module.Editor);
 
 export const routes: Routes = [
   { path: 'verify-email', component: AuthPage, canActivate: [signedOut] },
@@ -21,8 +22,10 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'transactions' },
       { path: 'transactions', component: Dashboard, data: { mainTab: true } },
-      { path: 'transactions/new', component: Editor },
-      { path: 'transactions/:id', component: Editor },
+      { path: 'transactions/new', loadComponent: loadEditor },
+      { path: 'transactions/transfer', loadComponent: loadEditor, data: { action: 'transfer' } },
+      { path: 'transactions/adjust-balance', loadComponent: loadEditor, data: { action: 'adjust' } },
+      { path: 'transactions/:id', loadComponent: loadEditor },
       { path: 'wallets', component: Wallets, data: { mainTab: true } },
       { path: 'report', component: Report, data: { mainTab: true } },
       { path: 'categories', component: Categories },

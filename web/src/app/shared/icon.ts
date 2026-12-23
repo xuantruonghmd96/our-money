@@ -1,6 +1,8 @@
 import { Component, input } from '@angular/core';
 
 const paths = {
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  transfer: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
   wallet: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7ZM3 7l12-3v3M21 11h-5a2.5 2.5 0 0 0 0 5h5M16 13.5h.1',
   bank: 'M2 9h20L12 3 2 9ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18',
   cash: 'M2 5h20v14H2zM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M5 12h.1M19 12h.1',

@@ -258,7 +258,7 @@ paths:
       parameters:
         - in: query
           name: includeDebt
-          description: Include the locked debt catalog for category management.
+          description: Include the locked debt catalog for management and transaction entry.
           schema: { type: boolean, default: false }
       responses:
         '200':
@@ -344,6 +344,63 @@ paths:
         '403': { $ref: '#/components/responses/LockedCategory' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/transfers:
+    post:
+      operationId: createTransfer
+      summary: Create a pair atomically and return the outgoing transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/wallets/{id}/adjust-balance:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: adjustBalance
+      summary: Record the signed difference through localDate in Other, excluded from reports
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BalanceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/transactions/participants:
+    get:
+      operationId: listTransactionParticipants
+      summary: Existing participant choices, newest first
+      responses:
+        '200':
+          description: Available participants.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ParticipantChoice' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/transactions/{id}/impact:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getTransactionImpact
+      summary: Preview changes to this transaction and its visible counterpart
+      responses:
+        '200':
+          description: Counts and wallets for confirmation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransactionImpact' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/transactions:
     get:
       operationId: listTransactions
@@ -400,8 +457,14 @@ paths:
     delete:
       operationId: deleteTransaction
       summary: Soft-delete a transaction
+      parameters:
+        - in: query
+          name: applyToPair
+          description: An explicit choice is required for a live pair.
+          schema: { type: boolean }
       responses:
         '204': { description: Deleted. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -573,6 +636,41 @@ components:
         transactionCount: { type: integer, minimum: 0 }
         childCount: { type: integer, minimum: 0 }
         walletIds: { type: array, items: { type: string, format: uuid }, uniqueItems: true }
+    BalanceRequest:
+      type: object
+      additionalProperties: false
+      required: [newBalanceMinor, occurredAt, localDate]
+      properties:
+        newBalanceMinor: { type: integer, format: int64 }
+        occurredAt: { type: string, format: date-time }
+        localDate: { type: string, format: date }
+    TransferRequest:
+      type: object
+      additionalProperties: false
+      required: [fromWalletId, toWalletId, amountMinor, occurredAt, localDate]
+      properties:
+        fromWalletId: { type: string, format: uuid }
+        toWalletId: { type: string, format: uuid }
+        amountMinor: { type: integer, format: int64, minimum: 1 }
+        receivedAmountMinor: { type: integer, format: int64, minimum: 1, description: Required across currencies. Otherwise equal to amountMinor. }
+        feeMinor: { type: integer, format: int64, minimum: 1, description: Separate expense on the source wallet. }
+        occurredAt: { type: string, format: date-time }
+        localDate: { type: string, format: date }
+        note: { type: string, nullable: true, description: Optional outgoing note. }
+        includeInReports: { type: boolean, description: Both sides default to excluded. }
+    ParticipantChoice:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    TransactionImpact:
+      type: object
+      required: [transactionCount, walletIds, pairedAmountMinor]
+      properties:
+        transactionCount: { type: integer, minimum: 1 }
+        walletIds: { type: array, items: { type: string, format: uuid }, description: Selected wallet first, then the paired wallet if present. }
+        pairedAmountMinor: { type: integer, nullable: true }
     TransactionRequest:
       type: object
       additionalProperties: false
@@ -583,11 +681,14 @@ components:
         amountMinor: { type: integer, format: int64, minimum: 1 }
         occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
         localDate: { type: string, format: date, description: Calendar date used for filtering and grouping. }
-        note: { type: string, nullable: true }
-        includeInReports: { type: boolean, description: Defaults to true on creation. Omit to preserve on edit. }
+        note: { type: string, nullable: true, description: Omit to preserve on edit. Null clears the note. }
+        includeInReports: { type: boolean, description: Supply for a manual override. Otherwise defaults on creation and category changes exclude debt and paired transfers. }
+        participantId: { type: string, format: uuid, nullable: true, description: Omit to preserve on edit. Null clears the participant. }
+        applyToPair: { type: boolean, description: Required when editing a live pair. }
+        pairedAmountMinor: { type: integer, format: int64, minimum: 1, description: Counterpart amount when editing both sides across currencies. }
     Transaction:
       type: object
-      required: [id, walletId, categoryId, amountMinor, occurredAt, localDate, note, includeInReports, currency, type]
+      required: [id, walletId, categoryId, amountMinor, occurredAt, localDate, note, includeInReports, currency, type, direction, reportFlagOverridden, participantId, participantName, pairedTransactionId, transferRate]
       properties:
         id: { type: string, format: uuid }
         walletId: { type: string, format: uuid }
@@ -598,7 +699,13 @@ components:
         note: { type: string, nullable: true }
         includeInReports: { type: boolean }
         currency: { $ref: '#/components/schemas/Currency' }
-        type: { $ref: '#/components/schemas/CategoryType' }
+        type: { type: string, enum: [income, expense, debt] }
+        direction: { type: string, enum: [inflow, outflow] }
+        reportFlagOverridden: { type: boolean }
+        participantId: { type: string, format: uuid, nullable: true }
+        participantName: { type: string, nullable: true }
+        pairedTransactionId: { type: string, format: uuid, nullable: true }
+        transferRate: { type: string, nullable: true, description: Destination per source unit on the outgoing side. }
     Report:
       type: object
       required: [from, to, currency, inflowMinor, outflowMinor, netMinor, categories, omittedCurrencies]

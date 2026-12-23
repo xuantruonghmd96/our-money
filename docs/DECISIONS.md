@@ -6,7 +6,6 @@
 - Flutter 3.50 vs 3.47: depends on plugin compatibility (local DB, secure storage, Google sign-in, image picking, contacts).
 - Google sign-in on a sideloaded APK (package name and signing fingerprint). Create the release keystore early and back it up.
 - Calendar of seasonal effects (which dates trigger snow, coins, blossom) and whether the server provides it.
-- Whether editing or deleting a transfer should also offer to apply to its transfer-fee expense.
 - Backup and restore plan for Neon.
 - V2 import/export formats (not needed for V1).
 
@@ -68,7 +67,7 @@
 - Account defaults are VND, Monday and English, matching the web defaults and Settings design. Weekdays use `DayOfWeek` numbering with Sunday as zero. Wallets and categories may omit an icon to preserve existing rows. Icons and participant avatars use text identifiers.
 - Categories apply to all wallets by default. A category can select individual wallets through owned, soft-deletable `category_wallets` rows. Only one live assignment per pair is allowed. A parent must be a visible root of the same type. PostgreSQL checks the parent owner and depth because a shared parent has no owner ID.
 - Lend and Repay decrease the wallet balance. Borrow and Collect increase it. The income and expense API keeps its existing contract until debt transactions arrive in package 1.5.
-- The outgoing transfer transaction holds the unique reference to the incoming transaction and the optional destination-per-source rate as `numeric(28,16)`. This allows both rows to be inserted without a circular dependency. The transfer-fee decision remains open.
+- The outgoing transfer transaction holds the unique reference to the incoming transaction and the optional destination-per-source rate as `numeric(28,16)`. This allows both rows to be inserted without a circular dependency. See package 1.5 for transfer fees.
 - Existing report exclusions count as manual overrides because the prototype defaulted to inclusion. Event, participant and transfer references include the transaction owner and survive soft deletion.
 
 ## System category catalog
@@ -96,3 +95,11 @@
 - Each category has its own wallet selection, independent of its parent. A null `walletIds` means all wallets. A nonempty list selects specific wallets. A name-only update preserves the existing settings. Changing assignments preserves history and allows in-place edits. New entries and wallet or category changes must use an applicable category.
 - Deleting an unused custom parent promotes its children to roots. An income or expense merge moves only the signed-in user’s direct live transactions from a custom or system source, including those hidden by wallet deletion. Debt categories cannot be merged. The source and its children stay in place. A destination may be custom or system, must have the same type and must cover every affected wallet. Otherwise the whole merge is rejected.
 - Parent and merge pickers and confirmations use the existing web sheets. Confirmations show counts and affected wallets. A hidden wallet uses a generic label.
+
+## M1 package 1.5 — Transactions
+
+- A transfer fee is independent. Creation saves both sides and the optional fee atomically. The fee is a regular, report-included expense in Other on the sending wallet. Later edits, report changes and deletions of either transfer side leave the fee untouched.
+- The transfer form uses one amount for the same currency and requires both amounts across currencies. The outgoing row stores destination units per source unit, accounting for each currency’s minor units. The API returns the rate as a decimal string to preserve precision.
+- Both sides keep their wallets and categories while paired. An edit or deletion requires an explicit choice of one side or both. Editing both copies changed dates, notes and report choices, preserving the different default notes when untouched. For a cross-currency amount edit the user can specify the counterpart amount. A single-sided amount edit changes only that amount and recalculates the stored rate. After deletion the surviving side remains visible and editable on its own.
+- Omitting the report flag applies the default on creation or category change unless the user previously overrode it. An explicit flag records a manual choice. Debt and transfers default to excluded. Debt never contributes to income or expense totals. The transaction picker reads existing participants only. Creation and management follow in 1.6.
+- Balance adjustments use the balance through the selected local date, including excluded entries. The server rejects a zero difference or a difference that cannot fit a positive 64-bit amount. It saves the difference in the corresponding system Other category with the fixed note “Balance adjustment” and reports excluded.
