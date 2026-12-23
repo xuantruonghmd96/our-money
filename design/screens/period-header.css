@@ -1,0 +1,138 @@
+/* Wallet, balance and period strip follow the Transactions list. */
+.period-header,
+.report-summary {
+  background: var(--surface);
+  color: var(--text);
+}
+
+[data-theme="image"] :is(.period-header, .report-summary) {
+  background: transparent;
+}
+
+.period-header .toolbar {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 8px 0;
+}
+
+/* Reserve the same space as the two actions, including on screens with Back. */
+.period-header .toolbar::before { content: ""; width: 88px; }
+.period-header .toolbar > .ib { position: absolute; left: 8px; }
+.period-header .tools { display: flex; }
+
+.period-header svg { stroke-width: 1.8; }
+.period-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.period-header button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.period-header .ib { width: 44px; border-radius: 12px; }
+.period-header .pill {
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--pill);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.period-header .balance {
+  padding: 6px 20px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.period-header .balance strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.period-header .periods {
+  position: relative;
+  box-shadow: inset 0 -1px var(--divider-strong);
+}
+
+.period-header .tabs {
+  display: flex;
+  margin-inline: 28px;
+  padding-bottom: 1px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.period-header .tab {
+  flex: 1 0 calc(100% / 3);
+  position: relative;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .4px;
+  white-space: nowrap;
+  color: var(--muted);
+  scroll-snap-align: center;
+}
+
+.period-header [aria-selected="true"] { color: var(--text); }
+.period-header [aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 22% -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.period-header .jump {
+  position: absolute;
+  right: 8px;
+  bottom: -8px;
+  width: 44px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--text) 25%, transparent);
+}
+
+[data-theme="image"] .jump { color: var(--dialog-base); }
+
+.report-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: 6px;
+  padding: 10px 20px;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.report-summary .net {
+  grid-column: 2;
+  min-width: 160px;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider-strong);
+}
+
+.report-summary .rates {
+  align-self: end;
+  font-size: 14px;
+  color: var(--muted);
+}
