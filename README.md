@@ -180,12 +180,18 @@ Use the login access token in Swagger UI's **Authorize** dialog or send the `Aut
 | `/wallets` | GET active and archived wallets, balances, credit details and transaction counts. POST a name and currency, with optional `type` (`regular` or `credit`), `icon`, `creditLimitMinor`, `openingBalanceMinor` and `localDate`. A nonzero opening requires the local date. Use a negative opening for an amount owed. |
 | `/categories` | GET system keys and custom categories. POST a name and type (`income` or `expense`) to create a custom category. |
 | `/transactions` | GET with optional `from`, `to` and `walletId`. POST a transaction using the example below. |
-| `/reports` | GET with the same date bounds and either `currency=VND` for all wallets or `walletId=<id>` for one wallet. |
+| `/reports` | GET included income and expenses by category plus separate debt activity. Use `period=day`, `week`, `month`, `quarter`, `year`, `custom` or `all` and an optional `walletId`. Named periods use the account base currency. |
+| `/reports/debts` | GET all-time debt balances by person, including settled balances and entries excluded from reports. |
+| `/reports/settings` | GET or PUT the account’s `baseCurrency` and `weekStartsOn` (0 for Sunday through 6 for Saturday). PUT requires both fields. |
 
-Transaction and report queries use the recorded local date. Supply ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive. Omit either bound to leave that side open, or omit both for all time. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
+Transaction and report queries use the recorded local date. For calendar periods, send today's local date as `asOf` and optionally a date within the desired period as `anchor`. The current period includes entries through today. A custom report takes both `from` and `to` as ISO 8601 timestamps at local midnight. The start is inclusive and the end is exclusive.
+
+Without `period`, reports accept the original optional date bounds with either `currency` for all wallets or `walletId` for a single wallet in its own currency. These examples assume December 21 in Vietnam. The URL encodes the plus sign in the offset as `%2B`.
 
 ```http
 GET /api/v1/transactions?from=2026-12-01T00:00:00%2B07:00&to=2026-12-22T00:00:00%2B07:00
+GET /api/v1/reports?period=week&anchor=2026-12-14&asOf=2026-12-21
+GET /api/v1/reports?period=custom&from=2026-12-01T00:00:00%2B07:00&to=2026-12-22T00:00:00%2B07:00
 GET /api/v1/reports?from=2026-12-22T00:00:00%2B07:00&currency=VND
 GET /api/v1/wallets?asOf=2026-12-21
 ```

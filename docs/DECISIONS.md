@@ -114,3 +114,10 @@
 - Add transaction lists participants newest first. Typing or choosing a contact creates a participant immediately. An exact name match after trimming, Unicode normalization and lowercasing reuses an existing participant. The management list sorts by name.
 - Where supported, the browser’s contact picker requests only the chosen contact’s name. Other browsers retain name entry and existing participant selection. Android contacts access stays in M2.
 - Event editing reuses the Add event form. Participant rename and deletion use the existing sheets. Event icons and optional participant avatars use the shared catalog.
+
+## M1 package 1.7 — Reports API
+
+- A named `period` uses the signed-in account’s base currency, including when filtered to one wallet. Until M3, `omittedCurrencies` lists other currencies with eligible entries. Requests without `period` keep the web prototype’s explicit reporting currency or single-wallet currency.
+- For calendar reports, `anchor` selects the period and the account setting determines the first day of the week. An omitted anchor defaults to the client’s local `asOf` date, which defaults to the UTC date. The current period ends at tomorrow’s midnight. Returned calendar boundaries use zero-offset midnight to represent dates. Custom ranges keep both supplied midnight offsets and use an exclusive upper bound. All time includes future entries.
+- Report totals use included transactions grouped by their assigned category. The separate debt summary nets included debt activity within the selected period for each person. The Debt screen uses all visible debt entries across all dates regardless of the report flag. Lend and Repay increase the signed amount owed to the user. Borrow and Collect decrease it. Sum positive and negative balances separately after netting each person.
+- Missing and deleted participants form one “Someone” balance with null identity fields. The debt list includes settled balances and the most recent debt category and local date for each person. A tie on local date uses the UTC instant, then the transaction ID.
