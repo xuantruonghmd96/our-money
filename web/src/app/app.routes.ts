@@ -29,6 +29,8 @@ export const routes: Routes = [
       { path: 'wallets', component: Wallets, data: { mainTab: true } },
       { path: 'report', component: Report, data: { mainTab: true } },
       { path: 'categories', component: Categories },
+      { path: 'events', loadComponent: () => import('./features/events/events').then(m => m.Events) },
+      { path: 'participants', loadComponent: () => import('./features/participants/participants').then(m => m.Participants) },
       { path: 'account', component: Account, data: { mainTab: true } },
     ],
   },

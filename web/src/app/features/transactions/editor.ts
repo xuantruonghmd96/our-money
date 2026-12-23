@@ -3,7 +3,7 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ApiClient, Category, ParticipantChoice, TransactionImpact, TransactionRequest } from '../../core/api/client';
+import { ApiClient, Category, MoneyEvent, ParticipantChoice, TransactionImpact, TransactionRequest } from '../../core/api/client';
 import { errorMessage } from '../../core/auth/session';
 import { Ledger } from '../../core/ledger';
 import { CatalogIcon } from '../../shared/catalog-icon';
@@ -12,13 +12,15 @@ import { calendarDay, instantFor, moveDay } from '../../shared/dates';
 import { categoryName, en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
 import { money, toMinor, walletMinor } from '../../shared/money';
+import { eventDates } from '../events/event-dates';
+import { ParticipantPicker } from '../participants/participant-picker';
 import { CategoryForm } from '../categories/category-form';
 import { appliesTo, categoryTree } from '../categories/tree';
 import { Sheet } from '../../shared/sheet';
 
 @Component({
   selector: 'app-editor',
-  imports: [CategoryForm, CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
+  imports: [ParticipantPicker, CategoryForm, CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
 })
@@ -44,9 +46,13 @@ export class Editor {
   readonly feeWallet = computed(() => this.ledger.view().walletById.get(this.impact()?.feeWalletId ?? ''));
   readonly pairedAmount = this.fb.control('');
   readonly participant = signal<ParticipantChoice | null | undefined>(undefined);
-  readonly people = signal<ParticipantChoice[]>([]);
-  readonly peopleError = signal('');
-  readonly loadingPeople = signal(false);
+  readonly event = signal<Pick<MoneyEvent, 'id' | 'name'> | null | undefined>(undefined);
+  readonly eventDates = eventDates;
+  readonly showEvents = signal(false);
+  readonly events = rxResource({
+    params: () => this.showEvents() || undefined,
+    stream: () => this.api.listEvents(),
+  });
   readonly money = money;
   readonly original = this.ledger.view().transactions.find(t => t.id === this.id);
   readonly originalAmount = this.original ? money(this.original.amountMinor, this.original.currency, true) : '';
@@ -90,6 +96,8 @@ export class Editor {
 
   constructor() {
     if (this.adjust) this.fields.excluded.disable();
+    if (this.original?.eventId && this.original.eventName)
+      this.event.set({ id: this.original.eventId, name: this.original.eventName });
     if (this.original?.participantId && this.original.participantName)
       this.participant.set({ id: this.original.participantId, name: this.original.participantName });
     if (this.transfer) this.setDestination(this.ledger.view().activeWallets.find(w => w.id !== this.walletId())?.id ?? '');
@@ -108,18 +116,6 @@ export class Editor {
 
   get received() { return toMinor(this.fields.received.value, this.destination()?.currency ?? 'VND'); }
   get fee() { return toMinor(this.fields.fee.value, this.wallet()?.currency ?? 'VND'); }
-
-  async loadPeople() {
-    this.peopleError.set('');
-    this.loadingPeople.set(true);
-    try {
-      this.people.set(await firstValueFrom(this.api.listTransactionParticipants()));
-    } catch (error) {
-      this.peopleError.set(errorMessage(error));
-    } finally {
-      this.loadingPeople.set(false);
-    }
-  }
 
   readonly dateLabel = computed(() => {
     if (!this.date()) return en.date;
@@ -238,6 +234,7 @@ export class Editor {
         const pair = this.pairedWallet();
         const body: TransactionRequest = {
           ...timing, walletId, categoryId: category!.id, amountMinor, note: note.trim() || null, includeInReports,
+          eventId: this.event() === null ? null : this.event()?.id,
           participantId: this.participant() === null ? null : this.participant()?.id, applyToPair,
         };
         if (applyToPair && pair && pair.currency !== this.wallet()?.currency) {

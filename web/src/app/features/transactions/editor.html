@@ -101,11 +101,18 @@
         @if (date() && !ledger.contains(date())) { <p class="sub warning">{{ t.otherPeriod }}</p> }
       </section>
       @if (manual && !original?.pairedTransactionId) {
-        <button type="button" class="row card" (click)="peopleSheet.open(); loadPeople()">
-          <app-icon class="muted" name="user" [size]="24" /><span class="muted">{{ t.with }}</span>
-          <span class="grow">{{ participant()?.name ?? (direction() === 'debt' ? t.someone : '') }}</span>
-          <app-icon class="muted" name="right" [size]="18" />
-        </button>
+        <section class="card">
+          <button type="button" class="row" (click)="peoplePicker.open()">
+            <app-icon class="muted" name="user" [size]="24" /><span class="muted">{{ t.with }}</span>
+            <span class="grow">{{ participant()?.name ?? (direction() === 'debt' || (original?.participantId && participant() === undefined) ? t.someone : '') }}</span>
+            <app-icon class="muted" name="right" [size]="18" />
+          </button>
+          <button type="button" class="row" (click)="showEvents.set(true); eventSheet.open()">
+            <app-icon class="muted" name="calendar" [size]="24" />
+            <span class="grow" [class.muted]="!event()">{{ event()?.name ?? t.selectEvent }}</span>
+            <app-icon class="muted" name="right" [size]="18" />
+          </button>
+        </section>
       }
       @if (transfer) {
         <section class="card">
@@ -156,19 +163,20 @@
   }
 </app-sheet>
 <app-category-form #categoryForm (changed)="createdCategory($event)" />
-<app-sheet #peopleSheet [title]="t.with">
-  <button class="row" (click)="participant.set(null); peopleSheet.close()">{{ t.someone }}</button>
-  @if (loadingPeople()) { <p class="row muted" role="status">{{ t.loading }}</p> }
-  @else if (peopleError()) {
-    <p class="row error" role="alert">{{ peopleError() }} <button class="link" (click)="loadPeople()">{{ t.retry }}</button></p>
-  } @else {
-    @for (person of people(); track person.id) {
-      <button class="row" (click)="participant.set(person); peopleSheet.close()">
-        <app-icon name="user" /><span class="grow">{{ person.name }}</span>
-        @if (person.id === participant()?.id) { <app-icon name="check" /> }
+<app-participant-picker #peoplePicker [selected]="participant()?.id" (choose)="participant.set($event)" />
+<app-sheet #eventSheet [title]="t.selectEvent">
+  <button class="row" (click)="event.set(null); eventSheet.close()">{{ t.noEvent }}</button>
+  @if (events.error()) {
+    <p class="row error" role="alert">{{ t.failed }} <button class="link" (click)="events.reload()">{{ t.retry }}</button></p>
+  } @else if (events.hasValue()) {
+    @for (item of events.value(); track item.id) {
+      <button class="row label" (click)="event.set(item); eventSheet.close()">
+        <app-catalog-icon [icon]="item.icon" />
+        <span class="grow">{{ item.name }}<span class="sub">{{ eventDates(item) }}</span></span>
+        @if (item.id === event()?.id) { <app-icon name="check" /> }
       </button>
-    } @empty { <p class="row muted">{{ t.noParticipants }}</p> }
-  }
+    } @empty { <p class="row muted">{{ t.noEvents }}</p> }
+  } @else { <p class="row muted" role="status">{{ t.loading }}</p> }
 </app-sheet>
 <app-sheet #confirm [title]="deleting() ? (feeWallet() ? t.confirmTransferDelete : t.confirmDelete) : t.pairPrompt">
   @if (original && impact(); as preview) {

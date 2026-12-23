@@ -1,0 +1,66 @@
+<main class="page">
+  <header class="top">
+    <a class="icon" routerLink="/account" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+    <h1>{{ t.events }}</h1>
+    <button class="icon" [attr.aria-label]="t.addEvent" (click)="open()"><app-icon name="plus" /></button>
+  </header>
+  <section class="card">
+    @if (events.error()) {
+      <div class="empty"><p role="alert">{{ message(events.error()) }}</p><button class="link" (click)="events.reload()">{{ t.retry }}</button></div>
+    } @else if (events.isLoading()) { <p class="empty" role="status">{{ t.loading }}</p> }
+    @else {
+      @for (item of events.value(); track item.id) {
+        <button class="row event label" (click)="open(item)">
+          <app-catalog-icon [icon]="item.icon" />
+          <span class="grow">{{ item.name }}<span class="sub">{{ dates(item) }}</span></span>
+          @if (item.totals.length) {
+            <span class="amount">
+              @for (total of item.totals; track total.currency) {
+                <span>{{ money(total.netMinor, total.currency, true, true) }}</span>
+              }
+            </span>
+          }
+        </button>
+      } @empty { <p class="empty muted">{{ t.noEvents }}</p> }
+    }
+  </section>
+</main>
+<dialog #dialog [attr.aria-label]="original() ? t.editEvent : t.addEvent" (cancel)="busy() && $event.preventDefault()">
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <header class="top">
+      <button type="button" class="icon" [disabled]="busy()" (click)="dialog.close()" [attr.aria-label]="t.close"><app-icon name="close" /></button>
+      <h2>{{ original() ? t.editEvent : t.addEvent }}</h2>
+      @if (original(); as item) {
+        <button type="button" class="icon out" [disabled]="busy()" [attr.aria-label]="t.deleteEvent" (click)="confirm.preview(item)">
+          <app-icon name="trash" />
+        </button>
+      }
+    </header>
+    <section class="card">
+      <div class="row name">
+        <button type="button" class="icon" [attr.aria-label]="t.chooseIcon" (click)="picker.open()"><app-catalog-icon [icon]="icon()" /></button>
+        <input class="grow" formControlName="name" [attr.aria-label]="t.eventName" [placeholder]="t.eventName" required />
+      </div>
+      @if (form.controls.name.touched && form.controls.name.invalid) { <p class="error" role="alert">{{ t.nameRequired }}</p> }
+      @for (field of ['startDate', 'endDate']; track field) {
+        <label class="row">
+          <app-icon class="muted" name="calendar" [size]="24" />
+          <span class="date muted">{{ field === 'startDate' ? t.from : t.to }}</span>
+          <input class="grow" type="date" [formControlName]="field" min="0001-01-01" max="9999-12-31" />
+          <app-icon class="muted" name="right" [size]="18" />
+        </label>
+      }
+      @if (form.hasError('range')) { <p role="alert" class="error">{{ t.invalidRange }}</p> }
+      <label class="row">
+        <app-icon class="muted" name="note" [size]="24" />
+        <input class="grow" formControlName="note" [attr.aria-label]="t.note" [placeholder]="t.noteHint" />
+      </label>
+    </section>
+    <footer class="card">
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      <button class="primary" [disabled]="busy()">{{ busy() ? t.saving : t.save }}</button>
+    </footer>
+  </form>
+</dialog>
+<app-icon-picker #picker [selected]="icon()" (choose)="icon.set($event)" />
+<app-reference-delete #confirm kind="event" (deleted)="refresh()" />

@@ -32,7 +32,7 @@ export class Dashboard {
     const view = this.ledger.view();
     const needle = this.filter().toLowerCase().trim();
     const entries = view.transactions.filter(t => !needle || [
-      t.note, t.participantName ?? (t.type === 'debt' ? en.someone : ''),
+      t.note, t.eventName, t.participantName ?? (t.type === 'debt' || t.participantId ? en.someone : ''),
       view.walletById.get(t.walletId)?.name, categoryName(view.categoryById.get(t.categoryId)!),
     ].some(v => v?.toLowerCase().includes(needle)));
     return byDay(entries).map(day => {

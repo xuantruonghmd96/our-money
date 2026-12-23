@@ -7,7 +7,8 @@ namespace OurMoney.Api.Core;
 
 public sealed record TransactionResponse(Guid Id, Guid WalletId, Guid CategoryId, string Type,
     string Currency, long AmountMinor, DateTime OccurredAt, DateOnly LocalDate, string? Note, bool IncludeInReports,
-    string Direction, bool ReportFlagOverridden, Guid? ParticipantId, string? ParticipantName, Guid? PairedTransactionId,
+    string Direction, bool ReportFlagOverridden, Guid? ParticipantId, string? ParticipantName,
+    Guid? EventId, string? EventName, Guid? PairedTransactionId,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)] decimal? TransferRate);
 
 public sealed record TransactionImpact(int TransactionCount, Guid[] WalletIds, long? PairedAmountMinor,
@@ -23,6 +24,7 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
             t.Category.DebtDirection ?? (t.Category.Type == "income" ? "inflow" : "outflow"),
             t.ReportFlagOverridden, t.ParticipantId,
             db.Participants.Where(p => p.Id == t.ParticipantId).Select(p => p.Name).SingleOrDefault(),
+            t.EventId, db.Events.Where(e => e.Id == t.EventId).Select(e => e.Name).SingleOrDefault(),
             db.Transactions.Where(p => p.Id == t.TransferDestinationId || p.TransferDestinationId == t.Id)
                 .Select(p => (Guid?)p.Id).SingleOrDefault(), t.TransferRate));
 
@@ -142,6 +144,9 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
                 return new();
             if (categoryChanged) defaultFlag = category.Type != "debt";
         }
+        if (request.EventId is Guid eventId && existing?.EventId != eventId &&
+            !await db.Events.AnyAsync(e => e.Id == eventId, ct))
+            return new();
         if (request.ParticipantId is Guid participant && existing?.ParticipantId != participant &&
             !await db.Participants.AnyAsync(p => p.Id == participant, ct))
             return new();
@@ -159,6 +164,7 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
             item.LocalDate = request.LocalDate!.Value;
             if (request.HasNote) item.Note = request.Note;
         }
+        if (request.HasEvent) item.EventId = request.EventId;
         if (request.HasParticipant) item.ParticipantId = request.ParticipantId;
         SetReportFlag(item, request.IncludeInReports, defaultFlag);
         await db.SaveChangesAsync(ct);

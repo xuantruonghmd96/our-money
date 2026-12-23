@@ -164,6 +164,8 @@ public sealed class TransactionRequest : EntryRequest
     [Required]
     public Guid? CategoryId { get; init; }
 
+    internal bool HasEvent { get; private set; }
+    public Guid? EventId { get; init { field = value; HasEvent = true; } }
     internal bool HasParticipant { get; private set; }
     public Guid? ParticipantId { get; init { field = value; HasParticipant = true; } }
     public bool? ApplyToPair { get; init; }
@@ -228,4 +230,28 @@ public sealed class ReportQuery : PeriodQuery
             yield return new ValidationResult("Select a reporting currency for all wallets.", ["currency"]);
         }
     }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class EventRequest : RenameRequest, IValidatableObject
+{
+    [Required]
+    public string Icon { get; init; } = string.Empty;
+    public DateOnly? StartDate { get; init; }
+    public DateOnly? EndDate { get; init; }
+
+    [RegularExpression(@"[^\0]*")]
+    public string? Note { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (StartDate > EndDate)
+            yield return new ValidationResult("The end date cannot precede the start date.", ["endDate"]);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class CreateParticipantRequest : RenameRequest
+{
+    public string? Avatar { get; init; }
 }
