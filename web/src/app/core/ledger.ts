@@ -30,7 +30,7 @@ export class Ledger {
   readonly data = rxResource({
     params: () => this.selection(),
     stream: ({ params: selection }) => forkJoin({
-      wallets: this.api.listWallets({ asOf: this.today() }), categories: this.api.listCategories(),
+      wallets: this.api.listWallets({ asOf: this.today() }), categories: this.api.listCategories({ includeDebt: true }),
     }).pipe(switchMap(({ wallets, categories }) => {
       const totals = balances(wallets);
       const displayWallets = wallets.map(w => ({ ...w, displayIcon: w.icon ?? (w.type === 'credit' ? 'basic.card' : 'basic.wallet') }));

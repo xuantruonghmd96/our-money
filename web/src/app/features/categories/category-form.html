@@ -1,0 +1,111 @@
+@let category = original();
+@let title = category ? t.editCategory : t.addCategory;
+@let stats = impact();
+<dialog #dialog [attr.aria-label]="title" (close)="opened.set(false)">
+  @if (opened()) {
+    <form (submit)="$event.preventDefault(); save()">
+      <header class="top">
+        <button type="button" class="icon" (click)="dialog.close()" [attr.aria-label]="t.close"><app-icon name="close" /></button>
+        <h2>{{ title }}</h2>
+      </header>
+      <section class="card">
+        <div class="row name">
+          <button class="icon" type="button" [attr.aria-label]="t.chooseIcon" (click)="picker.open()">
+            <app-catalog-icon [icon]="displayIcon()" />
+          </button>
+          <input class="grow" [attr.aria-label]="t.categoryName" [formControl]="name" [placeholder]="t.categoryName" />
+        </div>
+        @if (name.touched && name.invalid) { <p role="alert" class="error">{{ t.nameRequired }}</p> }
+        @if (category) {
+          <div class="row muted"><span class="grow">{{ t.categoryType }}</span>{{ t[type()] }}</div>
+        } @else {
+          <div class="segments" role="group" [attr.aria-label]="t.categoryType">
+            <button type="button" [attr.aria-pressed]="type() === 'expense'" (click)="changeType('expense')">{{ t.expense }}</button>
+            <button type="button" [attr.aria-pressed]="type() === 'income'" (click)="changeType('income')">{{ t.income }}</button>
+          </div>
+        }
+        <button class="row parent" type="button" (click)="parents.open()" [disabled]="!!category && (!stats || !!stats.childCount)">
+          <app-icon class="muted" name="tree" /><span class="grow muted">{{ t.parent }}</span>
+          @if (parent(); as p) { <span class="label">{{ label(p) }}</span> }
+          <app-icon class="muted" name="right" [size]="18" />
+        </button>
+        <label class="row">
+          <app-icon class="muted" name="wallet" /><span class="grow">{{ t.applyAll }}</span>
+          <input type="checkbox" role="switch" [checked]="all()" (change)="all.set(!all()); error.set('')" />
+        </label>
+      </section>
+      @if (!all()) {
+        <section class="card">
+          @for (wallet of ledger.view().activeWallets; track wallet.id) {
+            <label class="row">
+              <input type="checkbox" [checked]="selected().includes(wallet.id)" (change)="toggle(wallet.id); error.set('')" />
+              <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" /><span class="grow">{{ wallet.name }}</span>
+            </label>
+          } @empty { <p class="row muted">{{ t.noActive }}</p> }
+          @for (id of selected(); track id) {
+            @let wallet = ledger.view().walletById.get(id);
+            @if (!wallet || wallet.isArchived) {
+              <p class="row muted">{{ wallet?.name ?? t.deletedWallet }}</p>
+            }
+          }
+        </section>
+      }
+      @if (category) {
+        <button class="card row" type="button" [disabled]="!stats?.transactionCount || busy()" (click)="targets.open()">
+          <app-icon name="merge" /><span class="grow">{{ t.mergeInto }}</span><app-icon name="right" class="muted" [size]="18" />
+        </button>
+        <button class="card row out" type="button" [disabled]="!stats || !!stats.transactionCount || busy()"
+          (click)="target.set(null); confirmation.open()">
+          <app-icon name="trash" /><span class="grow">{{ t.deleteCategory }}</span>
+          @if (stats?.transactionCount) { <span class="count">{{ t.entryCount(stats!.transactionCount) }}</span> }
+        </button>
+        @if (!stats) {
+          @if (error()) { <button type="button" class="link" (click)="loadImpact(category)">{{ t.retry }}</button> }
+          @else { <p class="row muted" role="status">{{ t.loading }}</p> }
+        }
+      }
+      <footer class="card">
+        @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+        <button class="primary" type="submit" [disabled]="busy()">{{ busy() ? t.saving : t.save }}</button>
+      </footer>
+    </form>
+  }
+</dialog>
+<app-icon-picker #picker [selected]="displayIcon()" (choose)="icon.set($event)" />
+<app-sheet #parents [title]="t.parent">
+  <button class="row" (click)="parent.set(null); parents.close()">{{ t.noParent }}</button>
+  @if (opened()) {
+    @for (c of roots(); track c.id) {
+      <button class="row" (click)="parent.set(c); parents.close()">
+        <app-avatar [category]="c" /><span class="grow">{{ label(c) }}</span>
+        @if (parent()?.id === c.id) { <app-icon name="check" /> }
+      </button>
+    }
+  }
+</app-sheet>
+<app-sheet #targets [title]="t.mergeInto">
+  @if (stats?.transactionCount) {
+    @for (c of destinations(); track c.id) {
+      <button class="row" [class.child]="c.parentId" (click)="target.set(c); targets.close(); confirmation.open()">
+        <app-avatar [category]="c" [small]="!!c.parentId" /><span class="grow">{{ label(c) }}</span>
+      </button>
+    }
+  }
+</app-sheet>
+<app-sheet #confirmation [title]="target() ? t.mergeInto : t.deleteCategory">
+  @if (category && stats) {
+    <div class="stack">
+      @if (target(); as dest) {
+        <p>{{ t.mergeWarning(label(category), label(dest)) }}</p>
+      } @else {
+        <p>{{ t.deleteCategoryWarning(label(category)) }}</p>
+        @if (stats.childCount) { <p>{{ t.promote(stats.childCount) }}</p> }
+      }
+      <p>{{ t.entryCount(stats.transactionCount) }} · {{ affectedWallets() }}</p>
+      <button class="primary" [class.danger]="!target()" (click)="confirmation.close(); confirm(category)">
+        {{ target() ? t.merge : t.delete }}
+      </button>
+      <button class="link" (click)="confirmation.close()">{{ t.cancel }}</button>
+    </div>
+  }
+</app-sheet>

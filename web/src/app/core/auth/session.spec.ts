@@ -44,7 +44,7 @@ describe('browser session', () => {
 
   it('shares one refresh for concurrent 401s and retries each request once', async () => {
     store.start(ticket);
-    const reads = Promise.all([firstValueFrom(api.listWallets({})), firstValueFrom(api.listCategories())]);
+    const reads = Promise.all([firstValueFrom(api.listWallets({})), firstValueFrom(api.listCategories({}))]);
     http.expectOne('/api/v1/wallets').flush('', unauthorized);
     http.expectOne('/api/v1/categories').flush('', unauthorized);
     http.expectOne('/api/v1/auth/refresh').flush(JSON.stringify({ ...ticket, accessToken: 'new' }));

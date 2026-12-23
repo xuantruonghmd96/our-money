@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using OurMoney.Api.Core;
-using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Controllers;
 
@@ -8,53 +7,49 @@ namespace OurMoney.Api.Controllers;
 public sealed class CategoriesController(CategoryService categories) : MoneyController
 {
     [HttpGet]
-    public Task<List<CategoryResponse>> List(CancellationToken ct) => categories.ListAsync(ct);
+    public Task<List<CategoryResponse>> List([FromQuery] bool includeDebt, CancellationToken ct) =>
+        categories.ListAsync(includeDebt, ct);
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CategoryResponse>> Get(Guid id, CancellationToken ct) =>
-        await categories.GetAsync(id, ct) is { } category ? Ok(Details(category)) : NotFound();
+        await categories.GetAsync(id, ct) is { } category ? Ok(category) : NotFound();
+
+    [HttpGet("{id:guid}/impact")]
+    public async Task<ActionResult<CategoryImpact>> Impact(Guid id, CancellationToken ct) =>
+        await categories.ImpactAsync(id, ct) is { } impact ? Ok(impact) : NotFound();
 
     [HttpPost]
-    public async Task<ActionResult<CategoryResponse>> Create(CreateCategoryRequest request, CancellationToken ct)
-    {
-        var category = await categories.CreateAsync(request, ct);
-        return CreatedAtAction(nameof(Get), new { category.Id }, Details(category));
-    }
+    public async Task<IActionResult> Create(CreateCategoryRequest request, CancellationToken ct) =>
+        Result(await categories.SaveAsync(null, request, ct), created: true);
 
     [HttpPut("{id:guid}")]
-    public async Task<ActionResult<CategoryResponse>> Rename(Guid id, RenameRequest request, CancellationToken ct)
-    {
-        var category = await categories.GetAsync(id, ct);
-        if (category is null)
-        {
-            return NotFound();
-        }
-        if (category.OwnerId is null)
-        {
-            return Forbid();
-        }
+    public async Task<IActionResult> Update(Guid id, UpdateCategoryRequest request, CancellationToken ct) =>
+        Result(await categories.SaveAsync(id, request, ct));
 
-        await categories.RenameAsync(category, request, ct);
-        return Ok(Details(category));
-    }
+    [HttpPost("{id:guid}/merge")]
+    public async Task<IActionResult> Merge(Guid id, MergeCategoryRequest request, CancellationToken ct) =>
+        Result(await categories.MergeAsync(id, request.DestinationId!.Value, ct));
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct) =>
+        Result(await categories.DeleteAsync(id, ct));
+
+    private IActionResult Result(CategoryWrite write, bool created = false)
     {
-        var category = await categories.GetAsync(id, ct);
-        if (category is null)
+        if (write.Missing) return NotFound();
+        if (write.Locked) return Forbid();
+        if (write.InvalidField is { } field)
         {
-            return NotFound();
+            ModelState.AddModelError(field, field switch
+            {
+                "parentId" => "Choose a root of the same type without creating a third level.",
+                "walletIds" => "Choose available wallets.",
+                "icon" => "Choose an available icon.",
+                _ => "Choose another category of the same type available in every affected wallet."
+            });
+            return ValidationProblem(ModelState);
         }
-        if (category.OwnerId is null)
-        {
-            return Forbid();
-        }
-
-        await categories.DeleteAsync(category, ct);
-        return NoContent();
+        if (write.Category is not { } category) return NoContent();
+        return created ? CreatedAtAction(nameof(Get), new { category.Id }, category) : Ok(category);
     }
-
-    private static CategoryResponse Details(Category category) =>
-        new(category.Id, category.Type, category.Name, category.SystemKey);
 }

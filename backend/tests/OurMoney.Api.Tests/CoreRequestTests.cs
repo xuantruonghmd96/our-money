@@ -82,6 +82,18 @@ public class CoreRequestTests
         Assert.Null((wallet with { CreditLimitMinor = null }).AvailableCreditMinor);
     }
 
+    [Fact]
+    public void SelectedWalletsMustBeNonemptyAndDistinct()
+    {
+        var id = Guid.CreateVersion7();
+        bool Valid(Guid[]? ids) => IsValid(new CreateCategoryRequest { Name = "Food", Type = "expense", WalletIds = ids });
+        Assert.True(Valid(null));
+        Assert.True(Valid([id]));
+        Assert.False(Valid([]));
+        Assert.False(Valid([Guid.Empty]));
+        Assert.False(Valid([id, id]));
+    }
+
     private static bool IsValid(object request) =>
         Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 }

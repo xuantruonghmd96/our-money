@@ -62,6 +62,16 @@ export const en = {
   projectedBalance: 'Projected balance',
   type: 'Transaction type', expense: 'Expense', income: 'Income', note: 'Note', noteHint: 'Write note',
   amount: 'Amount', invalidAmount: 'Enter a positive amount with the correct number of decimal places.',
+  categories: 'Categories', categoryType: 'Type', debt: 'Debt', editCategory: 'Edit category',
+  parent: 'Parent category', noParent: 'No parent', applyAll: 'Apply to all wallets',
+  chooseWallets: 'Select at least one wallet.', deleteCategory: 'Delete category',
+  mergeInto: 'Merge into another category', merge: 'Merge', deletedWallet: 'Deleted wallet',
+  deleteCategoryWarning: (name: string) => 'Delete “' + name + '”?',
+  promote: (count: number) => count === 1 ? '1 child will become a top-level category.'
+    : count + ' children will become top-level categories.',
+  entryCount: (count: number) => count + (count === 1 ? ' transaction' : ' transactions'),
+  mergeWarning: (from: string, to: string) =>
+    'Move all transactions from “' + from + '” to “' + to + '”? “' + from + '” will remain available.',
   category: 'Category', chooseCategory: 'Select category', addCategory: 'Add category',
   categoryName: 'Category name', requiredCategory: 'Choose a category.',
   date: 'Date', dateRequired: 'Select a valid date.', today: 'Today', prevDay: 'Previous day', nextDay: 'Next day',
@@ -75,6 +85,10 @@ export const en = {
 };
 
 const systemNames: Record<string, string> = {
+  'debt.lend': 'Lend',
+  'debt.collect': 'Collect',
+  'debt.borrow': 'Borrow',
+  'debt.repay': 'Repay',
   'expense.sent_money': 'Sent money',
   'expense.withdraw': 'Withdraw',
   'expense.lost': 'Lost',

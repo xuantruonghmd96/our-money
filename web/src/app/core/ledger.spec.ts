@@ -34,7 +34,7 @@ describe('period ledger', () => {
     ledger.select('cash');
     TestBed.tick();
     http.expectOne('/api/v1/wallets?asOf=2026-01-15').flush('[{"id":"cash","currency":"VND","balanceMinor":900,"projectedBalanceMinor":810}]');
-    http.expectOne('/api/v1/categories').flush('[]');
+    http.expectOne('/api/v1/categories?includeDebt=true').flush('[]');
     const current = reads('2026-01-01', '2026-01-16');
     current.entries.flush('[]');
     current.report.flush('{}');

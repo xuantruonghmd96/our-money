@@ -12,11 +12,13 @@ import { calendarDay, instantFor, moveDay } from '../../shared/dates';
 import { categoryName, en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
 import { money, toMinor } from '../../shared/money';
+import { CategoryForm } from '../categories/category-form';
+import { appliesTo, categoryTree } from '../categories/tree';
 import { Sheet } from '../../shared/sheet';
 
 @Component({
   selector: 'app-editor',
-  imports: [CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
+  imports: [CategoryForm, CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
 })
@@ -35,15 +37,12 @@ export class Editor {
   readonly selected = signal(this.ledger.view().categoryById.get(this.original?.categoryId ?? ''));
   readonly created = signal<Category[]>([]);
   readonly choices = computed(() =>
-    [...this.created(), ...this.ledger.view().categories].filter(c => c.type === this.direction()));
+    categoryTree([...this.created(), ...this.ledger.view().categories], this.direction()).flat()
+      .filter(c => appliesTo(c, this.walletId()) ||
+        (this.original?.categoryId === c.id && this.original.walletId === this.walletId())));
   readonly busy = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
-  readonly adding = signal(false);
-  readonly categoryError = signal('');
-  readonly categoryName = this.fb.control('', [Validators.required, Validators.pattern(/\S/)]);
-  readonly categoryForm = this.fb.group({ name: this.categoryName });
-
   private readonly initialWallet = this.ledger.view().wallet ??
     this.ledger.view().activeWallets.find(w => w.id === sessionStorage.getItem('our-money.last-wallet')) ??
     this.ledger.view().activeWallets[0];
@@ -85,33 +84,25 @@ export class Editor {
     if (amount && this.wallet()) this.fields.amount.setValue(money(amount, this.wallet()!.currency));
   }
 
-  showCategories() {
-    this.adding.set(false);
-    this.categoryName.reset();
-    this.categoryError.set('');
-    this.categorySheet().open();
+  changeWallet(id: string) {
+    this.fields.walletId.setValue(id);
+    if (!this.choices().some(c => c.id === this.selected()?.id)) this.selected.set(undefined);
+  }
+
+  createdCategory(category: Category | null) {
+    if (!category || category.type === 'debt') return;
+    this.created.update(items => [category, ...items]);
+    if (appliesTo(category, this.walletId())) {
+      this.direction.set(category.type);
+      this.selected.set(category);
+    } else {
+      this.categorySheet().open();
+    }
   }
 
   select(category: Category) {
     this.selected.set(category);
     this.categorySheet().close();
-  }
-
-  async createCategory() {
-    this.categoryName.markAsTouched();
-    if (this.categoryName.invalid || this.busy()) return;
-    this.busy.set(true);
-    try {
-      const category = await firstValueFrom(this.api.createCategory({
-        name: this.categoryName.value.trim(), type: this.direction(),
-      }));
-      this.created.update(items => [category, ...items]);
-      this.select(category);
-    } catch (error) {
-      this.categoryError.set(errorMessage(error));
-    } finally {
-      this.busy.set(false);
-    }
   }
 
   async save() {

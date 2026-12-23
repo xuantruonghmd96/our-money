@@ -1,0 +1,6 @@
+.parent { border-top: 1px solid var(--divider); }
+.parent .label { max-width: 45%; overflow-wrap: anywhere; text-align: right; }
+.row:disabled { opacity: 1; color: var(--muted); }
+.row.child { padding-left: 44px; }
+.count { font-size: 14px; }
+.stack { overflow-wrap: anywhere; }

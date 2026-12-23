@@ -15,7 +15,7 @@ import { IconPicker } from './icon-picker';
   selector: 'app-add-wallet',
   imports: [CatalogIcon, Icon, IconPicker, Sheet, ReactiveFormsModule],
   templateUrl: './add-wallet.html',
-  styleUrl: './add-wallet.css',
+  styleUrls: ['../../shared/edit-dialog.css', './add-wallet.css'],
 })
 export class AddWallet {
   private readonly api = inject(ApiClient);

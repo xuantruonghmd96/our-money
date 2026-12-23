@@ -22,6 +22,8 @@ const paths = {
   sent: 'M5 19 19 5M7 5h12v12', received: 'M19 5 5 19M17 19H5V7',
   profit: 'M2 17l7-8 5 5 8-10m-7 0h7v7',
   bag: 'M5 8h14l2 13H3L5 8Zm4 1V6a3 3 0 1 1 6 0v3',
+  merge: 'M5 4v3c0 4 7 3 7 8v5M19 4v3c0 4-7 3-7 8M8 16l4 4 4-4',
+  tree: 'M5 4v13h5M5 7h5M10 4h10v6H10zM10 14h10v6H10z',
   tag: 'M3 3h9l10 10-9 9L3 12ZM7 7h.1',
   car: 'M4 11l2-6h12l2 6M3 11h18v7H3zM5 19v2m14-2v2M7 14h.1M17 14h.1',
   bolt: 'M14 2 4 14h7l-1 8 10-13h-7z',

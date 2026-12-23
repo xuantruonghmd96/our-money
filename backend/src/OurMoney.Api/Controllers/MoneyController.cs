@@ -22,7 +22,9 @@ internal sealed class WriteConflictAttribute : ExceptionFilterAttribute
     {
         var title = context.Exception switch
         {
-            DbUpdateConcurrencyException => "The record was changed or deleted.",
+            PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }
+                or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.SerializationFailure } }
+                or DbUpdateConcurrencyException => "The record was changed or deleted.",
             CategoryReferenceException or DbUpdateException
             {
                 InnerException: PostgresException

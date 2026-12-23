@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { signedIn, signedOut } from './core/auth/session';
 import { Account } from './features/account/account';
 import { AuthPage } from './features/auth/auth';
+import { Categories } from './features/categories/categories';
 import { Dashboard } from './features/transactions/dashboard';
 import { Editor } from './features/transactions/editor';
 import { Wallets } from './features/wallets/wallets';
@@ -24,6 +25,7 @@ export const routes: Routes = [
       { path: 'transactions/:id', component: Editor },
       { path: 'wallets', component: Wallets, data: { mainTab: true } },
       { path: 'report', component: Report, data: { mainTab: true } },
+      { path: 'categories', component: Categories },
       { path: 'account', component: Account, data: { mainTab: true } },
     ],
   },
