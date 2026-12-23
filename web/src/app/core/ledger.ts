@@ -32,14 +32,16 @@ export class Ledger {
       wallets: this.api.listWallets({ asOf: this.today() }), categories: this.api.listCategories(),
     }).pipe(switchMap(({ wallets, categories }) => {
       const totals = balances(wallets);
-      const wallet = wallets.find(w => w.id === selection);
+      const displayWallets = wallets.map(w => ({ ...w, displayIcon: w.icon ?? (w.type === 'credit' ? 'basic.card' : 'basic.wallet') }));
+      const activeWallets = displayWallets.filter(w => !w.isArchived);
+      const wallet = activeWallets.find(w => w.id === selection);
       const currency = wallet?.currency ?? (totals.has(selection) ? selection : wallets[0]?.currency ?? 'VND');
       const walletId = wallet?.id;
       const account = {
-        wallets, categories, wallet, currency, totals,
+        wallets, activeWallets, archived: displayWallets.filter(w => w.isArchived), categories, wallet, currency, totals,
         projectedTotals: balances(wallets, 'projectedBalanceMinor'),
         categoryById: new Map(categories.map(c => [c.id, c])),
-        walletById: new Map(wallets.map(w => [w.id, w])),
+        walletById: new Map(displayWallets.map(w => [w.id, w])),
       };
       // Only the list and report depend on the selected range. Replace them together.
       return this.ranges.pipe(switchMap(range => {

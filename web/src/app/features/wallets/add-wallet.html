@@ -1,0 +1,78 @@
+@let wallet = original();
+@let title = wallet ? t.editWallet : t.addWallet;
+@let currency = fields.currency.value;
+<dialog #dialog [attr.aria-label]="title" (close)="opened.set(false)">
+  @if (opened()) {
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <header class="top">
+        <button type="button" class="icon" (click)="dialog.close()" [attr.aria-label]="t.close"><app-icon name="close" /></button>
+        <h2>{{ title }}</h2>
+      </header>
+      <section class="card">
+        <div class="row name">
+          <button class="icon" type="button" [attr.aria-label]="t.chooseIcon" (click)="picker.open()">
+            <app-catalog-icon [icon]="displayIcon" />
+          </button>
+          <input class="grow" [attr.aria-label]="t.walletName" formControlName="name" [placeholder]="t.walletName" required />
+        </div>
+        @if (fields.name.touched && fields.name.invalid) { <p role="alert" class="error">{{ t.nameRequired }}</p> }
+        @if (wallet) {
+          <div class="row"><span class="muted">{{ t.walletType }}</span>{{ credit() ? t.credit : t.regular }}</div>
+          <div class="row"><span class="muted">{{ t.currency }}</span>{{ currency }}</div>
+        } @else {
+          <div role="group" class="segments" [attr.aria-label]="t.walletType">
+            <button type="button" [attr.aria-pressed]="!credit()" (click)="setType(false)">{{ t.regular }}</button>
+            <button type="button" [attr.aria-pressed]="credit()" (click)="setType(true)">{{ t.credit }}</button>
+          </div>
+          <label class="row currency">
+            <app-icon name="cash" class="muted" /><span class="muted">{{ t.currency }}</span>
+            <span class="grow">{{ currency }}</span><app-icon class="muted" name="right" [size]="18" />
+            <select formControlName="currency" [attr.aria-label]="t.currency">
+              @for (code of currencies; track code) {
+                <option [value]="code">{{ code }} · {{ names.of(code) }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (credit()) {
+          <label class="row value">
+            <span class="chip">{{ currency }}</span>
+            <span class="grow"><span class="sub">{{ t.limit }}</span>
+              <input formControlName="limit" [attr.aria-label]="t.limit" inputmode="decimal" [placeholder]="t.optional" (blur)="format('limit')" />
+            </span>
+          </label>
+        }
+        @if (!wallet) {
+          <label class="row value">
+            <span class="chip">{{ currency }}</span>
+            <span class="grow"><span class="sub">{{ credit() ? t.owedNow : t.opening }}</span>
+              <input formControlName="opening" [attr.aria-label]="credit() ? t.owedNow : t.opening"
+                [attr.inputmode]="credit() ? 'decimal' : 'text'" placeholder="0" (blur)="format('opening')" />
+            </span>
+          </label>
+        }
+      </section>
+      @if (wallet) {
+        <label class="card row">
+          <span class="grow">{{ t.archive }}</span>
+          <input type="checkbox" role="switch" formControlName="archived" />
+        </label>
+        <button type="button" class="card row out" (click)="confirm.open()"><app-icon name="trash" />{{ t.deleteWallet }}</button>
+      }
+      <footer class="card">
+        @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+        <button type="submit" class="primary" [disabled]="busy()">{{ busy() ? t.saving : t.save }}</button>
+      </footer>
+    </form>
+  }
+</dialog>
+<app-icon-picker #picker [selected]="displayIcon" (choose)="icon.set($event)" />
+<app-sheet #confirm [title]="t.deleteWallet">
+  @if (wallet) {
+    <div class="stack">
+      <p>{{ t.deleteWalletWarning(wallet.name, wallet.transactionCount) }}</p>
+      <button class="primary danger" (click)="confirm.close(); remove(wallet)">{{ t.delete }}</button>
+      <button class="link" (click)="confirm.close()">{{ t.cancel }}</button>
+    </div>
+  }
+</app-sheet>

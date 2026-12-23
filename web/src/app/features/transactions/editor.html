@@ -9,7 +9,7 @@
   @if (id && !original) {
     <section class="empty">{{ t.missing }}</section>
   } @else if (!wallet()) {
-    <section class="empty"><h2>{{ t.firstWallet }}</h2><a class="link" routerLink="/wallets">{{ t.wallets }}</a></section>
+    <section class="empty"><h2>{{ ledger.view().wallets.length ? t.noActive : t.firstWallet }}</h2><a class="link" routerLink="/wallets">{{ t.wallets }}</a></section>
   } @else {
     <form [formGroup]="form" (ngSubmit)="save()">
       <section class="card">
@@ -17,8 +17,8 @@
           <button type="button" [attr.aria-pressed]="direction() === 'expense'" (click)="changeType('expense')">{{ t.expense }}</button>
           <button type="button" [attr.aria-pressed]="direction() === 'income'" (click)="changeType('income')">{{ t.income }}</button>
         </div>
-        <button type="button" class="row" (click)="walletSheet.open()" [attr.aria-label]="t.wallet">
-          <app-icon class="muted" name="wallet" [size]="24" /><span class="grow">{{ wallet()!.name }}</span>
+        <button type="button" class="row" (click)="walletSheet.open()" [attr.aria-label]="t.wallet" [disabled]="!ledger.view().activeWallets.length">
+          <app-catalog-icon [icon]="wallet()!.displayIcon" [small]="true" /><span class="grow">{{ wallet()!.name }}</span>
           <app-icon class="muted" name="right" [size]="18" />
         </button>
         <label class="row entry">
@@ -63,9 +63,9 @@
   }
 </main>
 <app-sheet #walletSheet [title]="t.changeWallet">
-  @for (w of ledger.view().wallets; track w.id) {
+  @for (w of ledger.view().activeWallets; track w.id) {
     <button class="row" (click)="fields.walletId.setValue(w.id); walletSheet.close()">
-      <app-icon name="wallet" /><span class="grow">{{ w.name }} · {{ w.currency }}</span>
+      <app-catalog-icon [icon]="w.displayIcon" [small]="true" /><span class="grow">{{ w.name }} · {{ w.currency }}</span>
       @if (walletId() === w.id) { <app-icon name="check" /> }
     </button>
   }

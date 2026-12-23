@@ -183,6 +183,17 @@ paths:
       responses:
         '204': { description: Signed out. }
         '429': { description: Too many attempts. }
+  /api/v1/icon-packs:
+    get:
+      operationId: listIconPacks
+      summary: List icon pack keys available to the signed-in user, including default packs
+      responses:
+        '200':
+          description: Available keys in the bundled icon catalog.
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/wallets:
     get:
       operationId: listWallets
@@ -190,7 +201,7 @@ paths:
         - $ref: '#/components/parameters/AsOf'
       responses:
         '200':
-          description: Regular wallets with current and projected balances in each wallet’s currency.
+          description: Active and archived wallets with current and projected balances in each wallet’s currency.
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Wallet' } }
@@ -221,12 +232,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: updateWallet
-      summary: Rename a wallet
+      summary: Edit wallet details, preserving omitted fields. Type and currency are immutable.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RenameRequest' }
+            schema: { $ref: '#/components/schemas/UpdateWalletRequest' }
       responses:
         '200': { $ref: '#/components/responses/Wallet' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
@@ -435,15 +446,33 @@ components:
       required: [name, currency]
       properties:
         name: { $ref: '#/components/schemas/Name' }
-        type: { type: string, enum: [regular], default: regular }
+        type: { type: string, enum: [regular, credit], default: regular }
+        icon: { type: string, nullable: true, description: An unlocked catalog key. }
+        creditLimitMinor: { type: integer, format: int64, minimum: 0, nullable: true, description: Credit only. }
+        openingBalanceMinor: { type: integer, format: int64, default: 0, minimum: -9223372036854775807, description: Signed balance. Credit amounts owed are negative. }
+        localDate: { type: string, format: date, description: Required for nonzero openings. }
         currency: { $ref: '#/components/schemas/Currency' }
+    UpdateWalletRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        icon: { type: string, nullable: true, description: An unlocked key or the current icon. Null clears it. }
+        creditLimitMinor: { type: integer, format: int64, minimum: 0, nullable: true, description: Credit only. Null clears it. }
+        isArchived: { type: boolean }
     Wallet:
       type: object
-      required: [id, name, type, currency, balanceMinor, projectedBalanceMinor, transactionCount]
+      required: [id, name, type, currency, balanceMinor, projectedBalanceMinor, transactionCount, icon, isArchived, creditLimitMinor, amountOwedMinor, availableCreditMinor]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/Name' }
-        type: { type: string, enum: [regular] }
+        type: { type: string, enum: [regular, credit] }
+        icon: { type: string, nullable: true }
+        isArchived: { type: boolean }
+        creditLimitMinor: { type: integer, format: int64, nullable: true }
+        amountOwedMinor: { type: integer, minimum: 0, nullable: true, description: Credit only. }
+        availableCreditMinor: { type: integer, nullable: true, description: Credit limit plus balance when a limit exists. }
         currency: { $ref: '#/components/schemas/Currency' }
         balanceMinor: { type: integer, description: Live income minus expenses through asOf regardless of report inclusion. }
         projectedBalanceMinor: { type: integer, description: All-time balance including all future entries and report exclusions. }

@@ -374,7 +374,7 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         using var client = await SignInAsync();
         await AssertFieldErrorAsync(await client.PostAsJsonAsync(Wallets, new { name = " ", currency = "VND" }), "name");
-        await AssertFieldErrorAsync(await client.PostAsJsonAsync(Wallets, new { name = "Card", currency = "VND", type = "credit" }), "type");
+        await AssertFieldErrorAsync(await client.PostAsJsonAsync(Wallets, new { name = "Card", currency = "VND", type = "unknown" }), "type");
         await AssertFieldErrorAsync(await client.PostAsJsonAsync(Wallets, new { name = "Cash", currency = "US" }), "currency");
         await AssertFieldErrorAsync(await client.PostAsJsonAsync(Categories, new { name = "Loan", type = "debt" }), "type");
         await AssertFieldErrorAsync(await client.GetAsync(Monthly), "currency");
@@ -474,6 +474,166 @@ public class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         transaction.AmountMinor++;
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
         Assert.Equal(0, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
+    }
+
+    [Fact]
+    public async Task OpeningFailureRollsBackWalletInsert()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        using var client = await SignInAsync(email);
+        await using var lookup = api.OpenDatabase();
+        var owner = await lookup.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+        await using var db = api.OpenDatabase(owner);
+        // Force the second insert to violate the database amount constraint.
+        db.SavingChanges += (_, _) =>
+        {
+            foreach (var row in db.ChangeTracker.Entries<Transaction>()) row.Entity.AmountMinor = 0;
+        };
+        var service = new WalletService(db, api.Clock, new IconPackService(db, api.Clock));
+        await Assert.ThrowsAsync<DbUpdateException>(() => service.CreateAsync(new CreateWalletRequest
+        {
+            Name = "Cash",
+            Currency = "VND",
+            OpeningBalanceMinor = 10,
+            LocalDate = new DateOnly(2026, 12, 1)
+        }, default));
+        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+    }
+
+    [Fact]
+    public async Task IconCatalogHasExactlyOneSystemIconForEverySeededCategory()
+    {
+        await using var db = api.OpenDatabase();
+        var keys = await db.Categories.IgnoreQueryFilters(["Owner"]).Where(c => c.SystemKey != null)
+            .Select(c => c.SystemKey!).ToListAsync();
+        using var data = typeof(IconPackService).Assembly.GetManifestResourceStream("OurMoney.Api.Icons.json")!;
+        using var catalog = await JsonDocument.ParseAsync(data);
+        var icons = catalog.RootElement.EnumerateArray().Where(i => i.GetProperty("pack").GetString() == "system")
+            .Select(i => i.GetProperty("key").GetString());
+        Assert.Equal(keys.Order(), icons.Order());
+    }
+
+    [Theory]
+    [InlineData("regular", 100, "income.other")]
+    [InlineData("regular", -100, "expense.other")]
+    [InlineData("credit", -100, "expense.other")]
+    public async Task OpeningIsAnOrdinaryExcludedEntry(string type, long amount, string key)
+    {
+        using var client = await SignInAsync();
+        var wallet = await CreateAsync<WalletResponse>(client, Wallets, new
+        {
+            name = "Card",
+            type,
+            currency = "VND",
+            icon = "basic.card",
+            creditLimitMinor = type == "credit" ? 80 : (int?)null,
+            openingBalanceMinor = amount,
+            localDate = "2026-12-14"
+        });
+        Assert.Equal(amount, wallet.BalanceMinor);
+        Assert.Equal(1, wallet.TransactionCount);
+        Assert.Equal("basic.card", wallet.Icon);
+        if (type == "credit")
+        {
+            Assert.Equal(100m, wallet.AmountOwedMinor);
+            Assert.Equal(-20m, wallet.AvailableCreditMinor);
+        }
+        var item = Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!);
+        Assert.Equal((await SystemCategoryAsync(client, key)).Id, item.CategoryId);
+        Assert.Equal(wallet.Id, item.WalletId);
+        Assert.Equal(new DateOnly(2026, 12, 14), item.LocalDate);
+        Assert.Equal(Math.Abs(amount), item.AmountMinor);
+        Assert.Equal("Opening balance", item.Note);
+        Assert.False(item.IncludeInReports);
+        Assert.Empty((await client.GetFromJsonAsync<ReportResponse>($"{Monthly}&walletId={wallet.Id}"))!.Categories);
+        Assert.Equal(0, (await client.GetFromJsonAsync<WalletResponse>($"{Wallets}/{wallet.Id}?asOf=2026-12-13"))!.BalanceMinor);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Transactions}/{item.Id}")).StatusCode);
+        Assert.Equal(0, (await GetWalletAsync(client, wallet.Id)).BalanceMinor);
+    }
+
+    [Fact]
+    public async Task ArchivingRetainsHistoryAndReportsButPreventsNewEntries()
+    {
+        using var client = await SignInAsync();
+        var wallet = await CreateWalletAsync(client);
+        var path = $"{Wallets}/{wallet.Id}";
+        var entry = Entry(wallet.Id, (await SystemCategoryAsync(client, "income.other")).Id);
+        await CreateAsync<TransactionResponse>(client, Transactions, entry);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new { name = "X", type = "credit" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new { name = "X", creditLimitMinor = 1 })).StatusCode);
+        (await client.PutAsJsonAsync(path, new { name = "Old", isArchived = true })).EnsureSuccessStatusCode();
+        Assert.True((await GetWalletAsync(client, wallet.Id)).IsArchived);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(Transactions, entry)).StatusCode);
+        Assert.Single((await client.GetFromJsonAsync<TransactionResponse[]>(Transactions))!);
+        Assert.Equal(500, (await client.GetFromJsonAsync<ReportResponse>(Monthly + "&currency=VND"))!.NetMinor);
+        (await client.PutAsJsonAsync(path, new { name = "Cash", isArchived = false })).EnsureSuccessStatusCode();
+        await CreateAsync<TransactionResponse>(client, Transactions, entry);
+    }
+
+    [Fact]
+    public async Task BrandPacksAreAlwaysFreeRegardlessOfEarlierGrants()
+    {
+        const string packs = "/api/v1/icon-packs";
+        var email = $"{Guid.NewGuid():N}@example.com";
+        using var client = await SignInAsync(email);
+        var defaults = new[] { "banks", "basic", "ewallets", "system" };
+        Assert.Equal(defaults, (await client.GetFromJsonAsync<string[]>(packs))!.Order());
+        var bank = await CreateAsync<WalletResponse>(client, Wallets, new { name = "Bank", currency = "VND", icon = "bank.vcb" });
+        Assert.Equal("bank.vcb", bank.Icon);
+
+        await using var db = api.OpenDatabase();
+        var owner = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+        var access = new IconPackService(db, api.Clock);
+        foreach (var key in new[] { "banks", "ewallets" })
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => access.SetAccessAsync(owner, key, true));
+            await Assert.ThrowsAsync<ArgumentException>(() => access.SetAccessAsync(owner, key, false));
+            db.UserIconPacks.Add(new UserIconPack
+            {
+                UserId = owner,
+                PackKey = key,
+                GrantedAt = DateTime.UnixEpoch,
+                GrantSource = "manual",
+                RevokedAt = key == "ewallets" ? api.Clock.GetUtcNow().UtcDateTime : null
+            });
+        }
+        await db.SaveChangesAsync();
+        Assert.Equal(defaults, (await client.GetFromJsonAsync<string[]>(packs))!.Order());
+        var wallet = await CreateAsync<WalletResponse>(client, Wallets, new { name = "MoMo", currency = "VND", icon = "ewallet.momo" });
+        Assert.Equal("ewallet.momo", wallet.Icon);
+    }
+
+    [Fact]
+    public async Task IconAccessIsAccountScopedAndRevocationPreservesExistingSelections()
+    {
+        const string packs = "/api/v1/icon-packs";
+        var email = $"{Guid.NewGuid():N}@example.com";
+        using var client = await SignInAsync(email);
+        using var other = await SignInAsync();
+        await using var db = api.OpenDatabase();
+        var owner = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync();
+        var access = new IconPackService(db, api.Clock);
+        var request = new { name = "Trip", currency = "VND", type = "credit", icon = "event.tent", creditLimitMinor = 120 };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Wallets, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Wallets, request with { icon = "basic.fake" })).StatusCode);
+        Assert.Empty((await client.GetFromJsonAsync<WalletResponse[]>(Wallets))!);
+        await access.SetAccessAsync(owner, "travel", true);
+        Assert.Contains("travel", (await client.GetFromJsonAsync<string[]>(packs))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.PostAsJsonAsync(Wallets, request)).StatusCode);
+        var wallet = await CreateAsync<WalletResponse>(client, Wallets, request);
+        Assert.Equal(0, wallet.TransactionCount);
+        var path = $"{Wallets}/{wallet.Id}";
+        await access.SetAccessAsync(owner, "travel", false);
+        Assert.DoesNotContain("travel", (await client.GetFromJsonAsync<string[]>(packs))!);
+        (await client.PutAsJsonAsync(path, new { name = "Renamed", icon = request.icon })).EnsureSuccessStatusCode();
+        var renamed = await GetWalletAsync(client, wallet.Id);
+        Assert.Equal(request.icon, renamed.Icon);
+        Assert.Equal(120L, renamed.CreditLimitMinor);
+        (await client.PutAsJsonAsync(path, new { name = "New", icon = "basic.wallet", creditLimitMinor = (long?)null })).EnsureSuccessStatusCode();
+        Assert.Null((await GetWalletAsync(client, wallet.Id)).AvailableCreditMinor);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(path, new { name = "X", icon = request.icon })).StatusCode);
+        await access.SetAccessAsync(owner, "travel", true);
+        (await client.PutAsJsonAsync(path, new { name = "X", icon = request.icon })).EnsureSuccessStatusCode();
     }
 
     private async Task<HttpClient> SignInAsync(string? email = null, bool login = false)

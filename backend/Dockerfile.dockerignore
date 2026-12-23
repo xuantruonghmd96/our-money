@@ -12,3 +12,5 @@ backend/src/OurMoney.Api/obj/
 !shared/
 !shared/openapi/
 !shared/openapi/our-money.yaml
+!shared/icons/
+!shared/icons/catalog.json

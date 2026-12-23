@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<g transform="translate(13 18) scale(13)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#fb8427"/>
+</g>
+<g transform="translate(13 17) scale(11)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#ffcb38"/>
+</g>
+<g transform="translate(24 8) scale(7)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#f461a8"/>
+</g>
+<g transform="translate(24 24) scale(6)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#58c9fd"/>
+</g>
+<g transform="translate(6 5) scale(4)">
+<path d="M0-1Q.1-.1 1 0Q.1.1 0 1Q-.1.1-1 0Q-.1-.1 0-1" fill="#774cd5"/>
+</g>
+</svg>

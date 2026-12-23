@@ -16,6 +16,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../../shared/icons/catalog.json" LogicalName="OurMoney.Api.Icons.json" />
     <EmbeddedResource Include="../../../shared/openapi/our-money.yaml" LogicalName="OurMoney.Api.OpenApi.our-money.yaml" />
   </ItemGroup>
 </Project>

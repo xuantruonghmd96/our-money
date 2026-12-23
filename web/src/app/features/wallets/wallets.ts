@@ -3,12 +3,13 @@ import { Router } from '@angular/router';
 import { Ledger } from '../../core/ledger';
 import { money } from '../../shared/money';
 import { en } from '../../shared/english';
+import { CatalogIcon } from '../../shared/catalog-icon';
 import { Icon } from '../../shared/icon';
 import { AddWallet } from './add-wallet';
 
 @Component({
   selector: 'app-wallets',
-  imports: [Icon, AddWallet],
+  imports: [Icon, AddWallet, CatalogIcon],
   template: `
     @let view = ledger.view();
     <main class="page">
@@ -21,17 +22,43 @@ import { AddWallet } from './add-wallet';
           }
         </section>
         <section class="card">
-          @for (w of view.wallets; track w.id; let i = $index) {
-            <button class="row" (click)="select(w.id)">
-              <span class="avatar" [class.bank]="i % 2"><app-icon [name]="i % 2 ? 'bank' : 'wallet'" /></span>
-              <span class="grow label">{{ w.name }}<span class="sub">{{ t.regular }} · {{ w.currency }}</span></span>
-              <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}</span>
-            </button>
+          @for (w of view.activeWallets; track w.id) {
+            <div class="wallet">
+              <button class="row" (click)="select(w.id)">
+                <app-catalog-icon [icon]="w.displayIcon" />
+                <span class="grow label">{{ w.name }}
+                  <span class="sub">{{ w.type === 'credit' ? t.credit : t.regular }} · {{ w.currency }}</span>
+                </span>
+                <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}
+                  @if (w.amountOwedMinor !== null) {
+                    <span class="sub">{{ money(w.amountOwedMinor, w.currency) }} {{ t.owed }}</span>
+                  }
+                  @if (w.availableCreditMinor !== null) {
+                    <span class="sub">{{ money(w.availableCreditMinor, w.currency) }} {{ t.available }}</span>
+                  }
+                </span>
+              </button>
+              <button class="icon muted" [attr.aria-label]="t.editWallet" [attr.aria-description]="w.name" (click)="create.open(w)">
+                <app-icon name="more" />
+              </button>
+            </div>
           }
           <button class="row add-wallet" type="button" (click)="create.open()">
             <app-icon name="plus" />{{ t.addWallet }}
           </button>
         </section>
+        @if (view.archived.length) {
+          <details class="card">
+            <summary class="row">{{ t.archived }} <span class="grow muted">{{ view.archived.length }}</span><app-icon name="right" /></summary>
+            @for (w of view.archived; track w.id) {
+              <button class="row" (click)="create.open(w)">
+                <app-catalog-icon [icon]="w.displayIcon" /><span class="grow">{{ w.name }}</span>
+                <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}</span>
+                <app-icon class="muted" name="right" [size]="18" />
+              </button>
+            }
+          </details>
+        }
       } @else {
         <section class="empty">
           <span class="emblem"><app-icon name="wallet" [size]="30" /></span>
@@ -41,12 +68,15 @@ import { AddWallet } from './add-wallet';
         </section>
       }
     </main>
-    <app-add-wallet #create (created)="ledger.refresh()" />
+    <app-add-wallet #create (changed)="ledger.refresh()" />
   `,
   styles: `
     .totals { padding: 16px 20px; }
     .totals .balance { text-align: left; margin-top: 2px; }
-    .bank { background: var(--cat-blue); }
+    .wallet { display: flex; align-items: center; padding-right: 4px; border-bottom: 1px solid var(--divider); }
+    .wallet .row { padding-right: 0; min-width: 0; min-height: 64px; }
+    summary { cursor: pointer; }
+    details[open] summary app-icon { transform: rotate(90deg); }
     .add-wallet { color: var(--accent); font-weight: 600; }
   `,
 })

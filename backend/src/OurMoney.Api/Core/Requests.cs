@@ -12,13 +12,48 @@ public class RenameRequest
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class CreateWalletRequest : RenameRequest
+public sealed class CreateWalletRequest : RenameRequest, IValidatableObject
 {
-    [Required, AllowedValues("regular")]
+    [Required, AllowedValues("regular", "credit")]
     public string Type { get; init; } = "regular";
 
     [Required, RegularExpression("[A-Z]{3}")]
     public string Currency { get; init; } = string.Empty;
+
+    public string? Icon { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    [Range(typeof(long), "0", "9223372036854775807")]
+    public long? CreditLimitMinor { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    public long OpeningBalanceMinor { get; init; }
+    public DateOnly? LocalDate { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Type != "credit" && CreditLimitMinor.HasValue)
+            yield return new ValidationResult("Only credit wallets have a limit.", ["creditLimitMinor"]);
+        if (OpeningBalanceMinor == long.MinValue || (Type == "credit" && OpeningBalanceMinor > 0))
+            yield return new ValidationResult("Enter a valid signed opening balance.", ["openingBalanceMinor"]);
+        if (OpeningBalanceMinor != 0 && LocalDate is null)
+            yield return new ValidationResult("Supply the local opening date.", ["localDate"]);
+    }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed class UpdateWalletRequest : RenameRequest
+{
+    // A name-only edit from an older client must preserve the icon and limit.
+    internal bool HasIcon { get; private set; }
+    internal bool HasLimit { get; private set; }
+    public string? Icon { get; init { field = value; HasIcon = true; } }
+
+    [JsonNumberHandling(JsonNumberHandling.Strict)]
+    [Range(typeof(long), "0", "9223372036854775807")]
+    public long? CreditLimitMinor { get; init { field = value; HasLimit = true; } }
+
+    public bool? IsArchived { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

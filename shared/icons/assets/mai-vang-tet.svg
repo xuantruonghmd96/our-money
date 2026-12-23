@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<path d="M4 30Q7 18 23 7M9 20L7 8M15 14L28 16" stroke="#884830" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M11 22Q18 20 20 30Q11 30 11 22M11 11Q8 6 15 2Q18 9 11 11" fill="#10a57b"/>
+<g transform="translate(8 12) scale(0.47)">
+<g transform="rotate(0)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#fb8427"/>
+</g>
+<g transform="rotate(72)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#fb8427"/>
+</g>
+<g transform="rotate(144)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#fb8427"/>
+</g>
+<g transform="rotate(216)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#fb8427"/>
+</g>
+<g transform="rotate(288)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#fb8427"/>
+</g>
+<circle cx="0" cy="0" r="4.6" fill="#ffcb38"/>
+<circle cx="0" cy="0" r="2" fill="#fff192"/>
+</g>
+<g transform="translate(23 8) scale(0.48)">
+<g transform="rotate(0)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(72)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(144)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(216)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(288)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<circle cx="0" cy="0" r="4.6" fill="#fb8427"/>
+<circle cx="0" cy="0" r="2" fill="#fff192"/>
+</g>
+<g transform="translate(20 20) scale(0.76)">
+<g transform="rotate(0)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(72)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(144)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(216)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<g transform="rotate(288)">
+<path d="M0 0C-12-8-4-17 0-12C4-17 12-8 0 0Z" fill="#ffcb38"/>
+</g>
+<circle cx="0" cy="0" r="4.6" fill="#fb8427"/>
+<circle cx="0" cy="0" r="2" fill="#fff192"/>
+</g>
+</svg>

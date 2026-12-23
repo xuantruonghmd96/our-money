@@ -48,6 +48,7 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IconPackService>();
 builder.Services.AddScoped<WalletService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<TransactionService>();
@@ -57,6 +58,17 @@ builder.Services.AddDbContext<MoneyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("OurMoney"), postgres => postgres.SetPostgresVersion(18, 0)));
 
 var app = builder.Build();
+
+if (args.FirstOrDefault() == "icon-pack")
+{
+    if (args.Length != 4 || args[1] is not ("grant" or "revoke") || !Guid.TryParse(args[2], out var account))
+    {
+        throw new ArgumentException("Usage: icon-pack grant|revoke <user-id> <pack-key>");
+    }
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IconPackService>().SetAccessAsync(account, args[3], args[1] == "grant");
+    return;
+}
 
 if (app.Environment.IsDevelopment())
 {

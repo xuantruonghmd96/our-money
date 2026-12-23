@@ -19,6 +19,7 @@ import { Icon } from './icon';
   styles: `
     dialog { width: min(100%, 480px); max-width: none; max-height: 85dvh; padding: 0; border: 0;
       background: var(--surface); color: var(--text); border-radius: 20px 20px 0 0; margin: auto auto 0; }
+    :host-context([data-theme=image]) dialog { background: var(--scrim), var(--dialog-base); }
     dialog::backdrop { background: color-mix(in srgb, var(--text) 33%, transparent); }
     section { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
     header { position: sticky; top: 0; z-index: 1; padding-left: 20px; border-bottom: 1px solid var(--divider); }

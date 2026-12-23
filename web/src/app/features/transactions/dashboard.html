@@ -9,7 +9,12 @@
         <button class="icon" (click)="search.set(false); filter.set('')" [attr.aria-label]="t.clear"><app-icon name="close" /></button>
       } @else {
         <button class="pill" (click)="picker.open()" [attr.aria-label]="t.changeWallet">
-          <app-icon name="wallet" [size]="18" /><span>{{ view.wallet?.name ?? t.allWallets }}</span><app-icon name="down" [size]="16" />
+          @if (view.wallet; as wallet) {
+            <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" />
+          } @else {
+            <app-icon name="wallet" [size]="18" />
+          }
+          <span>{{ view.wallet?.name ?? t.allWallets }}</span><app-icon name="down" [size]="16" />
         </button>
         <div class="tools">
           @if (view.transactions.length) {
@@ -78,7 +83,11 @@
             <h2>{{ filter() ? t.noMatches : ledger.future() ? t.emptyFuture : ledger.period() === ledger.currentMonth() ? t.empty : t.emptyMonth }}</h2>
             @if (!filter()) {
               @if (ledger.period() === ledger.currentMonth()) { <p>{{ t.emptyHelp }}</p> }
-              <a class="link" routerLink="/transactions/new">{{ t.addTransaction }}</a>
+              @if (view.activeWallets.length) {
+                <a class="link" routerLink="/transactions/new">{{ t.addTransaction }}</a>
+              } @else {
+                <button class="link" (click)="create.open()">{{ t.addWallet }}</button>
+              }
             }
           </section>
         }
@@ -93,9 +102,9 @@
       @if (!view.wallet && view.currency === total[0]) { <app-icon class="in" name="check" /> }
     </button>
   }
-  @for (wallet of view.wallets; track wallet.id) {
+  @for (wallet of view.activeWallets; track wallet.id) {
     <button class="row" (click)="picker.close(); ledger.select(wallet.id)">
-      <app-icon name="cash" /><span class="grow">{{ wallet.name }} · {{ wallet.currency }}</span>
+      <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" /><span class="grow">{{ wallet.name }} · {{ wallet.currency }}</span>
       @if (view.wallet?.id === wallet.id) { <app-icon name="check" /> }
     </button>
   }
@@ -106,4 +115,4 @@
   <button class="row" (click)="options.close(); create.open()"><app-icon name="plus" />{{ t.addWallet }}</button>
   <a class="row" routerLink="/report"><app-icon name="pie" />{{ t.viewReport }}</a>
 </app-sheet>
-<app-add-wallet #create (created)="ledger.refresh()" />
+<app-add-wallet #create (changed)="ledger.refresh()" />

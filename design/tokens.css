@@ -19,6 +19,7 @@
 }
 [data-theme="image"]{
   /* background: scrim over the user's blurred image; scrim gets stronger on bright images */
+  --dialog-base:#101113;
   --scrim:linear-gradient(180deg,rgba(10,12,20,.22),rgba(10,12,20,.55));
   --surface:rgba(255,255,255,.10); --surface-border:rgba(255,255,255,.16); --glass-blur:12px;
   --band:transparent; --text:#FFFFFF; --muted:rgba(255,255,255,.80);
@@ -26,5 +27,9 @@
   --accent:#7FE0A8; --on-accent:#0B1F15; --inflow:#A8D1FF; --outflow:#FFB4AC; --warning:#FFB347;
   --nav:rgba(12,14,20,.42); --nav-add-shadow:rgba(0,0,0,.45); --nav-blur:blur(14px);
 }
-/* category avatar colors (white icon on top) */
-:root{--cat-orange:#C2680A;--cat-teal:#0F7A78;--cat-blue:#2F6FD0;--cat-purple:#6B4FC8;--cat-red:#C0392B;--cat-gray:#6B6F76}
+/* Report colors and the matching pastel backgrounds for illustrated avatars. */
+:root {
+  --avatar-orange:#FFEBD5; --avatar-teal:#D4F5E9; --avatar-blue:#DEEDFF;
+  --avatar-purple:#EEE4FF; --avatar-red:#FFE1E7; --avatar-gray:#E8EBF4;
+}
+:root{--logo-surface:#FFFFFF;--cat-orange:#C2680A;--cat-teal:#0F7A78;--cat-blue:#2F6FD0;--cat-purple:#6B4FC8;--cat-red:#C0392B;--cat-gray:#6B6F76}

@@ -10,7 +10,7 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 - Sizes: screen title 28/600, sheet title 20/600, body 16, secondary 13, tab labels 13 uppercase with 0.4px tracking, big amounts 30-40/600.
 - Spacing: 8, 12, 16, 20 px. Radius: 12 (controls), 14-16 (cards, buttons), full for avatars and the add button.
 - Bottom bar: 80 px high with four tabs (Transactions, Budget, Debt, Account) and a 68 px round add button raised in the middle.
-- Rows: 56-64 px high, 40 px round category avatars (white icon on a colored circle), hairline dividers, 8 px gray bands between sections.
+- Rows: 56-64 px high, 40 px circular avatars (32 px compact) with full-color illustrations on pastel backgrounds or original brand logos on white, hairline dividers, 8 px gray bands between sections.
 - Color cues: inflow blue, outflow red, accent green for actions. Also use signs or words so color is never the only cue.
 - Themes: see tokens. Light, Dark, Image (uploaded blurred picture under a soft dark scrim, white text, faint glass panels). Image blur level and the image sync with the account.
 
