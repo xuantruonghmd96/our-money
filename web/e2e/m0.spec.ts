@@ -1,4 +1,5 @@
 import { verifyAndSignIn } from './auth';
+import { expectBottomNavInViewport } from './bottom-nav';
 import { expect, test, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -33,7 +34,7 @@ test('sign up, record five entries in Leather Wallet, reload and verify reports'
   const nav = page.getByRole('navigation', { name: 'Main' });
   const tab = (name: string) => nav.getByRole('link', { name, exact: true });
   const expectTab = async (name: string) => {
-    await expect(nav).toBeInViewport({ ratio: 1 });
+    await expectBottomNavInViewport(nav);
     await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
     await expect(page.getByRole('heading', { name, level: 1, exact: true })).toHaveCSS('clip-path', 'inset(50%)');
   };

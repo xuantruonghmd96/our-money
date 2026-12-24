@@ -131,6 +131,7 @@
 - Settings saves the base currency and first weekday through the reporting API. The browser follows the system light or dark theme until the user chooses a local override. English is the only language available in M1. Image setup, effects and Vietnamese remain in M4. Screens without a mockup use existing sheets, form controls and feedback styles.
 - Date ranges include both dates in the picker and use the next local midnight as the exclusive API end. All time and Date range each have one tab. Future stays open-ended. When a single foreign wallet is selected for Future, the legacy open-ended report query would use that wallet’s currency. The web app shows zero base-currency totals and lists the omitted currency if the wallet has report-included entries.
 - The Debt tab uses the all-time balances endpoint. A person’s screen filters the existing transaction list by debt type, base currency and live participant. It groups deleted participants with Someone. Shortcuts preselect an eligible wallet and category. Hidden categories and archived wallets remain unavailable for new entries.
+- The Debt screen shows `+` or `−` on nonzero net totals.
 
 ## M1 package 1.9 — Tests and CI
 

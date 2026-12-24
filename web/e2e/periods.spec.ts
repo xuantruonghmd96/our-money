@@ -1,4 +1,5 @@
 import { verifyAndSignIn } from './auth';
+import { expectBottomNavInViewport } from './bottom-nav';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
@@ -28,14 +29,7 @@ test('large text: periods and bottom navigation fit without clipping labels', as
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 640 });
     await expect(current).toBeInViewport();
-    // At 200% text size Chromium rounds the sticky bar's intersection to whole pixels.
-    // Check its actual edges and require every control to be fully visible.
-    await expect.poll(() => nav.evaluate(bar => {
-      const { top, bottom, left, right } = bar.getBoundingClientRect();
-      return Math.max(-top, bottom - innerHeight, -left, right - innerWidth);
-    })).toBeLessThan(1);
-    for (const control of await nav.locator(':scope > *').all())
-      await expect(control).toBeInViewport({ ratio: 1 });
+    await expectBottomNavInViewport(nav);
     for (const controls of [nav, tabs, page.getByRole('button', { name: 'Choose wallet' })]) {
       const clipped = await controls.evaluate(bar => Array.from(bar.children)
         .filter(item => item.scrollWidth > item.clientWidth || item.scrollHeight > item.clientHeight)

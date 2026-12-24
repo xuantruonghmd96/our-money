@@ -9,7 +9,7 @@
     <section class="card totals" [attr.aria-label]="t.allTimeDebt">
       <span class="muted">{{ t.theyOwe }}</span><b class="amount in">{{ money(data.totals.theyOweYouMinor, data.currency, true) }}</b>
       <span class="muted">{{ t.youOwe }}</span><b class="amount out">{{ money(data.totals.youOweMinor, data.currency, true) }}</b>
-      <b class="amount net"><span class="sr">{{ t.net }}</span>{{ money(data.totals.netMinor, data.currency, true) }}</b>
+      <b class="amount net"><span class="sr">{{ t.net }}</span>{{ money(data.totals.netMinor, data.currency, true, true) }}</b>
       @if (data.omittedCurrencies.length) {
         <span class="sub omitted">{{ t.omitted }} {{ data.omittedCurrencies.join(', ') }}</span>
       }
