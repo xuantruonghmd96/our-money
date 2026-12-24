@@ -5,7 +5,7 @@ namespace OurMoney.Api.Core;
 
 public sealed record WalletResponse(Guid Id, string Name, string Type, string Currency,
     decimal BalanceMinor, decimal ProjectedBalanceMinor, int TransactionCount,
-    string? Icon, long? CreditLimitMinor, bool IsArchived)
+    string? Icon, long? CreditLimitMinor, bool IsArchived, bool ExcludeFromTotal)
 {
     public decimal? AmountOwedMinor => Type == "credit" ? Math.Max(0, -BalanceMinor) : null;
     public decimal? AvailableCreditMinor => CreditLimitMinor + BalanceMinor;
@@ -28,7 +28,7 @@ public sealed class WalletService(MoneyDbContext db, TimeProvider clock, IconPac
         return wallets.Select(w => new WalletResponse(w.Id, w.Name, w.Type, w.Currency,
             entries.Where(t => t.WalletId == w.Id && t.LocalDate <= cutoff).Sum(t => t.Amount),
             entries.Where(t => t.WalletId == w.Id).Sum(t => t.Amount),
-            entries.Count(t => t.WalletId == w.Id), w.Icon, w.CreditLimitMinor, w.IsArchived));
+            entries.Count(t => t.WalletId == w.Id), w.Icon, w.CreditLimitMinor, w.IsArchived, w.ExcludeFromTotal));
     }
 
     public Task<List<WalletResponse>> ListAsync(DateOnly? asOf, CancellationToken ct) =>
@@ -51,6 +51,7 @@ public sealed class WalletService(MoneyDbContext db, TimeProvider clock, IconPac
             Currency = request.Currency,
             Icon = request.Icon,
             CreditLimitMinor = request.CreditLimitMinor,
+            ExcludeFromTotal = request.ExcludeFromTotal,
             ClientUpdatedAt = now
         };
         db.Wallets.Add(wallet);
@@ -91,6 +92,7 @@ public sealed class WalletService(MoneyDbContext db, TimeProvider clock, IconPac
         if (request.HasIcon) wallet.Icon = request.Icon;
         if (request.HasLimit) wallet.CreditLimitMinor = request.CreditLimitMinor;
         wallet.IsArchived = request.IsArchived ?? wallet.IsArchived;
+        wallet.ExcludeFromTotal = request.ExcludeFromTotal ?? wallet.ExcludeFromTotal;
         wallet.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
         return new(await GetAsync(id, null, ct));

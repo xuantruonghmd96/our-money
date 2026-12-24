@@ -29,6 +29,7 @@ public sealed class CreateWalletRequest : RenameRequest, IValidatableObject
     [JsonNumberHandling(JsonNumberHandling.Strict)]
     public long OpeningBalanceMinor { get; init; }
     public DateOnly? LocalDate { get; init; }
+    public bool ExcludeFromTotal { get; init; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -54,6 +55,7 @@ public sealed class UpdateWalletRequest : RenameRequest
     public long? CreditLimitMinor { get; init { field = value; HasLimit = true; } }
 
     public bool? IsArchived { get; init; }
+    public bool? ExcludeFromTotal { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -212,6 +214,12 @@ public class PeriodQuery : IValidatableObject
             yield return new ValidationResult("The end date must be after the start date.", ["to"]);
         }
     }
+}
+
+public sealed class TransactionListQuery : PeriodQuery
+{
+    [FromQuery(Name = "respectWalletExclusions")]
+    public bool RespectWalletExclusions { get; init; }
 }
 
 public sealed class ReportQuery : PeriodQuery

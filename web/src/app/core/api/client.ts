@@ -20,12 +20,14 @@ export type CreateWalletRequest = {
   openingBalanceMinor?: bigint;
   localDate?: string;
   currency: Currency;
+  excludeFromTotal?: boolean;
 };
 export type UpdateWalletRequest = {
   name: Name;
   icon?: string | null;
   creditLimitMinor?: bigint | null;
   isArchived?: boolean;
+  excludeFromTotal?: boolean;
 };
 export type Wallet = {
   id: string;
@@ -33,6 +35,7 @@ export type Wallet = {
   type: "regular" | "credit";
   icon: string | null;
   isArchived: boolean;
+  excludeFromTotal: boolean;
   creditLimitMinor: bigint | null;
   amountOwedMinor: bigint | null;
   availableCreditMinor: bigint | null;
@@ -419,7 +422,7 @@ export class ApiClient {
     return this.transport.request<ReferenceImpact>('GET', `/api/v1/participants/${encodeURIComponent(id)}/impact`, {});
   }
 
-  listTransactions(query: { from?: string; to?: string; walletId?: string }) {
+  listTransactions(query: { from?: string; to?: string; walletId?: string; respectWalletExclusions?: boolean }) {
     return this.transport.request<Array<Transaction>>('GET', `/api/v1/transactions`, { query });
   }
 

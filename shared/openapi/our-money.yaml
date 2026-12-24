@@ -534,6 +534,10 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/WalletId'
+        - in: query
+          name: respectWalletExclusions
+          description: Omit transactions from wallets marked Exclude from Total when no walletId is specified.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: Transactions by local date, newest first, including entries excluded from reports.
@@ -605,6 +609,7 @@ paths:
         to and retain their offsets. All time has no bounds, including future entries.
         Future starts on the local date after asOf and has no end.
         Without period, the original optional bounds and explicit currency or wallet apply.
+        With no walletId, all report values omit wallets marked Exclude from Total.
       parameters:
         - in: query
           name: period
@@ -741,6 +746,7 @@ components:
         openingBalanceMinor: { type: integer, format: int64, default: 0, minimum: -9223372036854775807, description: Signed balance. Credit amounts owed are negative. }
         localDate: { type: string, format: date, description: Required for nonzero openings. }
         currency: { $ref: '#/components/schemas/Currency' }
+        excludeFromTotal: { type: boolean, default: false, description: Omit this wallet from all-wallet balances and activity. }
     UpdateWalletRequest:
       type: object
       additionalProperties: false
@@ -750,15 +756,17 @@ components:
         icon: { type: string, nullable: true, description: An unlocked key or the current icon. Null clears it. }
         creditLimitMinor: { type: integer, format: int64, minimum: 0, nullable: true, description: Credit only. Null clears it. }
         isArchived: { type: boolean }
+        excludeFromTotal: { type: boolean, description: Omit to preserve the current setting. }
     Wallet:
       type: object
-      required: [id, name, type, currency, balanceMinor, projectedBalanceMinor, transactionCount, icon, isArchived, creditLimitMinor, amountOwedMinor, availableCreditMinor]
+      required: [id, name, type, currency, balanceMinor, projectedBalanceMinor, transactionCount, icon, isArchived, excludeFromTotal, creditLimitMinor, amountOwedMinor, availableCreditMinor]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: '#/components/schemas/Name' }
         type: { type: string, enum: [regular, credit] }
         icon: { type: string, nullable: true }
         isArchived: { type: boolean }
+        excludeFromTotal: { type: boolean }
         creditLimitMinor: { type: integer, format: int64, nullable: true }
         amountOwedMinor: { type: integer, minimum: 0, nullable: true, description: Credit only. }
         availableCreditMinor: { type: integer, nullable: true, description: Credit limit plus balance when a limit exists. }

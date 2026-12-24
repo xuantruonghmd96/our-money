@@ -24,15 +24,17 @@ export class Ledger {
       settings: this.api.getReportSettings(),
       wallets: this.api.listWallets({ asOf: this.today() }), categories: this.api.listCategories({ includeDebt: true }),
     }).pipe(switchMap(({ wallets, categories, settings }) => {
-      const totals = balances(wallets);
+      const includedWallets = wallets.filter(w => !w.excludeFromTotal);
+      const totals = balances(includedWallets);
+      if (!totals.size && wallets.length) totals.set(settings.baseCurrency, 0n);
       const displayWallets = wallets.map(w => ({ ...w, displayIcon: w.icon ?? (w.type === 'credit' ? 'basic.card' : 'basic.wallet') }));
       const activeWallets = displayWallets.filter(w => !w.isArchived);
       const wallet = activeWallets.find(w => w.id === selection);
-      const defaultCurrency = totals.has(settings.baseCurrency) ? settings.baseCurrency : wallets[0]?.currency ?? settings.baseCurrency;
+      const defaultCurrency = totals.has(settings.baseCurrency) ? settings.baseCurrency : includedWallets[0]?.currency ?? settings.baseCurrency;
       const currency = wallet?.currency ?? (totals.has(selection) ? selection : defaultCurrency);
       const account = {
         settings, wallets, activeWallets, archived: displayWallets.filter(w => w.isArchived), categories, wallet, currency, totals,
-        projectedTotals: balances(wallets, 'projectedBalanceMinor'),
+        projectedTotals: balances(includedWallets, 'projectedBalanceMinor'),
         categoryById: new Map(categories.map(c => [c.id, c])),
         walletById: new Map(displayWallets.map(w => [w.id, w])),
       };
@@ -47,7 +49,7 @@ export class Ledger {
     const range = periodRange(period, asOf, settings.weekStartsOn);
     const walletId = wallet?.id;
     const bounds = { from: range.from && localMidnight(range.from), to: range.to && localMidnight(range.to) };
-    const transactions = this.api.listTransactions({ ...bounds, walletId });
+    const transactions = this.api.listTransactions({ ...bounds, walletId, respectWalletExclusions: walletId ? undefined : true });
     const results = (): Observable<{ transactions: Transaction[]; report: Report | null }> => {
       if (!hasWallets) return of({ transactions: [], report: null });
       if (period.unit === 'all' || period.unit === 'custom') {

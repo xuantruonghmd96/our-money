@@ -97,6 +97,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         wallets.Property(w => w.Icon).HasColumnName("icon");
         wallets.Property(w => w.CreditLimitMinor).HasColumnName("credit_limit_minor");
         wallets.Property(w => w.IsArchived).HasColumnName("is_archived").HasDefaultValue(false);
+        wallets.Property(w => w.ExcludeFromTotal).HasColumnName("exclude_from_total").HasDefaultValue(false);
         wallets.ToTable(t =>
         {
             t.HasCheckConstraint("ck_wallets_type", "type IN ('regular', 'credit')");

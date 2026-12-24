@@ -4,7 +4,7 @@ import type { Category, MoneyEvent, Session } from '../src/app/core/api/client';
 export { expect };
 
 export const cash = {
-  id: 'cash', name: 'Leather Wallet', type: 'regular', currency: 'VND', icon: 'basic.wallet', isArchived: false,
+  id: 'cash', name: 'Leather Wallet', type: 'regular', currency: 'VND', icon: 'basic.wallet', isArchived: false, excludeFromTotal: false,
   balanceMinor: 0, projectedBalanceMinor: 0, transactionCount: 0,
   creditLimitMinor: null, amountOwedMinor: null, availableCreditMinor: null,
 };

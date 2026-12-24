@@ -54,8 +54,13 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         var original = await db.Categories.OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync();
         Assert.Equal(8, original.Count);
-        db.AddRange(account, wallet);
+        db.Add(account);
         await db.SaveChangesAsync();
+        // Insert with the historical column list before the exclusion setting exists.
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO wallets (id, owner_id, name, type, currency, client_updated_at, is_deleted)
+            VALUES ({wallet.Id}, {owner}, {wallet.Name}, {wallet.Type}, {wallet.Currency}, {wallet.ClientUpdatedAt}, false)
+            """);
         // Use the historical column list. The current model includes the later transfer_fee_id.
         var entryId = Guid.CreateVersion7();
         await db.Database.ExecuteSqlAsync($"""
@@ -114,6 +119,7 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         Assert.Null(saved.TransferFeeId);
         Assert.False(saved.IncludeInReports);
         Assert.True(saved.ReportFlagOverridden);
+        Assert.False((await db.Wallets.SingleAsync(w => w.Id == wallet.Id)).ExcludeFromTotal);
 
         var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
             setup.Database.MigrateAsync(CoreMigrationFixture.PreviousSchema));

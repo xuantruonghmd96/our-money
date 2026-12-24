@@ -31,12 +31,12 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
     public Task<List<ParticipantChoice>> ParticipantsAsync(CancellationToken ct) =>
         db.Participants.OrderByDescending(p => p.Id).Select(p => new ParticipantChoice(p.Id, p.Name)).ToListAsync(ct);
 
-    public async Task<List<TransactionResponse>?> ListAsync(PeriodQuery query, CancellationToken ct)
+    public async Task<List<TransactionResponse>?> ListAsync(TransactionListQuery query, CancellationToken ct)
     {
         if (query.WalletId is Guid walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId, ct))
             return null;
 
-        var transactions = db.Transactions.InPeriod(query)
+        var transactions = db.Transactions.ForWallets(query.WalletId, query.RespectWalletExclusions).InPeriod(query)
             .OrderByDescending(t => t.LocalDate).ThenByDescending(t => t.OccurredAt).ThenByDescending(t => t.Id);
         return await Details(transactions).ToListAsync(ct);
     }
@@ -200,6 +200,13 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
 
 internal static class TransactionQueries
 {
+    public static IQueryable<Transaction> ForWallets(this IQueryable<Transaction> transactions, Guid? walletId,
+        bool respectWalletExclusions)
+    {
+        if (walletId is Guid id) return transactions.Where(t => t.WalletId == id);
+        return respectWalletExclusions ? transactions.Where(t => !t.Wallet.ExcludeFromTotal) : transactions;
+    }
+
     public static IQueryable<Transaction> InPeriod(this IQueryable<Transaction> transactions, PeriodQuery query)
     {
         // Keep each boundary in its supplied offset. UTC conversion can change the calendar day.
@@ -213,6 +220,6 @@ internal static class TransactionQueries
             var end = DateOnly.FromDateTime(to.Date);
             transactions = transactions.Where(t => t.LocalDate < end);
         }
-        return query.WalletId is Guid id ? transactions.Where(t => t.WalletId == id) : transactions;
+        return transactions;
     }
 }
