@@ -149,3 +149,5 @@
 - The Transactions and Report summaries prefix positive net totals with `+` and negative net totals with `−`.
 - Transaction amounts use the theme’s inflow blue and outflow red for every category, including debt.
 - Report inflow and outflow totals, donut totals and category amounts use the theme’s income blue and expense red. Percentages, net and the separate debt summary use neutral text.
+
+The [Transactions and Report proposal](REPORTS-SUMMARY-PLAN.md) records the updated mockups, calculation choices and toolbar layout pending approval.
