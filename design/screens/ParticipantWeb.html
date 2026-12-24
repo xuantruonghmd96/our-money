@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>With</title>
+<link rel="stylesheet" href="list-header.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.list-header{position:static;box-shadow:none}
+.card{background:var(--surface);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:16px;min-height:64px;padding:8px 20px;width:100%;box-sizing:border-box;color:var(--text);text-align:left}
+.row+.row{border-top:1px solid var(--divider)}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+.search{min-height:56px;padding-block:6px;color:var(--muted)}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.search input{height:44px;padding:0;color:var(--text)}
+.search input::placeholder,.sub,.muted{color:var(--muted)}
+.clear{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-right:-12px;padding:0;border-radius:12px}
+.avatar{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--participant-color,var(--accent));color:var(--logo-surface);font-weight:600}
+.action{color:var(--accent);font-weight:600}
+.action .avatar{color:var(--on-accent)}
+.person{font-weight:500}
+.sub{display:block;margin-top:2px;font-size:13px;font-weight:400}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="mockup-list">
+  <header class="list-header">
+    <a href="AddTransaction.html" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+    <h1>With</h1>
+  </header>
+  <div class="row card search">
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0M16 16l5 5"/></svg>
+    <input class="grow" id="name" aria-label="Type a name" placeholder="Type a name" autocomplete="off">
+    <button class="clear" aria-label="Clear search" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <button class="card row action" id="add" hidden>
+    <span class="avatar"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+    <span class="grow"><span id="add-name"></span><span class="sub">New participant</span></span>
+  </button>
+  <section class="card" aria-label="Participants">
+    <button class="row person" data-name="Tuan"><span class="avatar" style="--participant-color:var(--participant-red)" aria-hidden="true">T</span><span class="grow">Tuan</span></button>
+    <button class="row person" data-name="Nam"><span class="avatar" style="--participant-color:var(--participant-orange)" aria-hidden="true">N</span><span class="grow">Nam</span></button>
+    <button class="row person" data-name="Minh"><span class="avatar" style="--participant-color:var(--participant-blue)" aria-hidden="true">M</span><span class="grow">Minh</span></button>
+    <button class="row person" data-name="Lan"><span class="avatar" style="--participant-color:var(--participant-teal)" aria-hidden="true">L</span><span class="grow">Lan</span></button>
+    <button class="row person" data-name="Hoa"><span class="avatar" style="--participant-color:var(--participant-purple)" aria-hidden="true">H</span><span class="grow">Hoa</span></button>
+    <button class="row muted" id="someone">Someone</button>
+  </section>
+  <button class="card row action">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+    <span class="grow">Pick from contacts<span class="sub">Choose a name from your contacts</span></span>
+  </button>
+</main>
+<script>
+const input = document.querySelector('#name');
+const clear = document.querySelector('.clear');
+const add = document.querySelector('#add');
+const addName = document.querySelector('#add-name');
+const someone = document.querySelector('#someone');
+const people = [...document.querySelectorAll('[data-name]')];
+
+function filter() {
+  const name = input.value.trim();
+  const query = name.normalize().toLowerCase();
+  clear.hidden = !input.value;
+  someone.hidden = !!query;
+  add.hidden = !query || people.some(person => person.dataset.name.toLowerCase() === query);
+  addName.textContent = 'Add “' + name + '”';
+  for (const person of people) {
+    person.hidden = !person.dataset.name.toLowerCase().includes(query);
+  }
+}
+
+input.addEventListener('input', filter);
+clear.addEventListener('click', () => {
+  input.value = '';
+  filter();
+  input.focus();
+});
+</script>
+</body>
+</html>

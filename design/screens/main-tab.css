@@ -31,6 +31,7 @@
 }
 
 .mockup-main-tab .bottom-nav { position: relative; }
+.mockup-main-tab .bottom-nav button:disabled { cursor: default; opacity: 1; }
 .bottom-nav svg {
   flex: none;
   fill: none;

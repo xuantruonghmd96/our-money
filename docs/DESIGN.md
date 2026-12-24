@@ -2,6 +2,8 @@
 
 Source of truth: the screens in design/screens/ (open design/index.html for a gallery) and the tokens in design/tokens.css. The mockups use placeholder sample data (VND amounts, names). Amounts and totals are illustrative.
 
+The gallery shows the current web screens alongside labeled Android and later-milestone previews. Web reference screens show the controls available in Angular.
+
 ## Language
 Mobile-first and responsive; modern, minimal, functional; simple and intuitive navigation; smooth and meaningful motion; subtle separation (spacing, tone and hairlines instead of heavy borders or shadows); strong typography hierarchy; restrained accent colors. Mobile app is offline-first; the web app is online-first and designed for portrait mobile.
 
@@ -34,14 +36,15 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 ## Screens
 | Screen | File | Milestone |
 |---|---|---|
-| Transactions · month | design/screens/Main.html | M0 |
+| Transactions · month | design/screens/Main.html | M1 |
 | Transactions · far period | design/screens/TransactionsFar.html | M1 |
-| Add transaction | design/screens/AddTransaction.html | M0 |
+| Add transaction | design/screens/AddTransaction.html | M1 |
+| Add transaction · photos preview | design/screens/AddTransaction.html#photos | M3 |
 | Transactions · menu | design/screens/TransactionsMenu.html | M1 |
 | Transfer money | design/screens/TransferMoney.html | M1 |
 | Edit balance | design/screens/EditBalance.html | M1 |
 | Period picker | design/screens/PeriodSheet.html | M1 |
-| Wallets | design/screens/WalletsList.html | M0 |
+| Wallets | design/screens/WalletsList.html | M1 |
 | Add wallet | design/screens/WalletForm.html | M1 |
 | Categories | design/screens/CategoriesList.html | M1 |
 | Add category | design/screens/CategoryForm.html | M1 |
@@ -59,12 +62,14 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 | Events | design/screens/EventsList.html | M1 |
 | Add event | design/screens/EventForm.html | M1 |
 | Participants | design/screens/ParticipantsList.html | M1 |
-| Participant picker · no contacts access | design/screens/ParticipantForm.html | M2 |
-| Participant picker · contacts | design/screens/ParticipantContacts.html | M2 |
-| Participant picker · typing | design/screens/ParticipantFilter.html | M2 |
+| Participant picker · web | design/screens/ParticipantWeb.html | M1 |
+| Participant picker · Android without contacts access | design/screens/ParticipantForm.html | M2 |
+| Participant picker · Android contacts | design/screens/ParticipantContacts.html | M2 |
+| Participant picker · Android typing | design/screens/ParticipantFilter.html | M2 |
 | Settings | design/screens/Settings.html | M1 |
+| Settings · effects and language preview | design/screens/SettingsM4.html | M4 |
 | Settings · theme | design/screens/Theme.html | M4 |
-| Report | design/screens/Report.html | M0 |
+| Report | design/screens/Report.html | M1 |
 | Transactions · month · dark | design/screens/MainDark.html | M4 |
 | Transactions · month · image | design/screens/MainImage.html | M4 |
 | Report · dark | design/screens/ReportDark.html | M4 |
