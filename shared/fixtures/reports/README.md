@@ -6,7 +6,7 @@ Use integer minor units throughout. Dates are local calendar dates. A range incl
 | --- | --- | --- |
 | [monthly.json](monthly.json) | Five transactions in one Regular wallet. Create a custom expense category for `Food` and resolve the remaining categories by system key. The first entry falls in the previous UTC month. The last entry reduces the balance and is excluded from reports. | Backend API and Angular money tests |
 | [calendar.json](calendar.json) | Each row selects a calendar `period` using `anchor`, the local date `asOf` and `weekStartsOn` (Sunday is 0). Compare both date bounds. Only the period containing `asOf` stops at the end of that day. | Backend and Angular calendar unit tests |
-| [activity.json](activity.json) | One Regular wallet per currency, a cross-currency transfer with a fee, and entries before, within and after the selected period. Compare current and projected balances, the period report and all-time debts. | Backend API and Playwright with the live web app and API |
+| [activity.json](activity.json) | One Regular wallet per currency, a cross-currency transfer with a fee, and entries before, within and after the selected period. Compare current and projected balances, the period report and all-time debts. | Backend API, live Playwright ledger journey and mocked Playwright report display |
 
 ## Replaying the activity fixture
 
@@ -16,4 +16,4 @@ Use integer minor units throughout. Dates are local calendar dates. A range incl
 4. Read balances through `asOf` and projected balances across all dates. Read the named report across all wallets using the base currency. Check `omittedCurrencies` for eligible entries in other currencies.
 5. Check the separate report debt totals using included entries in the period. For the Debt screen, net every debt entry per person across all dates regardless of the flag. A positive balance means the person owes the user.
 
-The [pull request checks](../../../README.md#run-the-pull-request-checks) run these fixtures. To focus on the activity scenario after building the backend, run `dotnet test -c Release --no-build --filter FullyQualifiedName~SharedActivity` in `backend/` and `npm run test:e2e -- report-fixture.spec.ts` in `web/`.
+The [pull request checks](../../../README.md#run-the-pull-request-checks) run these fixtures. To focus on the activity scenario after building the backend, run `dotnet test -c Release --no-build --filter FullyQualifiedName~SharedActivity` in `backend/` and `npm run test:e2e:live -- ledger.live.spec.ts` in `web/`.

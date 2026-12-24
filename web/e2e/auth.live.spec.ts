@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { emailLink, verifyAndSignIn } from './auth';
+
+test('verify, restore from the cookie, sign out, reset password and sign back in', async ({ page }) => {
+  const email = randomUUID() + '@example.com';
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/signup');
+  await page.getByLabel('Email address').fill(email);
+  await button('Send verification link').click();
+  await verifyAndSignIn(page, email);
+  await expect(page).toHaveURL(/\/transactions$/);
+  const cookie = (await page.context().cookies()).find(cookie => cookie.name === 'our-money.refresh');
+  expect(cookie?.httpOnly).toBe(true);
+  const refresh = page.waitForResponse('**/auth/refresh');
+  await page.reload();
+  expect((await refresh).ok()).toBe(true);
+  await page.getByRole('link', { name: 'Account' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+  const logout = page.waitForResponse('**/auth/logout');
+  await button('Sign out').click();
+  await logout;
+  expect((await page.context().cookies()).some(cookie => cookie.name === 'our-money.refresh')).toBe(false);
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.getByLabel('Email address').fill(email);
+  await button('Send reset link').click();
+  await expect(page.getByRole('status')).toContainText('password reset link');
+  await page.goto(emailLink(email, '/reset-password'));
+  await page.getByLabel('New password', { exact: true }).fill('another long test passphrase');
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await button('Reset password').click();
+  await expect(page.getByRole('status')).toContainText('Password changed');
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('another long test passphrase');
+  await button('Sign in').click();
+  await expect(page).toHaveURL(/\/transactions$/);
+});

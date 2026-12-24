@@ -135,8 +135,8 @@
 
 ## M1 package 1.9 — Tests and CI
 
-- Keep the three independent pull request jobs. The web job runs the full Chromium suite against a disposable PostgreSQL 18.6 service, using the existing local API, temporary inbox and per-run database. Backend integration tests continue to use Testcontainers.
-- Share calendar boundaries in unit tests and exercise the same multi-currency activity through the API and browser. The API calculates report totals. Browser tests verify the displayed results after a reload. Android reporting will use the fixtures in M2.
+- Keep the three independent pull request jobs. The web job runs Chromium with mocked API responses for browser interactions, error states and layout. Two live journeys run against the local API, temporary inbox and disposable PostgreSQL 18.6 database. They cover the email auth lifecycle and an actual transaction save with balance and report checks after reload. Backend integration tests use Testcontainers for domain rules and account isolation.
+- Share calendar boundaries in unit tests and exercise the same multi-currency activity through the API and browser. Seed prerequisites through the API and enter one transaction in the live web form. The API calculates report totals. Android reporting will use the fixtures in M2.
 
 ## Transactions and report mockups
 

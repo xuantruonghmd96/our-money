@@ -1,32 +1,22 @@
-import { expect, test } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
-import { verifyAndSignIn } from './auth';
+import { cash, event, expect, openApp, other, test } from './mock-api';
 
-test('Wallets, Categories and Events keep the circular Add action in reach while scrolling', async ({ page }, info) => {
-  const email = randomUUID() + '@example.com';
+test('Wallets, Categories and Events keep the circular Add action in reach while scrolling', async ({ page, api }) => {
+  api.respond('GET /wallets', Array.from({ length: 4 }, (_, i) => ({ ...cash, id: 'wallet-' + i, name: 'Wallet ' + i })));
+  api.respond('GET /categories', Array.from({ length: 5 }, (_, i) => ({ ...other, id: 'category-' + i, name: 'Category ' + i, systemKey: null })));
+  api.respond('GET /events', Array.from({ length: 5 }, (_, i) => ({ ...event, id: 'event-' + i, name: 'Event ' + i })));
+  api.respond('GET /icon-packs', []);
   const link = (name: string) => page.getByRole('link', { name, exact: true });
-  await page.goto('/signup');
-  await page.getByLabel('Email address').fill(email);
-  await page.getByRole('button', { name: 'Send verification link' }).click();
-  await verifyAndSignIn(page, email);
+  await openApp(page);
   await link('Account').click();
 
-  for (const [screen, item, count, theme] of [
-    ['Wallets', 'wallet', 3, 'light'],
-    ['Categories', 'category', 0, 'dark'],
-    ['Events', 'event', 5, 'image'],
+  for (const [screen, item, theme] of [
+    ['Wallets', 'wallet', 'light'],
+    ['Categories', 'category', 'dark'],
+    ['Events', 'event', 'image'],
   ] as const) {
     await link(screen).click();
     const header = page.locator('main > header');
     const add = header.getByRole('button', { name: 'Add ' + item, exact: true });
-    for (let i = 1; i <= count; i++) {
-      const name = screen + ' ' + i;
-      await add.click();
-      await page.getByLabel(item + ' name').fill(name);
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await expect(page.getByRole('button', { name })).toBeVisible();
-    }
-
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     await page.setViewportSize({ width: 390, height: 300 });
     await expect(add).toHaveCSS('border-radius', '50%');
@@ -37,7 +27,6 @@ test('Wallets, Categories and Events keep the circular Add action in reach while
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect.poll(() => add.boundingBox()).toEqual(before);
     await expect(header).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ animations: 'disabled', path: info.outputPath(screen + '.png') });
     if (screen === 'Wallets') {
       await page.context().setOffline(true);
       const notice = page.getByText(/You’re offline/);
