@@ -24,7 +24,7 @@ export class PeriodSwipe {
 
   protected start(event: PointerEvent) {
     // A second finger cancels the gesture. Leave pinch zoom and vertical pans to the browser.
-    if (event.pointerType !== 'touch' || !event.isPrimary) return this.cancel();
+    if (!this.appPeriodSwipe().unit() || event.pointerType !== 'touch' || !event.isPrimary) return this.cancel();
     this.transition?.skipTransition();
     this.transition = undefined;
     this.panel.classList.remove('returning');
@@ -70,7 +70,7 @@ export class PeriodSwipe {
 
     const tabs = this.appPeriodSwipe();
     const index = tabs.selected() + (dx < 0 ? 1 : -1);
-    if (index < 0 || index > tabs.current() + 1) return this.cancel();
+    if (index < 0 || index > tabs.last()) return this.cancel();
     this.origin = undefined;
 
     // Continue from the finger's last position, moving only the remaining distance.

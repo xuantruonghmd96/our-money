@@ -2,45 +2,17 @@
 <main class="period-page">
   <h1 class="sr">{{ t.transactions }}</h1>
   <header class="card">
-    <div class="toolbar">
-      @if (search()) {
-        <input #query type="search" class="control" [attr.aria-label]="t.search" [placeholder]="t.search"
-          (input)="filter.set(query.value)" />
-        <button class="icon" (click)="search.set(false); filter.set('')" [attr.aria-label]="t.clear"><app-icon name="close" /></button>
-      } @else {
-        <button class="pill" (click)="picker.open()" [attr.aria-label]="t.changeWallet">
-          @if (view.wallet; as wallet) {
-            <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" />
-          } @else {
-            <app-icon name="wallet" [size]="18" />
-          }
-          <span>{{ view.wallet?.name ?? t.allWallets }}</span><app-icon name="down" [size]="16" />
-        </button>
-        <div class="tools">
-          @if (view.transactions.length) {
-            <button class="icon" (click)="search.set(true)" [attr.aria-label]="t.search"><app-icon name="search" /></button>
-          }
-          <button class="icon" [attr.aria-label]="t.more" (click)="options.showModal()"><app-icon name="more" /></button>
-        </div>
-      }
-    </div>
-    <div class="hero">
-      <p class="sub">{{ ledger.future() ? t.projectedBalance : t.balance }}</p>
-      <p class="balance">{{ money(ledger.balance(), view.currency, true) }}</p>
-      @if (!view.wallet && view.totals.size > 1) {
-        <button class="link" (click)="picker.open()">{{ t.reportCurrency }} · {{ view.currency }}<app-icon name="down" [size]="16" /></button>
-      }
-    </div>
+    <app-period-header [(filter)]="filter" (pickPeriod)="tabs.open()" />
     <app-period-tabs #tabs />
   </header>
   <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
-    [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+    [attr.aria-labelledby]="'period-' + tabs.selected()" [attr.aria-busy]="ledger.loadingPeriod()">
     @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
     }
     <div class="period-content" [inert]="ledger.loadingPeriod()">
       @if (view.report; as report) {
-        <a routerLink="/report" class="report card"><app-summary [report]="report" [link]="true" /></a>
+        <a routerLink="/report" class="report card"><app-summary [report]="report" [link]="true" [showCurrency]="view.currency !== report.currency" /></a>
       }
       @if (!view.wallets.length) {
         <section class="empty">
@@ -83,10 +55,11 @@
             }
           </section>
         } @empty {
-          @let current = view.range.period === ledger.currentMonth();
+          @let month = view.period.unit === 'month';
+          @let current = month && tabs.selected() === tabs.current();
           <section class="empty">
             <span class="emblem"><app-icon [name]="filter() ? 'search' : 'list'" [size]="28" /></span>
-            <h2>{{ filter() ? t.noMatches : view.range.period === 'future' ? t.emptyFuture : current ? t.empty : t.emptyMonth }}</h2>
+            <h2>{{ filter() ? t.noMatches : ledger.future() ? t.emptyFuture : current ? t.empty : month ? t.emptyMonth : t.emptyPeriod }}</h2>
             @if (!filter()) {
               @if (current) { <p>{{ t.emptyHelp }}</p> }
               @if (view.activeWallets.length) {
@@ -101,51 +74,4 @@
     </div>
   </div>
 </main>
-<app-sheet #picker [title]="t.changeWallet">
-  @for (total of view.totals; track total[0]) {
-    <button class="row" (click)="picker.close(); ledger.select(total[0])">
-      <app-icon name="wallet" /><span class="grow">{{ t.allWallets }} · {{ total[0] }}</span>
-      @if (!view.wallet && view.currency === total[0]) { <app-icon class="in" name="check" /> }
-    </button>
-  }
-  @for (wallet of view.activeWallets; track wallet.id) {
-    <button class="row" (click)="picker.close(); ledger.select(wallet.id)">
-      <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" /><span class="grow">{{ wallet.name }} · {{ wallet.currency }}</span>
-      @if (view.wallet?.id === wallet.id) { <app-icon name="check" /> }
-    </button>
-  }
-  <button class="row link" (click)="picker.close(); create.open()"><app-icon name="plus" />{{ t.addWallet }}</button>
-</app-sheet>
-<dialog #options class="options" [attr.aria-label]="t.more" (pointerdown)="$event.target === options && options.close()">
-  <div>
-    <button (click)="options.close(); periods.showModal()"><app-icon name="calendar" />{{ t.selectPeriod }}</button>
-    @for (item of ['adjust-balance', 'transfer']; track item) {
-      @let transfer = item === 'transfer';
-      @if (view.wallet) {
-        <a [routerLink]="['/transactions', item]"><app-icon [name]="transfer ? 'transfer' : 'edit'" />{{ transfer ? t.transfer : t.editBalance }}</a>
-      } @else {
-        <button (click)="options.close(); action.set(transfer ? 'transfer' : 'adjust-balance'); source.open()">
-          <app-icon [name]="transfer ? 'transfer' : 'edit'" />{{ transfer ? t.transfer : t.editBalance }}
-        </button>
-      }
-    }
-  </div>
-</dialog>
-<dialog #periods class="options" [attr.aria-label]="t.selectPeriod" (pointerdown)="$event.target === periods && periods.close()">
-  <div>
-    <input type="month" #month [attr.aria-label]="t.period" [max]="ledger.currentMonth()" min="0001-01"
-      [value]="ledger.future() ? '' : ledger.period()" (change)="month.value && month.validity.valid && ledger.selectPeriod(month.value)" />
-    <button (click)="periods.close(); ledger.selectPeriod(ledger.currentMonth())">{{ t.thisMonth }}</button>
-    <button (click)="periods.close(); ledger.selectPeriod('future')">{{ t.future }}</button>
-  </div>
-</dialog>
-<app-sheet #source [title]="t.changeWallet">
-  @for (w of view.activeWallets; track w.id) {
-    <a class="row" [routerLink]="['/transactions', action()]" [queryParams]="{wallet: w.id}">
-      <app-catalog-icon [icon]="w.displayIcon" [small]="true" /><span class="grow">{{ w.name }} · {{ w.currency }}</span>
-    </a>
-  } @empty {
-    <button class="row link" (click)="source.close(); create.open()"><app-icon name="plus" />{{ t.addWallet }}</button>
-  }
-</app-sheet>
 <app-add-wallet #create (changed)="ledger.refresh()" />

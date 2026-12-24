@@ -18,6 +18,9 @@
   text-transform: uppercase; letter-spacing: .4px; line-height: 1.2; font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere; }
 [role=tab][aria-selected=true] { color: var(--text); }
+.single [role=tab] { width: 100%; left: 0; }
+.single [role=tab][aria-selected=true]::after { inset-inline: 40%; }
+:host-context([data-theme=image]) .jump { color: var(--dialog-base); }
 @media (prefers-reduced-motion: no-preference) {
   [role=tablist]:not(.swipe) [role=tab] { transition: color var(--motion-fade) var(--motion-ease); }
   [role=tablist]:not(.swipe) [aria-selected=true]::after { animation: select-tab var(--motion-fade) var(--motion-ease); }

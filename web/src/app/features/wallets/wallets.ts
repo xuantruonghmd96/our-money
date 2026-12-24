@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Ledger } from '../../core/ledger';
 import { money } from '../../shared/money';
 import { en } from '../../shared/english';
@@ -9,24 +9,43 @@ import { AddWallet } from './add-wallet';
 
 @Component({
   selector: 'app-wallets',
-  imports: [Icon, AddWallet, CatalogIcon],
+  imports: [Icon, RouterLink, AddWallet, CatalogIcon],
   template: `
     @let view = ledger.view();
     <main class="page">
-      <h1 class="sr">{{ t.wallets }}</h1>
+      <header class="top">
+        <a [routerLink]="origin ?? '/account'" [replaceUrl]="!!origin" class="icon" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+        <h1>{{ t.wallets }}</h1>
+      </header>
       @if (view.wallets.length) {
-        <section class="card totals">
-          <h2 class="sub">{{ t.totalBalance }}</h2>
-          @for (total of view.totals; track total[0]) {
-            <p class="balance">{{ money(total[1], total[0], true) }}</p>
-          }
-        </section>
+        @if (origin) {
+          <section class="card">
+            @for (total of view.totals; track total[0]) {
+              @let selected = !view.wallet && view.currency === total[0];
+              @let label = view.totals.size > 1 ? t.allWallets + ' · ' + total[0] : t.allWallets;
+              <button class="row all" [attr.aria-label]="label" [attr.aria-pressed]="selected" (click)="select(total[0])">
+                <span class="avatar"><app-icon name="wallet" /></span>
+                <span class="grow label">{{ label }}</span>
+                <span class="amount">{{ money(total[1], total[0], true) }}</span>
+                @if (selected) { <app-icon class="check" name="check" [size]="20" /> }
+              </button>
+            }
+          </section>
+        } @else {
+          <section class="card totals">
+            <h2 class="sub">{{ t.totalBalance }}</h2>
+            @for (total of view.totals; track total[0]) {
+              <p class="balance">{{ money(total[1], total[0], true) }}</p>
+            }
+          </section>
+        }
         <section class="card">
           @for (w of view.activeWallets; track w.id) {
             <div class="wallet">
-              <button class="row" (click)="select(w.id)">
+              <button class="row" [attr.aria-pressed]="origin ? view.wallet?.id === w.id : null" (click)="select(w.id)">
                 <app-catalog-icon [icon]="w.displayIcon" />
                 <span class="grow label">{{ w.name }}
+                  @if (origin && view.wallet?.id === w.id) { <app-icon class="check" name="check" [size]="18" /> }
                   <span class="sub">{{ w.type === 'credit' ? t.credit : t.regular }} · {{ w.currency }}</span>
                 </span>
                 <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}
@@ -71,6 +90,9 @@ import { AddWallet } from './add-wallet';
     <app-add-wallet #create (changed)="ledger.refresh()" />
   `,
   styles: `
+    .all { min-height: 64px; }
+    .all .avatar { background: var(--selected); color: var(--on-selected); }
+    .check { color: var(--accent); }
     .totals { padding: 16px 20px; }
     .totals .balance { text-align: left; margin-top: 2px; }
     .wallet { display: flex; align-items: center; padding-right: 4px; border-bottom: 1px solid var(--divider); }
@@ -83,11 +105,13 @@ import { AddWallet } from './add-wallet';
 export class Wallets {
   readonly ledger = inject(Ledger);
   private readonly router = inject(Router);
+  private readonly from = inject(ActivatedRoute).snapshot.queryParamMap.get('from');
+  readonly origin = this.from === 'report' ? '/report' : this.from === 'transactions' ? '/transactions' : null;
   readonly t = en;
   readonly money = money;
 
-  select(id: string) {
-    this.ledger.select(id);
-    void this.router.navigateByUrl('/transactions');
+  select(walletIdOrCurrency: string) {
+    this.ledger.select(walletIdOrCurrency);
+    void this.router.navigateByUrl(this.origin ?? '/transactions', { replaceUrl: !!this.origin });
   }
 }

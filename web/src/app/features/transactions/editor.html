@@ -1,14 +1,12 @@
 <main class="page">
   <header class="top">
-    <a routerLink="/transactions" class="icon" [attr.aria-label]="t.close"><app-icon name="close" /></a>
+    <a [routerLink]="cancelLink" class="icon" [attr.aria-label]="t.close"><app-icon name="close" /></a>
     <h1>{{ adjust ? t.editBalance : transfer ? t.transfer : id ? t.editTransaction : t.addTransaction }}</h1>
     @if (original) {
       <button class="icon out" [attr.aria-label]="t.deleteTransaction" (click)="preview(true)" [disabled]="busy()"><app-icon name="trash" /></button>
     }
   </header>
-  @if (id && !original) {
-    <section class="empty">{{ t.missing }}</section>
-  } @else if (!wallet()) {
+  @if (!wallet()) {
     <section class="empty"><h2>{{ ledger.view().wallets.length ? t.noActive : t.firstWallet }}</h2><a class="link" routerLink="/wallets">{{ t.wallets }}</a></section>
   } @else if (transfer && !destination()) {
     <section class="empty"><p>{{ t.needWallets }}</p><a class="link" routerLink="/wallets">{{ t.wallets }}</a></section>
@@ -98,7 +96,7 @@
           <button type="button" class="circle" [attr.aria-label]="t.nextDay" (click)="changeDate(1)"><app-icon name="right" [size]="18" /></button>
         </div>
         @if (submitted() && fields.date.invalid) { <p role="alert" class="error">{{ t.dateRequired }}</p> }
-        @if (date() && !ledger.contains(date())) { <p class="sub warning">{{ t.otherPeriod }}</p> }
+        @if (date() && !ledger.contains(date()) && !fromDebt) { <p class="sub warning">{{ t.otherPeriod }}</p> }
       </section>
       @if (manual && !original?.pairedTransactionId) {
         <section class="card">

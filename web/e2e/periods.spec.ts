@@ -38,7 +38,7 @@ test('large text: periods and bottom navigation fit without clipping labels', as
     expect.soft(await nav.evaluate(bar => bar.scrollWidth <= bar.clientWidth)).toBe(true);
   }
 
-  await nav.getByRole('link', { name: 'Report' }).tap();
+  await page.getByRole('link', { name: /View report/ }).tap();
   await page.getByRole('tab', { name: '09/2025' }).tap();
   const jump = page.getByRole('button', { name: 'Jump to this month' });
   const next = page.getByRole('tab', { name: '10/2025' });
@@ -56,7 +56,7 @@ test('browse months without fetching, then select the same period on either scre
   const selected = tabs.getByRole('tab', { selected: true });
   const current = tab(/this month/i);
   const last = tab(/last month/i);
-  const rows = page.locator('main a.row');
+  const rows = page.getByRole('tabpanel').locator('a.row');
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   async function addExpense(date: string, amount: string, note: string) {
@@ -78,6 +78,10 @@ test('browse months without fetching, then select the same period on either scre
   page.on('request', request => {
     const url = new URL(request.url());
     if (request.method() === 'GET' && url.pathname.startsWith('/api/')) {
+      if (url.searchParams.has('period')) {
+        reads.push([url.pathname, url.searchParams.get('period'), url.searchParams.get('anchor')].join(':'));
+        return;
+      }
       const from = url.searchParams.get('from')?.slice(0, 10);
       const to = url.searchParams.get('to')?.slice(0, 10);
       reads.push([url.pathname, from, to].join(':'));
@@ -90,7 +94,7 @@ test('browse months without fetching, then select the same period on either scre
   expect(reads).toEqual([]);
   await page.keyboard.press('Enter');
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
-  expect(reads.sort()).toEqual(['/api/v1/reports:2025-12-01:2026-01-01', '/api/v1/transactions:2025-12-01:2026-01-01']);
+  expect(reads.sort()).toEqual(['/api/v1/reports:month:2025-12-01', '/api/v1/transactions:2025-12-01:2026-01-01']);
   await addExpense('2025-12-31', '32000', 'December groceries');
   await expect(page.locator('.balance')).toHaveText('−43,000 ₫');
   await expect(page.locator('app-summary')).toContainText('32,000');
@@ -117,9 +121,9 @@ test('browse months without fetching, then select the same period on either scre
   expect(reads).toEqual([]);
   await earlier.tap();
   await expect(page.getByText('No expenses in this report')).toBeVisible();
-  expect(reads.sort()).toEqual(['/api/v1/reports:2025-01-01:2025-02-01', '/api/v1/transactions:2025-01-01:2025-02-01']);
+  expect(reads.sort()).toEqual(['/api/v1/reports:month:2025-01-01', '/api/v1/transactions:2025-01-01:2025-02-01']);
   await page.screenshot({ animations: 'disabled', path: info.outputPath('past-report.png') });
-  await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page.getByRole('link', { name: 'Back' }).click();
   await expect(selected).toHaveText('01/2025');
   await expect(page.locator('.balance')).toHaveText('−43,000 ₫');
   await expect(rows).toHaveCount(0);
@@ -163,7 +167,7 @@ test('swipe below the last card, including while a period is loading', async ({ 
   const selected = page.getByRole('tab', { selected: true });
   const content = panel.locator('.period-content');
   async function swipeBlank(dx: number) {
-    const y = (await nav.boundingBox())!.y - 48;
+    const y = (await nav.isVisible() ? (await nav.boundingBox())!.y : page.viewportSize()!.height) - 48;
     expect(y).toBeGreaterThan(await content.evaluate(el => el.getBoundingClientRect().bottom));
     await swipe(panel, dx, 0, y);
   }
@@ -187,14 +191,14 @@ test('swipe below the last card, including while a period is loading', async ({ 
   }
   await expect(content).toHaveCSS('opacity', '1');
   await expect(panel).toHaveAttribute('data-motion', 'previous');
-  await nav.getByRole('link', { name: 'Report' }).tap();
+  await page.getByRole('link', { name: /View report/ }).tap();
   await expect(page.locator('.ring')).toBeVisible();
   await expect(page.locator('app-report')).toHaveCSS('animation-name', 'tab-enter');
   await swipeBlank(-150);
   await expect(selected).toHaveText(/last month/i);
   await expect(panel).toHaveAttribute('data-motion', 'next');
   await expect(content).toHaveCSS('opacity', '1');
-  await expect(nav).toBeInViewport({ ratio: 1 });
+  await expect(nav).toHaveCount(0);
 });
 
 test('list and strip track the finger before release and snap back on a short drag', async ({ page }) => {
@@ -206,7 +210,10 @@ test('list and strip track the finger before release and snap back on a short dr
   const point = (x: number) => [{ x, y: 410 }];
 
   for (const screen of ['Transactions', 'Report']) {
-    if (screen === 'Report') await page.getByRole('navigation').getByRole('link', { name: screen }).tap();
+    if (screen === 'Report') {
+      await page.getByRole('link', { name: /View report/ }).tap();
+      await expect(page.locator('app-report .ring')).toBeVisible();
+    }
     await expect(selected).toHaveText(/this month/i);
     const initial = await strip.evaluate(el => el.scrollLeft);
     const width = (await selected.boundingBox())!.width;
@@ -240,12 +247,13 @@ test('list and strip track the finger before release and snap back on a short dr
 
 test('reduced motion keeps period navigation, report controls and sheets usable', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: 'Choose wallet' }).tap();
+  await page.getByRole('button', { name: 'More options' }).tap();
+  await page.getByRole('button', { name: 'Edit balance' }).tap();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toHaveCSS('transition-duration', '0s');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await page.getByRole('navigation').getByRole('link', { name: 'Report' }).tap();
+  await page.getByRole('link', { name: /View report/ }).tap();
   await expect(page.locator('app-report')).toHaveCSS('animation-name', 'none');
   await page.getByRole('tab', { name: /last month/i }).tap();
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
@@ -261,7 +269,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   const swipe = await touchSwipes(page);
   const selected = page.getByRole('tab', { selected: true });
   const summary = page.getByRole('link', { name: /View report/ });
-  const row = page.locator('main a.row');
+  const row = page.getByRole('tabpanel').locator('a.row');
   await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).tap();
   await page.getByLabel('Amount').fill('12345');
   await page.getByRole('button', { name: 'Category', exact: true }).tap();
@@ -310,7 +318,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   await swipe(panel, 180);
   await expect(selected).toHaveText('11/2025');
   await expect(ring).toHaveText('0');
-  await page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true }).tap();
+  await page.getByRole('link', { name: 'Back' }).tap();
   await expect(selected).toHaveText('11/2025');
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);
@@ -321,7 +329,7 @@ test('swiping the content changes one period on Transactions and Report', async 
 test('future includes tomorrow and distant entries while ordinary balances stop today', async ({ page }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const tab = (name: RegExp) => page.getByRole('tab', { name });
-  const rows = page.locator('main a.row');
+  const rows = page.getByRole('tabpanel').locator('a.row');
   const balance = page.locator('.balance');
   const transactions = page.getByRole('navigation').getByRole('link', { name: 'Transactions', exact: true });
 
@@ -359,7 +367,7 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(page.locator('.ring')).toHaveText('20,000');
   await tab(/this month/i).click();
   await expect(page.locator('.ring')).toHaveText('10,000');
-  await transactions.click();
+  await page.getByRole('link', { name: 'Back' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Leather Wallet · Today');
   await expect(balance).toHaveText('−10,000 ₫');
@@ -367,8 +375,10 @@ test('future includes tomorrow and distant entries while ordinary balances stop 
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await expect(balance).toHaveText('−10,000 ₫');
   await tab(/future/i).click();
+  await page.getByRole('link', { name: 'Account' }).click();
   await page.getByRole('link', { name: 'Wallets' }).click();
   await expect(balance).toHaveText('−10,000 ₫');
+  await page.getByRole('link', { name: 'Back' }).click();
   await transactions.click();
   await page.getByText('Leather Wallet · Distant').click();
   await page.getByLabel('Amount').fill('40000');

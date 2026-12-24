@@ -15,9 +15,10 @@ import { Icon } from './icon';
     </span>
     <span class="net">
       @if (link()) { <span class="inline">{{ t.viewReport }}<app-icon name="right" [size]="16" /></span> }
+      @else if (!data.omittedCurrencies.length) { <span class="muted currency">{{ t.totalsIn }} {{ data.currency }}</span> }
       <b><span class="sr">{{ t.net }}</span>{{ money(data.netMinor, data.currency) }}</b>
     </span>
-    @if (!link() || data.omittedCurrencies.length) {
+    @if (data.omittedCurrencies.length || showCurrency()) {
       <span class="sub">{{ t.totalsIn }} {{ data.currency }}
         @if (data.omittedCurrencies.length) { · {{ t.omitted }} {{ data.omittedCurrencies.join(', ') }} }
       </span>
@@ -30,12 +31,14 @@ import { Icon } from './icon';
     .net { margin-top: 8px; display: flex; justify-content: space-between; align-items: end; gap: 8px; }
     .net b { border-top: 1px solid var(--divider-strong); padding-top: 8px; min-width: min(160px, 50%); margin-left: auto; }
     .inline { flex: none; font-size: 14px; font-weight: 600; color: var(--accent); gap: 2px; }
+    .currency { font-size: 14px; }
     .sub { margin-top: 8px; }
   `,
 })
 export class Summary {
   readonly report = input.required<Report>();
   readonly link = input(false);
+  readonly showCurrency = input(false);
   readonly money = money;
   readonly t = en;
 }

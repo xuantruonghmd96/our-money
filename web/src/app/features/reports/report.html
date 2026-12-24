@@ -1,9 +1,12 @@
 @let view = ledger.view();
 <main class="period-page">
   <h1 class="sr">{{ t.report }}</h1>
-  <app-period-tabs #tabs />
+  <header class="card">
+    <app-period-header [report]="true" (pickPeriod)="tabs.open()" />
+    <app-period-tabs #tabs />
+  </header>
   <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
-    [attr.aria-labelledby]="'period-' + ledger.period()" [attr.aria-busy]="ledger.loadingPeriod()">
+    [attr.aria-labelledby]="'period-' + tabs.selected()" [attr.aria-busy]="ledger.loadingPeriod()">
     @if (ledger.loadingPeriod()) {
       <p class="empty muted" role="status">{{ t.loading }}</p>
     }
@@ -35,13 +38,20 @@
               <div class="row">
                 <app-avatar [category]="slice.category" [small]="true" />
                 <span class="label grow">{{ name(slice.category) }}</span>
-                <span class="amount">{{ money(slice.amountMinor, view.currency) }}<span class="sub">{{ slice.percent }}%</span></span>
+                <span class="amount">{{ money(slice.amountMinor, report.currency) }}<span class="sub">{{ slice.percent }}%</span></span>
               </div>
             } @empty {
               <p class="muted zero">{{ type() === 'income' ? t.noIncome : t.noExpense }}</p>
             }
           </section>
         }
+        <a class="row card debt" routerLink="/debt">
+          <span class="grow label">{{ t.debt }}
+            <span class="sub">{{ t.theyOwe }} {{ money(report.debt.theyOweYouMinor, report.currency) }} ·
+              {{ t.youOwe }} {{ money(report.debt.youOweMinor, report.currency) }}</span>
+          </span>
+          <app-icon name="right" class="muted" [size]="18" />
+        </a>
       } @else {
         <section class="empty">
           <h2>{{ t.firstWallet }}</h2>

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Ledger } from '../../core/ledger';
-import { CatalogIcon } from '../../shared/catalog-icon';
+import { PeriodHeader } from '../../shared/period-header';
 import { Avatar } from '../../shared/avatar';
 import { categoryName, en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
@@ -9,7 +9,6 @@ import { PeriodSwipe } from '../../shared/period-swipe';
 import { PeriodTabs } from '../../shared/period-tabs';
 import { byDay, money } from '../../shared/money';
 import { calendarDay } from '../../shared/dates';
-import { Sheet } from '../../shared/sheet';
 import { Summary } from '../../shared/summary';
 import { AddWallet } from '../wallets/add-wallet';
 
@@ -17,15 +16,13 @@ import { AddWallet } from '../wallets/add-wallet';
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
-  imports: [CatalogIcon, Icon, Avatar, PeriodTabs, PeriodSwipe, Summary, AddWallet, Sheet, RouterLink],
+  imports: [PeriodHeader, Icon, Avatar, PeriodTabs, PeriodSwipe, Summary, AddWallet, RouterLink],
 })
 export class Dashboard {
   readonly ledger = inject(Ledger);
   readonly t = en;
   readonly money = money;
   readonly categoryName = categoryName;
-  readonly action = signal<'transfer' | 'adjust-balance'>('transfer');
-  readonly search = signal(false);
   readonly filter = signal('');
 
   readonly days = computed(() => {

@@ -2,8 +2,8 @@ import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { ApiClient, Category, MoneyEvent, ParticipantChoice, TransactionImpact, TransactionRequest } from '../../core/api/client';
+import { firstValueFrom, map, of } from 'rxjs';
+import { ApiClient, Category, MoneyEvent, ParticipantChoice, Transaction, TransactionImpact, TransactionRequest } from '../../core/api/client';
 import { errorMessage } from '../../core/auth/session';
 import { Ledger } from '../../core/ledger';
 import { CatalogIcon } from '../../shared/catalog-icon';
@@ -54,7 +54,10 @@ export class Editor {
     stream: () => this.api.listEvents(),
   });
   readonly money = money;
-  readonly original = this.ledger.view().transactions.find(t => t.id === this.id);
+  private readonly page = inject(EditorPage);
+  readonly cancelLink = this.page.cancelLink;
+  readonly fromDebt = !!this.page.person;
+  readonly original = this.page.draft.value()!.original;
   readonly originalAmount = this.original ? money(this.original.amountMinor, this.original.currency, true) : '';
   readonly name = categoryName;
   readonly direction = signal<Category['type']>(this.original?.type ?? 'expense');
@@ -78,7 +81,7 @@ export class Editor {
     amount: [this.original ? money(this.original.amountMinor, this.original.currency) : '', Validators.required],
     note: this.adjust ? en.adjustment : this.original?.note ?? '',
     received: '', fee: '', addFee: false,
-    date: [this.original?.localDate ?? (this.ledger.future() ? this.ledger.range().from : this.ledger.today()), Validators.required],
+    date: [this.original?.localDate ?? (!this.fromDebt && this.ledger.future() ? moveDay(this.ledger.today(), 1) : this.ledger.today()), Validators.required],
     excluded: this.adjust || this.transfer || this.original?.includeInReports === false,
   });
   readonly fields = this.form.controls;
@@ -95,6 +98,11 @@ export class Editor {
   });
 
   constructor() {
+    if (this.fromDebt && !this.original) {
+      this.changeType('debt');
+      this.selected.set(this.choices().find(c => c.id === this.route.queryParamMap.get('category')));
+      this.participant.set(this.page.draft.value()!.participant);
+    }
     if (this.adjust) this.fields.excluded.disable();
     if (this.original?.eventId && this.original.eventName)
       this.event.set({ id: this.original.eventId, name: this.original.eventName });
@@ -250,6 +258,10 @@ export class Editor {
       }
       sessionStorage.setItem('our-money.last-wallet', walletId);
       const { wallet, currency } = this.ledger.view();
+      if (this.fromDebt) {
+        await this.router.navigate(this.id ? ['/debt'] : this.cancelLink, { replaceUrl: true });
+        return;
+      }
       if (wallet && wallet.id !== walletId) this.ledger.select(walletId);
       else if (!wallet && this.wallet()!.currency !== currency) this.ledger.select(this.wallet()!.currency);
       await this.router.navigateByUrl('/transactions', { replaceUrl: true });
@@ -266,11 +278,60 @@ export class Editor {
     this.busy.set(true);
     try {
       await firstValueFrom(this.api.deleteTransaction(this.id, { applyToPair }));
-      await this.router.navigateByUrl('/transactions', { replaceUrl: true });
+      await this.router.navigateByUrl(this.fromDebt ? '/debt' : '/transactions', { replaceUrl: true });
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {
       this.busy.set(false);
     }
   }
+}
+
+interface Draft {
+  original?: Transaction;
+  participant?: ParticipantChoice;
+}
+
+// Debt history can open an entry outside the current wallet or period. Resolve
+// it before constructing the form so background refreshes never reset edits.
+@Component({
+  selector: 'app-editor-page',
+  imports: [Editor, RouterLink, Icon],
+  template: `
+    @if (draft.error() || (draft.hasValue() && !draft.value())) {
+      <main class="page">
+        <header class="top"><a class="icon" [routerLink]="cancelLink" [attr.aria-label]="t.back"><app-icon name="back" /></a></header>
+        <section class="empty">
+          <p role="alert">{{ draft.error() ? message(draft.error()) : t.missing }}</p>
+          <button class="link" (click)="draft.reload()">{{ t.retry }}</button>
+        </section>
+      </main>
+    } @else if (draft.hasValue()) { <app-editor /> }
+    @else { <p class="empty" role="status">{{ t.loading }}</p> }
+  `,
+})
+export class EditorPage {
+  private readonly route = inject(ActivatedRoute).snapshot;
+  private readonly ledger = inject(Ledger);
+  private readonly api = inject(ApiClient);
+  readonly t = en;
+  readonly message = errorMessage;
+  readonly person = this.route.queryParamMap.get('person');
+  readonly cancelLink = this.person ? ['/debt', this.person] : ['/transactions'];
+  readonly draft = rxResource<Draft | null, unknown>({
+    stream: () => {
+      const id = this.route.paramMap.get('id');
+      if (id) {
+        const original = this.ledger.view().transactions.find(t => t.id === id);
+        return original ? of({ original }) : this.api.getTransaction(id).pipe(map(original => ({ original })));
+      }
+      if (this.person && this.person !== 'someone') {
+        return this.api.listTransactionParticipants().pipe(map(people => {
+          const participant = people.find(p => p.id === this.person);
+          return participant ? { participant } : null;
+        }));
+      }
+      return of({});
+    },
+  });
 }
