@@ -28,7 +28,8 @@ test('debt, report choices, adjustments and a cross-currency transfer with a lin
   await button('Save').click();
   await expect(page.locator('.balance')).toHaveText('500 ₫');
   const debt = page.getByRole('tabpanel').locator('a.row').filter({ hasText: 'Someone' });
-  await expect(debt).toContainText('+500');
+  await expect(debt.locator('.sub')).toHaveText('Someone · Not in reports');
+  await expect(debt.locator('.amount > span:not(.sr)')).toHaveText('500');
   await debt.click();
   await flag.uncheck();
   await button('Save').click();
@@ -76,7 +77,7 @@ test('debt, report choices, adjustments and a cross-currency transfer with a lin
   await page.setViewportSize({ width: 390, height: 844 });
   await button('Save').click();
   await expect(page.locator('.balance')).toHaveText('−26,700 ₫');
-  await page.getByText(/· Transfer to Bank/).click();
+  await page.getByText(/Transfer to Bank$/).click();
   await flag.uncheck();
   await button('Save').click();
   await expect(page.getByRole('dialog')).toContainText('2 transactions');
@@ -87,13 +88,13 @@ test('debt, report choices, adjustments and a cross-currency transfer with a lin
   await page.getByRole('button', { name: /Bank Regular/ }).click();
   await expect(page.locator('.balance')).toHaveText('1.00 USD');
   await expect(page.getByRole('tabpanel').locator('a.row')).not.toContainText('Not in reports');
-  await page.getByText(/· Transfer from Leather Wallet/).click();
+  await page.getByText(/Transfer from Leather Wallet$/).click();
   await input('Amount').fill('2.00');
   await button('Save').click();
   await page.getByLabel(/Paired amount/).fill('50000');
   await button('Both transactions').click();
   await expect(page.locator('.balance')).toHaveText('2.00 USD');
-  await page.getByText(/· Transfer from Leather Wallet/).click();
+  await page.getByText(/Transfer from Leather Wallet$/).click();
   await button('Delete transaction').click();
   const confirmation = page.getByRole('dialog');
   await expect(confirmation).toContainText('3 transactions');
@@ -115,7 +116,7 @@ test('debt, report choices, adjustments and a cross-currency transfer with a lin
   await page.getByRole('checkbox', { name: 'Add transfer fee' }).check();
   await input('Transfer fee').fill('500');
   await button('Save').click();
-  await page.getByText(/· Transfer to Bank/).click();
+  await page.getByText(/Transfer to Bank$/).click();
   await button('Delete transaction').click();
   await button('Delete this transaction only').click();
   await expect(page.locator('.balance')).toHaveText('−1,500 ₫');
@@ -123,7 +124,7 @@ test('debt, report choices, adjustments and a cross-currency transfer with a lin
   await link('Account').click();
   await link('Wallets').click();
   await page.getByRole('button', { name: /Bank Regular/ }).click();
-  await page.getByText(/· Transfer from Leather Wallet/).click();
+  await page.getByText(/Transfer from Leather Wallet$/).click();
   await button('Delete transaction').click();
   await expect(confirmation).toContainText('2 transactions');
   await expect(confirmation).toContainText('Transfer fee · Leather Wallet · 500 ₫');

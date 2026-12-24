@@ -86,6 +86,8 @@
 - Archive is reversible. Archived wallets remain in all-wallet totals and history, including reports. Pickers omit them. Existing transactions can be edited in place, but new entries and moves into archived wallets require unarchiving. The wallet list keeps row selection and adds a separate edit action.
 - Wallet, category and event icons come from the shared local catalog. System category keys select fixed icons. Basic, System categories, Vietnam banks and E-wallets are free for every account. Brand logos stay outside paid packs. Earlier grants and revocations for these default packs have no effect. Locked groups show a lock and allow preview. The API checks every new selection. Revoking a pack preserves existing selections until changed. The files are public assets and pack access controls selection.
 - Catalog avatars render full-color illustrations directly on 40 px or compact 32 px circles. The design tokens supply pastel backgrounds for illustrations and a white background for bank and e-wallet marks. Report charts retain the stronger category colors. Stored icon keys and pack membership stay stable across artwork changes.
+- Illustrated avatars and wallet badges use an outline around the artwork for contrast against the pastel backgrounds in all themes. Bank and e-wallet marks render in their original colors on white.
+- The icon picker displays artwork in each tile and uses the icon name for search and screen-reader labels.
 - The server manages grants separately from synced domain data. Each account and pack pair has one row with a source, grant time and optional revocation time. The operator command makes manual grants. Future purchases can use the same model. Payment processing and an administration UI remain out of scope.
 
 ## M1 package 1.4 — Categories
@@ -129,8 +131,16 @@
 - Settings saves the base currency and first weekday through the reporting API. The browser follows the system light or dark theme until the user chooses a local override. English is the only language available in M1. Image setup, effects and Vietnamese remain in M4. Screens without a mockup use existing sheets, form controls and feedback styles.
 - Date ranges include both dates in the picker and use the next local midnight as the exclusive API end. All time and Date range each have one tab. Future stays open-ended. When a single foreign wallet is selected for Future, the legacy open-ended report query would use that wallet’s currency. The web app shows zero base-currency totals and lists the omitted currency if the wallet has report-included entries.
 - The Debt tab uses the all-time balances endpoint. A person’s screen filters the existing transaction list by debt type, base currency and live participant. It groups deleted participants with Someone. Shortcuts preselect an eligible wallet and category. Hidden categories and archived wallets remain unavailable for new entries.
+- The Debt screen shows `+` or `−` on nonzero net totals.
 
 ## M1 package 1.9 — Tests and CI
 
 - Keep the three independent pull request jobs. The web job runs the full Chromium suite against a disposable PostgreSQL 18.6 service, using the existing local API, temporary inbox and per-run database. Backend integration tests continue to use Testcontainers.
 - Share calendar boundaries in unit tests and exercise the same multi-currency activity through the API and browser. The API calculates report totals. Browser tests verify the displayed results after a reload. Android reporting will use the fixtures in M2.
+
+## Transactions and report mockups
+
+- Daily net amounts keep their signs and use the theme’s primary text color. Each transaction amount is unsigned, with its type available to screen readers. The report exclusion status appears beside the participant. A 20 px wallet badge overlaps the lower-right corner of the 40 px category avatar and keeps the wallet name available to assistive technology.
+- The Transactions and Report summaries prefix positive net totals with `+` and negative net totals with `−`.
+- Transaction amounts use the theme’s inflow blue and outflow red for every category, including debt.
+- Report inflow and outflow totals, donut totals and category amounts use the theme’s income blue and expense red. Percentages, net and the separate debt summary use neutral text.

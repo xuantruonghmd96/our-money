@@ -16,7 +16,7 @@ import { Icon } from './icon';
     <span class="net">
       @if (link()) { <span class="inline">{{ t.viewReport }}<app-icon name="right" [size]="16" /></span> }
       @else if (!data.omittedCurrencies.length) { <span class="muted currency">{{ t.totalsIn }} {{ data.currency }}</span> }
-      <b><span class="sr">{{ t.net }}</span>{{ money(data.netMinor, data.currency) }}</b>
+      <b><span class="sr">{{ t.net }}</span>{{ money(data.netMinor, data.currency, false, true) }}</b>
     </span>
     @if (data.omittedCurrencies.length || showCurrency()) {
       <span class="sub">{{ t.totalsIn }} {{ data.currency }}

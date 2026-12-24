@@ -56,7 +56,7 @@ test('manage a category tree, restrict a wallet, merge entries and promote child
   await button('Parent category').click();
   await option('Parent category', 'Meals out').click();
   await button('Save').click();
-  await expect(button('Bistro').locator('img')).toHaveCSS('width', '32px');
+  await expect(button('Bistro').locator('.avatar')).toHaveCSS('width', '32px');
   await capture('list');
   await button('Bistro').click();
   await name.fill('Bakery');
@@ -100,7 +100,7 @@ test('manage a category tree, restrict a wallet, merge entries and promote child
   await button('Delete').click();
   await expect(button('Meals out')).toHaveCount(0);
   await page.reload();
-  await expect(button('Bakery').locator('img')).toHaveCSS('width', '40px');
+  await expect(button('Bakery').locator('.avatar')).toHaveCSS('width', '40px');
   await link('Back').click();
   await link('Transactions').click();
   await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Bakery');

@@ -112,6 +112,8 @@ test('separates report activity, all-time balances, settled debts and history ou
   const snapshot = (name: string) => page.screenshot({ animations: 'disabled', path: info.outputPath(name + '.png') });
   await link('Debt').click();
   await expect(page.getByText('No debt transactions yet.')).toBeVisible();
+  const net = page.locator('.totals .net');
+  await expect(net).toHaveText(/^Net\s*0 ₫$/);
   await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).click();
   await button('Debt').click();
   await button('Category').click();
@@ -140,7 +142,7 @@ test('separates report activity, all-time balances, settled debts and history ou
   await expect(minh).toContainText('+12,000 ₫');
   const someone = page.getByRole('link', { name: /Someone/ });
   await expect(someone).toContainText('−500 ₫');
-  await expect(page.locator('.net')).toContainText('11,500 ₫');
+  await expect(net).toContainText('+11,500 ₫');
   await snapshot('debts');
   await someone.click();
   await expect(page.getByText('You owe Someone')).toBeVisible();
@@ -165,6 +167,7 @@ test('separates report activity, all-time balances, settled debts and history ou
   await expect(page.locator('main .row')).toHaveCount(2);
   await snapshot('settled');
   await link('Back').click();
+  await expect(net).toContainText('−500 ₫');
   await page.locator('summary').click();
   await expect(minh).toContainText('Settled');
   await link('Transactions').click();

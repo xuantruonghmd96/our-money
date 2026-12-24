@@ -33,7 +33,7 @@ const packs = Object.entries(en.packs).map(([key, name]) => ({
               @for (item of pack.entries; track item.key) {
                 <button type="button" [attr.aria-label]="item.label" [disabled]="locked" [attr.aria-pressed]="selected() === item.key"
                   (click)="choose.emit(item.key); sheet().close()">
-                  <app-catalog-icon [icon]="item.key" />{{ item.label }}
+                  <app-catalog-icon [icon]="item.key" />
                 </button>
               }
             </div>
@@ -47,8 +47,7 @@ const packs = Object.entries(en.packs).map(([key, name]) => ({
     summary { border-top: 1px solid var(--divider); padding: 16px 20px; cursor: pointer; font-weight: 500; }
     summary span { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 13px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 4px; padding: 0 12px 12px; }
-    .grid button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px;
-      font-size: 13px; overflow-wrap: anywhere; border-radius: 12px; }
+    .grid button { display: grid; place-items: center; padding: 8px 4px; border-radius: 12px; }
     button[aria-pressed=true]::after { content: "✓"; position: absolute; top: 2px; right: 6px; }
     button[aria-pressed=true] { position: relative; background: var(--selected); outline: 2px solid var(--accent); }
     button:disabled { opacity: 1; cursor: not-allowed; }
