@@ -1,0 +1,67 @@
+@import "../tokens.css";
+
+.mockup-list {
+  width: min(100%, 390px);
+  height: min(100dvh, 844px);
+  overflow: auto;
+  scrollbar-width: none;
+  scroll-padding-top: 60px;
+  background: var(--band);
+  color: var(--text);
+  font-family: var(--font);
+}
+
+.list-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 0 8px;
+  margin-bottom: 8px;
+  background: var(--surface);
+  box-shadow: 0 1px var(--divider);
+}
+
+[data-theme="image"] .list-header {
+  background: var(--scrim), var(--dialog-base);
+}
+
+.list-header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.list-header a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: inherit;
+}
+
+.list-header .add {
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 12px var(--nav-add-shadow);
+}
+
+.list-header a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.list-header .add:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: -4px;
+}

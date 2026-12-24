@@ -2,42 +2,85 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings</title>
-</head>
-<body>
-<x-dc>
-<helmet>
+<link rel="stylesheet" href="list-header.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
 body{margin:0}
-button,input{font:inherit}
-button{cursor:pointer}
-svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.ib{width:44px;height:44px;border:0;background:none;color:#15171A;display:flex;align-items:center;justify-content:center;border-radius:12px}
-.card{background:#fff;margin-bottom:8px}
-.r{display:flex;align-items:center;gap:16px;min-height:56px;padding:0 20px;width:100%;box-sizing:border-box;border:0;background:none;font-size:16px;color:#15171A;text-align:left}
-.r+.r{border-top:1px solid #F2F1ED}
-.ic{flex:none;color:#6B6F76}
-.v{flex:1;min-width:0}
-.mu{color:#6B6F76}
-.sw{width:48px;height:48px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
-.sub{display:block;font-size:13px;color:#6B6F76;margin-top:2px}
-.note{padding:4px 20px 12px;font-size:13px;color:#6B6F76}
+[data-theme="dark"]{color-scheme:dark}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.list-header{position:static;box-shadow:none}
+.card{background:var(--surface);margin-bottom:8px}
+.row{position:relative;display:flex;align-items:center;gap:clamp(8px,4vw,16px);min-height:56px;padding:8px 20px;box-sizing:border-box;font-weight:500}
+.row+.row{border-top:1px solid var(--divider)}
+.row svg,.label{color:var(--muted)}
+.label{width:min(124px,43%);flex:none;font-weight:400}
+.value{flex:1;min-width:0;overflow-wrap:anywhere}
+select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.row:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
 </style>
-</helmet>
-<div style="--ac:#12804A;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#F3F3F1;font-family:Inter,system-ui,sans-serif;color:#15171A;display:flex;flex-direction:column">
-<div style="display:flex;align-items:center;gap:4px;height:60px;padding:0 8px;background:#fff;margin-bottom:8px"><button class="ib" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h1 style="margin:0;font-size:20px;font-weight:600;flex:1">Settings</h1></div>
-<div class="card">
-<button class="r"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M21 12.5A9 9 0 1111.5 3 7 7 0 0021 12.5z"/></svg><span class="mu" style="width:124px;flex:none">Theme</span><span class="v" style="font-weight:500">Image</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color:#6B6F76;flex:none"><path d="M9 6l6 6-6 6"/></svg></button>
-<div class="r"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg><span class="v"><span>Effects</span><span class="sub">Snow · Christmas season</span></span><button class="sw" role="switch" aria-checked="true" aria-label="Effects"><span style="width:46px;height:28px;border-radius:14px;background:var(--ac);position:relative;display:block"><span style="position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;display:block"></span></span></button></div>
-<button class="r"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="ic"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="mu" style="width:124px;flex:none">Language</span><span class="v" style="font-weight:500">English</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color:#6B6F76;flex:none"><path d="M6 9l6 6 6-6"/></svg></button>
-</div>
-<div class="card">
-<button class="r"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="ic"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5h-3a1.5 1.5 0 000 3h1a1.5 1.5 0 010 3h-3M12 7.5v9"/></svg><span class="mu" style="width:124px;flex:none">Base currency</span><span class="v" style="font-weight:500">VND</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color:#6B6F76;flex:none"><path d="M9 6l6 6-6 6"/></svg></button>
-<button class="r"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" class="ic"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="mu" style="width:124px;flex:none">Week starts on</span><span class="v" style="font-weight:500">Monday</span><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color:#6B6F76;flex:none"><path d="M9 6l6 6-6 6"/></svg></button>
-</div>
-<div role="listbox" aria-label="Language" style="position:absolute;z-index:5;top:232px;right:16px;width:200px;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.2);padding:4px 0"><button class="r" role="option" aria-selected="true" style="min-height:48px"><span class="v" style="font-weight:600">English</span><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--ac);flex:none"><path d="M5 12l5 5 9-10"/></svg></button><button class="r" role="option" aria-selected="false" style="min-height:48px"><span class="v" style="font-weight:500">Tiếng Việt</span></button></div>
-</div>
-</x-dc>
+</head>
+<body>
+<main class="mockup-list">
+  <header class="list-header">
+    <a href="Account.html" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+    <h1>Settings</h1>
+  </header>
+  <section class="card">
+    <label class="row">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5A9 9 0 1 1 11.5 3 7 7 0 0 0 21 12.5z"/></svg>
+      <span class="label">Theme</span><span class="value" aria-hidden="true">System</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      <select id="theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+    <label class="row">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+      <span class="label">Language</span><span class="value" aria-hidden="true">English</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <select aria-label="Language"><option>English</option></select>
+    </label>
+  </section>
+  <section class="card">
+    <label class="row">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5h-3a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3h-3M12 7.5v9"/></svg>
+      <span class="label">Base currency</span><span class="value" aria-hidden="true">VND</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      <select id="currency" aria-label="Base currency"><option value="VND">VND · Vietnamese Dong</option></select>
+    </label>
+    <label class="row">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 10h18M8 3v4M16 3v4"/></svg>
+      <span class="label">Week starts on</span><span class="value" aria-hidden="true">Monday</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      <select aria-label="Week starts on"><option>Sunday</option><option selected>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option></select>
+    </label>
+  </section>
+</main>
+<script>
+const theme = document.querySelector('#theme');
+const system = matchMedia('(prefers-color-scheme: dark)');
+const currency = document.querySelector('#currency');
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme.value === 'system' ? (system.matches ? 'dark' : 'light') : theme.value;
+}
+
+if (Intl.supportedValuesOf) {
+  const names = new Intl.DisplayNames('en', { type: 'currency' });
+  const options = Intl.supportedValuesOf('currency').map(code => new Option(code + ' · ' + names.of(code), code));
+  currency.replaceChildren(...options);
+  currency.value = 'VND';
+}
+
+for (const select of document.querySelectorAll('select')) {
+  select.addEventListener('change', () => {
+    select.closest('.row').querySelector('.value').textContent = select === currency ? select.value : select.selectedOptions[0].text;
+  });
+}
+
+theme.addEventListener('change', applyTheme);
+system.addEventListener('change', applyTheme);
+applyTheme();
+</script>
 </body>
 </html>
