@@ -59,6 +59,7 @@ export function donutCallouts(rows: ReturnType<typeof breakdown>) {
 }
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const dayAndMonth = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const percentOf = (part: bigint, whole: bigint) => Number(part * 10000n / whole) / 100;
 
 function tickScale(largest: bigint, currency: string) {
@@ -111,14 +112,22 @@ export function activityTrend(entries: Transaction[], period: Period, range: Par
   const average = unit === 'month' ? (total + count / 2n) / count : null;
   const bars = amounts.map((value, index) => {
     const start = first + index * stride;
-    const day = calendarDay(periodStart(unit, start, weekStartsOn));
+    const startDate = periodStart(unit, start, weekStartsOn);
     const upper = Math.min(last, start + stride - 1);
+    const height = percentOf(value, max);
+    const amount = money(value, currency);
+    if (unit === 'week') {
+      const clippedStart = calendarDay(startDate < from ? from : startDate);
+      const clippedEnd = calendarDay(upper === last ? through : moveDay(periodStart(unit, upper + 1, weekStartsOn), -1));
+      return { height, amount, short: dayAndMonth.format(clippedStart), name: dayAndMonth.formatRange(clippedStart, clippedEnd) };
+    }
+    const day = calendarDay(startDate);
     const lastDay = periodStart(unit, upper, weekStartsOn);
     const short = unit === 'month' ? day.toLocaleDateString('en', { month: 'short' })
-      : unit === 'year' ? String(day.getFullYear()) : day.toLocaleDateString('en', { day: 'numeric', month: 'short' });
+      : unit === 'year' ? String(day.getFullYear()) : dayAndMonth.format(day);
     const name = unit === 'month' ? day.toLocaleDateString('en', { month: 'long' })
       : unit === 'year' && upper > start ? short + '–' + calendarDay(lastDay).getFullYear() : short;
-    return { height: percentOf(value, max), amount: money(value, currency), short, name };
+    return { height, amount, short, name };
   });
   return { bars, ticks, average, highest: amounts.indexOf(largest), compact: bars.length > 6 };
 }

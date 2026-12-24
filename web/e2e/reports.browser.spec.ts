@@ -123,6 +123,49 @@ test('settings roll back a failed save and retry the requested currency', async 
   await expect(currency).toHaveValue('USD');
 });
 
+test('Month chart uses the saved first weekday for its weekly totals', async ({ page, api }) => {
+  api.respond('GET /transactions', [
+    { ...expense, id: 'jan11', localDate: '2026-01-11', amountMinor: 3000 },
+    { ...expense, id: 'jan05', localDate: '2026-01-05', amountMinor: 1000 },
+    { ...expense, id: 'jan04', localDate: '2026-01-04', amountMinor: 4000 },
+    { ...expense, id: 'jan01', localDate: '2026-01-01', amountMinor: 2000 },
+  ]);
+  api.respond('GET /reports', {
+    ...emptyReport, outflowMinor: 10000, netMinor: -10000, netIncomeMinor: -10000, endingBalanceMinor: -10000,
+    categories: [{ categoryId: other.id, type: 'expense', amountMinor: 10000 }],
+  });
+  api.handle('PUT /reports/settings', async route => {
+    const settings = { baseCurrency: 'VND', weekStartsOn: 0 };
+    expect(route.request().postDataJSON()).toEqual(settings);
+    api.respond('GET /reports/settings', settings);
+    await route.fulfill({ json: settings });
+  });
+
+  const showChart = () => page.locator('.breakdown').getByRole('button', { name: /Other/ }).click();
+  const trend = page.locator('.report-trend');
+  const selection = trend.getByRole('slider');
+
+  await openApp(page, '/report');
+  await expect(page.getByRole('tab', { selected: true })).toHaveText(/this month/i);
+  await showChart();
+  await expect(trend.locator('.trend-label')).toHaveText(['Jan 1', 'Jan 5', 'Jan 12']);
+  await expect(selection).toHaveAttribute('aria-valuetext', /Jan 1\s*–\s*4, 6,000/);
+  await selection.press('End');
+  await expect(selection).toHaveAttribute('aria-valuetext', /Jan 12\s*–\s*15, 0/);
+
+  await page.goto('/settings');
+  const weekStart = page.getByLabel('Week starts on');
+  await expect(weekStart).toHaveValue('1');
+  await weekStart.selectOption('0');
+  await expect(weekStart).toBeEnabled();
+  await page.goto('/report');
+  await showChart();
+  await expect(trend.locator('.trend-label')).toHaveText(['Jan 1', 'Jan 4', 'Jan 11']);
+  await expect(selection).toHaveAttribute('aria-valuetext', /Jan 4\s*–\s*10, 5,000/);
+  await selection.press('Home');
+  await expect(selection).toHaveAttribute('aria-valuetext', /Jan 1\s*–\s*3, 2,000/);
+});
+
 test('opens child categories and shows twelve months, including empty months, for a current year', async ({ page, api }) => {
   const food = { ...other, id: 'food', systemKey: null, name: 'Food & drink' };
   const groceries = { ...food, id: 'groceries', parentId: food.id, name: 'Groceries' };
