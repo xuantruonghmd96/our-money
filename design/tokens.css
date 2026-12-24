@@ -32,5 +32,6 @@
 :root {
   --avatar-orange:#FFEBD5; --avatar-teal:#D4F5E9; --avatar-blue:#DEEDFF;
   --avatar-purple:#EEE4FF; --avatar-red:#FFE1E7; --avatar-gray:#E8EBF4;
+  --avatar-outline:#48536B;
 }
 :root{--logo-surface:#FFFFFF;--cat-orange:#C2680A;--cat-teal:#0F7A78;--cat-blue:#2F6FD0;--cat-purple:#6B4FC8;--cat-red:#C0392B;--cat-gray:#6B6F76}
