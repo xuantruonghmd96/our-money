@@ -167,6 +167,14 @@ async function touchSwipes(page: Page) {
   };
 }
 
+async function openReportAfterSwipe(page: Page) {
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
+  // Chromium paints a snapshot over the live panel during a scoped view transition.
+  await expect(page.locator('#period-panel:is(:active-view-transition)')).toHaveCount(0);
+  await page.getByRole('link', { name: /View report/ }).click();
+  await expect(page).toHaveURL(/\/report$/);
+}
+
 test('the pinned strip leaves the loading message visible after scrolling the report', async ({ page }, info) => {
   await page.getByRole('link', { name: /View report/ }).tap();
   await expect(page.locator('.ring')).toBeVisible();
@@ -224,7 +232,7 @@ test('swipe below the last card, including while a period is loading', async ({ 
   }
   await expect(content).toHaveCSS('opacity', '1');
   await expect(panel).toHaveAttribute('data-motion', 'previous');
-  await page.getByRole('link', { name: /View report/ }).tap();
+  await openReportAfterSwipe(page);
   await expect(page.locator('.ring')).toBeVisible();
   await expect(page.locator('app-report')).toHaveCSS('animation-name', 'tab-enter');
   await swipeBlank(-150);
@@ -331,7 +339,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   expect(reads.sort()).toEqual(['/api/v1/reports', '/api/v1/transactions']);
   await swipe(summary, -200);
   await expect(row).toContainText('12,345');
-  await summary.tap();
+  await openReportAfterSwipe(page);
   const ring = page.locator('.ring');
   await expect(ring).toHaveText('12,345');
   await swipe(ring, -140);
