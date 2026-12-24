@@ -14,8 +14,9 @@ import { en } from './shared/english';
     <router-outlet />
   `,
   styles: `
+    :host:has(> .notice) { --notice-height: 36px; }
     .notice { position: sticky; top: 0; z-index: 2; background: var(--selected); color: var(--on-selected);
-      padding: 8px 16px; text-align: center; font-size: 14px; }
+      min-height: var(--notice-height); display: grid; align-items: center; padding: 0 16px; text-align: center; font-size: 14px; }
   `,
 })
 export class App {

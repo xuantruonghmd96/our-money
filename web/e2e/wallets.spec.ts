@@ -145,7 +145,7 @@ test('operator can grant and revoke the travel pack while preserving a saved ico
   await button('Choose wallet').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const main = page.getByRole('main');
-  await expect(main.getByRole('button').first()).toHaveAccessibleName('All wallets');
+  await expect(main.locator('section').first().getByRole('button').first()).toHaveAccessibleName('All wallets');
   await expect(button('All wallets')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('Add wallet')).toBeVisible();
   const trip = main.getByRole('button', { name: /Trip/ });

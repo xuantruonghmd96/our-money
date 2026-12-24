@@ -13,11 +13,11 @@ import { categoryTree } from './tree';
   imports: [Avatar, CategoryForm, Icon, RouterLink],
   template: `
     <main class="page">
-      <header class="top">
+      <header class="top list-header">
         <a class="icon" routerLink="/account" [attr.aria-label]="t.back"><app-icon name="back" /></a>
         <h1>{{ t.categories }}</h1>
         @if (type() !== 'debt') {
-          <button class="icon" [attr.aria-label]="t.addCategory" (click)="editor.open(type())"><app-icon name="plus" /></button>
+          <button class="icon add" [attr.aria-label]="t.addCategory" (click)="editor.open(type())"><app-icon name="plus" [size]="24" /></button>
         }
       </header>
       <section class="card">
