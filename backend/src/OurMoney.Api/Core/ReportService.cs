@@ -74,9 +74,10 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
         }
 
         var range = query.ResolvePeriod((DayOfWeek)settings.WeekStartsOn, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-        var groups = await AggregateAsync(db.Transactions.InPeriod(range), details: false, ct);
-        var opening = range.From is not { } start ? [] : await db.Transactions
-            .InPeriod(new PeriodQuery { To = start, WalletId = range.WalletId })
+        var entries = db.Transactions.ForWallets(query.WalletId, respectWalletExclusions: true);
+        var groups = await AggregateAsync(entries.InPeriod(range), details: false, ct);
+        var opening = range.From is not { } start ? [] : await entries
+            .InPeriod(new PeriodQuery { To = start })
             .GroupBy(t => t.Wallet.Currency)
             .Select(g => new
             {

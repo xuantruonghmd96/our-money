@@ -120,6 +120,7 @@ test('paired transfer deletion shows the fee and sends the selected scope', asyn
 test('credit wallet saves an amount owed and distinguishes available credit', async ({ page, api }) => {
   const card = {
     ...cash, id: 'card', name: 'Visa', type: 'credit', icon: 'ewallet.momo',
+    excludeFromTotal: true,
     balanceMinor: -2300000, projectedBalanceMinor: -2300000, creditLimitMinor: 10000000,
     amountOwedMinor: 2300000, availableCreditMinor: 7700000, transactionCount: 1,
   };
@@ -127,7 +128,7 @@ test('credit wallet saves an amount owed and distinguishes available credit', as
   api.handle('POST /wallets', async route => {
     expect(route.request().postDataJSON()).toMatchObject({
       name: 'Visa', type: 'credit', currency: 'VND', creditLimitMinor: 10000000, openingBalanceMinor: -2300000,
-      icon: card.icon,
+      icon: card.icon, excludeFromTotal: true,
     });
     api.respond('GET /wallets', [cash, card]);
     await route.fulfill({ status: 201, json: card });
@@ -139,6 +140,9 @@ test('credit wallet saves an amount owed and distinguishes available credit', as
   await button('Credit').click();
   await page.getByLabel('Credit limit').fill('10000000');
   await page.getByLabel('Amount owed now').fill('2300000');
+  const exclusion = page.getByRole('switch', { name: 'Exclude from Total' });
+  await expect(exclusion).not.toBeChecked();
+  await exclusion.check();
   await button('Choose icon').click();
   const search = page.getByRole('searchbox');
   await search.fill('Camping');

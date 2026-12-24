@@ -47,6 +47,7 @@ public sealed class Wallet : OwnedRow
     public long? CreditLimitMinor { get; set; }
     public string? Icon { get; set; }
     public bool IsArchived { get; set; }
+    public bool ExcludeFromTotal { get; set; }
 }
 
 public sealed class Category : OwnedRow

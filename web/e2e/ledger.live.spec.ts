@@ -83,4 +83,36 @@ test('saves a transaction and displays the shared ledger totals after reload', a
     signed(expected.report.openingBalanceMinor), signed(expected.report.endingBalanceMinor), signed(expected.report.netIncomeMinor),
   ]);
   await expect(page.locator('.report-notice')).toContainText('Excluded currencies ' + expected.report.omittedCurrencies.join(', '));
+
+  const editWallet = (name: string) => page.getByRole('button', { name: 'Edit wallet', description: name });
+  const exclusion = page.getByRole('switch', { name: 'Exclude from Total' });
+  await button('Choose wallet').click();
+  await editWallet(cash.name).click();
+  await exclusion.check();
+  await button('Save').click();
+  await expect(button('All wallets')).toContainText(money(BigInt(expected.balancesMinor.USD), bank.currency, true));
+
+  await page.reload();
+  await editWallet(cash.name).click();
+  await expect(exclusion).toBeChecked();
+  await button('Close').click();
+  await editWallet(bank.name).click();
+  await exclusion.check();
+  await button('Save').click();
+  await expect(button('All wallets')).toContainText('0 ₫');
+  await button('All wallets').click();
+  await expect(page.locator('.report-balances dd')).toHaveText(['0', '0', '0']);
+  await expect(page.locator('.report-notice')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page.locator('.balance')).toHaveText('0 ₫');
+  await expect(entryRow).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Future' }).click();
+  await expect(page.locator('.hero')).toContainText('Projected balance');
+  await expect(page.locator('.balance')).toHaveText('0 ₫');
+  await page.getByRole('tab', { name: 'This month' }).click();
+  await button('Choose wallet').click();
+  await page.getByRole('button', { name: new RegExp('^' + cash.name) }).click();
+  await expect(entryRow).toBeVisible();
+  await expect(page.locator('.balance')).toHaveText(amount(expected.balancesMinor.VND) + ' ₫');
 });

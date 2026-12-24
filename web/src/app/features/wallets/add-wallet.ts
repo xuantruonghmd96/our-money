@@ -32,7 +32,7 @@ export class AddWallet {
   readonly icon = signal<string | null>(null);
   readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.pattern(/\S/)]], currency: 'VND',
-    opening: '', limit: '', archived: false,
+    opening: '', limit: '', archived: false, excludeFromTotal: false,
   });
   readonly fields = this.form.controls;
 
@@ -47,6 +47,7 @@ export class AddWallet {
     this.error.set('');
     this.form.reset({
       name: wallet?.name ?? '', currency: wallet?.currency ?? 'VND', archived: wallet?.isArchived ?? false,
+      excludeFromTotal: wallet?.excludeFromTotal ?? false,
       limit: wallet?.creditLimitMinor == null ? '' : money(wallet.creditLimitMinor, wallet.currency),
     });
     this.dialog().nativeElement.showModal();
@@ -69,12 +70,12 @@ export class AddWallet {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.busy()) return;
     const wallet = this.original();
-    const { name, currency, opening, limit, archived } = this.form.getRawValue();
+    const { name, currency, opening, limit, archived, excludeFromTotal } = this.form.getRawValue();
     const creditLimitMinor = this.credit() && limit.trim() ? walletMinor(limit, currency) : null;
     if (this.credit() && limit.trim() && creditLimitMinor === null) return this.error.set(en.invalidLimit);
     const amount = opening.trim() ? walletMinor(opening, currency, !this.credit()) : 0n;
     if (amount === null) return this.error.set(this.credit() ? en.invalidOwed : en.invalidBalance);
-    const details = { name, icon: this.icon(), creditLimitMinor };
+    const details = { name, icon: this.icon(), creditLimitMinor, excludeFromTotal };
     await this.write(() => wallet
       ? firstValueFrom(this.api.updateWallet(wallet.id, { ...details, isArchived: archived }))
       : firstValueFrom(this.api.createWallet({

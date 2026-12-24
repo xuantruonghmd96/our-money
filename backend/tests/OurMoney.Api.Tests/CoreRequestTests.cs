@@ -179,7 +179,7 @@ public class CoreRequestTests
     [InlineData(50, 0, 150)]
     public void CreditDetailsUseTheSignedBalance(int balance, int owed, int available)
     {
-        var wallet = new WalletResponse(Guid.CreateVersion7(), "Visa", "credit", "VND", balance, 0, 0, null, 100, false);
+        var wallet = new WalletResponse(Guid.CreateVersion7(), "Visa", "credit", "VND", balance, 0, 0, null, 100, false, false);
         Assert.Equal(owed, wallet.AmountOwedMinor);
         Assert.Equal(available, wallet.AvailableCreditMinor);
         Assert.Null((wallet with { CreditLimitMinor = null }).AvailableCreditMinor);

@@ -52,6 +52,11 @@
           </label>
         }
       </section>
+      <label class="card row">
+        <span class="grow">{{ t.excludeFromTotal }}<span id="wallet-exclusion-help" class="sub">{{ t.excludeFromTotalHelp }}</span></span>
+        <input type="checkbox" role="switch" formControlName="excludeFromTotal"
+          [attr.aria-label]="t.excludeFromTotal" aria-describedby="wallet-exclusion-help" />
+      </label>
       @if (wallet) {
         <label class="card row">
           <span class="grow">{{ t.archive }}</span>

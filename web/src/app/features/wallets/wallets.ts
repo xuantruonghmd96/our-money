@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Ledger } from '../../core/ledger';
 import { money } from '../../shared/money';
@@ -40,9 +40,10 @@ import { AddWallet } from './add-wallet';
             }
           </section>
         }
-        @if (view.activeWallets.length) {
-          <section class="card">
-            @for (w of view.activeWallets; track w.id) {
+        @for (group of walletGroups(); track group.title) {
+          <section class="card" [attr.aria-label]="group.title">
+            <h2 class="sub group-title">{{ group.title }}</h2>
+            @for (w of group.wallets; track w.id) {
               <div class="wallet">
                 <button class="row" [attr.aria-pressed]="origin ? view.wallet?.id === w.id : null" (click)="select(w.id)">
                   <app-catalog-icon [icon]="w.displayIcon" />
@@ -64,19 +65,23 @@ import { AddWallet } from './add-wallet';
                 </button>
               </div>
             }
-          </section>
-        }
-        @if (view.archived.length) {
-          <details class="card">
-            <summary class="row">{{ t.archived }} <span class="grow muted">{{ view.archived.length }}</span><app-icon name="right" /></summary>
-            @for (w of view.archived; track w.id) {
-              <button class="row" (click)="create.open(w)">
-                <app-catalog-icon [icon]="w.displayIcon" /><span class="grow">{{ w.name }}</span>
-                <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}</span>
-                <app-icon class="muted" name="right" [size]="18" />
-              </button>
+            @if (group.archived.length) {
+              <details>
+                <summary class="row">
+                  <span class="grow">{{ t.archived }}</span>
+                  <span class="muted">{{ group.archived.length }}</span>
+                  <app-icon class="muted" name="right" />
+                </summary>
+                @for (w of group.archived; track w.id) {
+                  <button class="row" (click)="create.open(w)">
+                    <app-catalog-icon [icon]="w.displayIcon" /><span class="grow">{{ w.name }}</span>
+                    <span class="amount">{{ money(w.balanceMinor, w.currency, true) }}</span>
+                    <app-icon class="muted" name="right" [size]="18" />
+                  </button>
+                }
+              </details>
             }
-          </details>
+          </section>
         }
       } @else {
         <section class="empty">
@@ -94,8 +99,9 @@ import { AddWallet } from './add-wallet';
     .check { color: var(--accent); }
     .totals { padding: 16px 20px; }
     .totals .balance { text-align: left; margin-top: 2px; }
+    .group-title { margin: 0; padding: 12px 20px 4px; font-weight: 600; }
     .wallet { display: flex; align-items: center; padding-right: 4px; }
-    .wallet + .wallet { border-top: 1px solid var(--divider); }
+    .wallet + .wallet, .wallet + details { border-top: 1px solid var(--divider); }
     .wallet .row { padding-right: 0; min-width: 0; min-height: 64px; }
     summary { cursor: pointer; }
     details[open] summary app-icon { transform: rotate(90deg); }
@@ -108,6 +114,17 @@ export class Wallets {
   readonly origin = this.from === 'report' ? '/report' : this.from === 'transactions' ? '/transactions' : null;
   readonly t = en;
   readonly money = money;
+  readonly walletGroups = computed(() => {
+    const { activeWallets, archived } = this.ledger.view();
+    return [
+      { title: en.includeInTotal, excluded: false },
+      { title: en.excludeFromTotal, excluded: true },
+    ].map(({ title, excluded }) => ({
+      title,
+      wallets: activeWallets.filter(w => !!w.excludeFromTotal === excluded),
+      archived: archived.filter(w => !!w.excludeFromTotal === excluded),
+    })).filter(group => group.wallets.length || group.archived.length);
+  });
 
   select(walletIdOrCurrency: string) {
     this.ledger.select(walletIdOrCurrency);
