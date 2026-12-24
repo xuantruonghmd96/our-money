@@ -2,6 +2,53 @@ import { cash, event, expect, expense, openApp, other, test } from './mock-api';
 
 const bank = { ...cash, id: 'bank', name: 'Bank', currency: 'USD' };
 
+for (const { action, otherAction, balanceMinor } of [
+  { action: 'Repay', otherAction: 'Borrow', balanceMinor: -123456 },
+  { action: 'Collect', otherAction: 'Lend', balanceMinor: 123456 },
+]) {
+  test(`${action} prefills the outstanding debt and allows a partial payment`, async ({ page, api }) => {
+    const person = { id: 'lan', name: 'Lan' };
+    const categoryId = `debt.${action.toLowerCase()}`;
+    const otherCategoryId = `debt.${otherAction.toLowerCase()}`;
+    api.respond('GET /wallets', [cash, bank]);
+    api.respond('GET /categories', [other, ...[otherCategoryId, categoryId].map(id => ({
+      ...other, id, systemKey: id, type: 'debt',
+    }))]);
+    api.respond('GET /transactions/participants', [person]);
+    api.respond('GET /reports/settings', { baseCurrency: bank.currency, weekStartsOn: 1 });
+    api.respond('GET /reports/debts', {
+      currency: bank.currency,
+      totals: {
+        theyOweYouMinor: Math.max(0, balanceMinor), youOweMinor: Math.max(0, -balanceMinor), netMinor: balanceMinor,
+      },
+      omittedCurrencies: [],
+      people: [{
+        participantId: person.id, participantName: person.name, avatar: null,
+        balanceMinor, lastCategoryId: otherCategoryId, lastLocalDate: '2026-01-15',
+      }],
+    });
+    api.handle('POST /transactions', async route => {
+      expect(route.request().postDataJSON()).toMatchObject({
+        walletId: bank.id, categoryId, participantId: person.id, amountMinor: 2500,
+      });
+      await route.fulfill({ status: 201, json: expense });
+    });
+
+    await openApp(page, '/debt/lan');
+    const amount = page.getByLabel('Amount', { exact: true });
+    await page.getByRole('link', { name: otherAction, exact: true }).click();
+    await expect(amount).toHaveValue('');
+    await page.getByRole('link', { name: 'Close' }).click();
+    await page.getByRole('link', { name: action, exact: true }).click();
+    await expect(amount).toHaveValue('1,234.56');
+    await page.reload();
+    await expect(amount).toHaveValue('1,234.56');
+    await amount.fill('25.00');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page).toHaveURL(/\/debt\/lan$/);
+  });
+}
+
 test('a cross-currency transfer requires both amounts and sends the fee separately', async ({ page, api }) => {
   api.respond('GET /wallets', [cash, bank]);
   api.handle('POST /transfers', async route => {

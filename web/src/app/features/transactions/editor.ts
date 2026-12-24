@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -100,8 +101,18 @@ export class Editor {
   constructor() {
     if (this.fromDebt && !this.original) {
       this.changeType('debt');
-      this.selected.set(this.choices().find(c => c.id === this.route.queryParamMap.get('category')));
+      const category = this.choices().find(c => c.id === this.route.queryParamMap.get('category'));
+      this.selected.set(category);
       this.participant.set(this.page.draft.value()!.participant);
+      const wallet = this.initialWallet;
+      const state = inject(Location).getState() as { outstandingMinor?: unknown } | null;
+      const outstandingMinor = state?.outstandingMinor;
+      const systemKey = category?.systemKey;
+      if ((systemKey === 'debt.repay' || systemKey === 'debt.collect') &&
+          wallet && wallet.id === this.route.queryParamMap.get('wallet') &&
+          typeof outstandingMinor === 'bigint' && outstandingMinor > 0n) {
+        this.fields.amount.setValue(money(outstandingMinor, wallet.currency));
+      }
     }
     if (this.adjust) this.fields.excluded.disable();
     if (this.original?.eventId && this.original.eventName)

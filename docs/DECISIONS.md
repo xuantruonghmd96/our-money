@@ -132,6 +132,7 @@
 - Date ranges include both dates in the picker and use the next local midnight as the exclusive API end. All time and Date range each have one tab. Future stays open-ended. When a single foreign wallet is selected for Future, the legacy open-ended report query would use that wallet’s currency. The web app shows zero base-currency totals and lists the omitted currency if the wallet has report-included entries.
 - The Debt tab uses the all-time balances endpoint. A person’s screen filters the existing transaction list by debt type, base currency and live participant. It groups deleted participants with Someone. Shortcuts preselect an eligible wallet and category. Hidden categories and archived wallets remain unavailable for new entries.
 - The Debt screen shows `+` or `−` on nonzero net totals. Individual balances use unsigned amounts with “owes you” or “you owe” labels.
+- Repay and Collect prefill the positive outstanding balance in the selected wallet’s currency. The amount is editable for partial payments. The browser passes it in navigation state.
 
 ## M1 package 1.9 — Tests and CI
 
