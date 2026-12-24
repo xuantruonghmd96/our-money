@@ -20,6 +20,15 @@ describe('categories', () => {
     expect(options).toEqual([child, system]);
   });
 
+  it('lists debt categories in the order Lend, Collect, Borrow, Repay', () => {
+    const debt = ['borrow', 'collect', 'lend', 'repay'].map((key): Category => ({
+      ...system, id: key, type: 'debt', systemKey: `debt.${key}`,
+    }));
+
+    expect(categoryTree([...rows, ...debt], 'debt').flat().map(c => c.id))
+      .toEqual(['lend', 'collect', 'borrow', 'repay']);
+  });
+
   it('uses a saved icon ahead of a name-based illustration', () => {
     expect(appearance(root).icon).toBe('basic.wallet');
     expect(appearance(system).icon).toBe('expense.other');

@@ -9,15 +9,18 @@
     </section>
   } @else if (history.isLoading()) { <p class="empty" role="status">{{ t.loading }}</p> }
   @else if (history.value(); as data) {
+    @let outstandingMinor = data.amount < 0 ? -data.amount : data.amount;
     <section class="card summary">
       <p class="sub">{{ data.amount > 0 ? t.personOwes(data.name) : data.amount < 0 ? t.owePerson(data.name) : t.settled }}</p>
       <p class="balance" [class.in]="data.amount > 0" [class.out]="data.amount < 0">
-        {{ money(data.amount < 0 ? -data.amount : data.amount, data.currency, true) }}
+        {{ money(outstandingMinor, data.currency, true) }}
       </p>
       @if (actions()?.length) {
         <div class="actions">
           @for (action of actions(); track action.category.id) {
+            @let systemKey = action.category.systemKey;
             <a class="link" routerLink="/transactions/new"
+              [state]="systemKey === 'debt.repay' || systemKey === 'debt.collect' ? { outstandingMinor } : undefined"
               [queryParams]="{ person: key, category: action.category.id, wallet: action.wallet.id }">{{ name(action.category) }}</a>
           }
         </div>

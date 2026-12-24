@@ -23,7 +23,7 @@ import { shortDate } from './history';
       border-top: 1px solid var(--divider-strong); min-width: min(170px, 100%); }
     .omitted { grid-column: 1 / -1; }
     a.row { min-height: 64px; }
-    .avatar { background: var(--cat-gray); color: var(--logo-surface); }
+    .avatar { background: var(--cat-teal); color: var(--logo-surface); }
     summary { cursor: pointer; }
     details[open] summary app-icon { transform: rotate(90deg); }
   `,

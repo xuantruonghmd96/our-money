@@ -13,12 +13,12 @@ const wordmarks = new Set(['970421.png', '970444.png', '971032.png', 'shopeepay.
     @let src = '/icons/' + item.file;
     @if (item.color; as color) {
       <span class="avatar illustration" [class.small]="small()" [class.badge]="badge()"
-        [style.background-color]="'var(--avatar-' + color + ')'">
+        [style.background-color]="background() ?? 'var(--avatar-' + color + ')'">
         <img [src]="src" loading="lazy" alt="" />
       </span>
     } @else {
       <img class="avatar logo" [class.small]="small()" [class.badge]="badge()" [class.wordmark]="wordmarks.has(item.file)"
-        [src]="src" loading="lazy" alt="" />
+        [style.background-color]="background()" [src]="src" loading="lazy" alt="" />
     }
   `,
   styles: `
@@ -37,6 +37,7 @@ const wordmarks = new Set(['970421.png', '970444.png', '971032.png', 'shopeepay.
 export class CatalogIcon {
   readonly wordmarks = wordmarks;
   readonly icon = input.required<string | null>();
+  readonly background = input<string>();
   readonly small = input(false);
   readonly badge = input(false);
   readonly entry = computed(() => iconByKey.get(this.icon() ?? '') ?? iconByKey.get('basic.wallet')!);

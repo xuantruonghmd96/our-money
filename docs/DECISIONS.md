@@ -116,6 +116,7 @@
 - Add transaction lists participants newest first. Typing or choosing a contact creates a participant immediately. An exact name match after trimming, Unicode normalization and lowercasing reuses an existing participant. The management list sorts by name.
 - Where supported, the browser’s contact picker requests only the chosen contact’s name. Other browsers retain name entry and existing participant selection. Android contacts access stays in M2.
 - Event editing reuses the Add event form. Participant rename and deletion use the existing sheets. Event icons and optional participant avatars use the shared catalog.
+- Participant initials use one of 30 colored backgrounds assigned by participant ID, with white text in all themes. The Someone icon uses teal. Participant catalog icons with a neutral background use pastel teal.
 
 ## M1 package 1.7 — Reports API
 
@@ -131,7 +132,9 @@
 - Settings saves the base currency and first weekday through the reporting API. The browser follows the system light or dark theme until the user chooses a local override. English is the only language available in M1. Image setup, effects and Vietnamese remain in M4. Screens without a mockup use existing sheets, form controls and feedback styles.
 - Date ranges include both dates in the picker and use the next local midnight as the exclusive API end. All time and Date range each have one tab. Future stays open-ended. When a single foreign wallet is selected for Future, the legacy open-ended report query would use that wallet’s currency. The web app shows zero base-currency totals and lists the omitted currency if the wallet has report-included entries.
 - The Debt tab uses the all-time balances endpoint. A person’s screen filters the existing transaction list by debt type, base currency and live participant. It groups deleted participants with Someone. Shortcuts preselect an eligible wallet and category. Hidden categories and archived wallets remain unavailable for new entries.
+- Switching a new transaction to Debt selects Lend when it is visible for the chosen wallet. The category remains editable.
 - The Debt screen shows `+` or `−` on nonzero net totals. Individual balances use unsigned amounts with “owes you” or “you owe” labels.
+- Repay and Collect prefill the positive outstanding balance in the selected wallet’s currency. The amount is editable for partial payments. The browser passes it in navigation state.
 
 ## M1 package 1.9 — Tests and CI
 
