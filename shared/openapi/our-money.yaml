@@ -597,24 +597,25 @@ paths:
   /api/v1/reports:
     get:
       operationId: getReport
-      summary: Included income and expenses by category, with debt activity shown separately
+      summary: Period wallet balances, included income and expenses by category, and separate debt activity
       description: |
         Named periods use the account base currency, even with a wallet filter. Calendar
         periods use localDate and end after asOf when they contain that date. Their bounds
         are returned as calendar midnights at +00:00. Custom ranges require both from and
         to and retain their offsets. All time has no bounds, including future entries.
+        Future starts on the local date after asOf and has no end.
         Without period, the original optional bounds and explicit currency or wallet apply.
       parameters:
         - in: query
           name: period
-          schema: { type: string, enum: [day, week, month, quarter, year, custom, all] }
+          schema: { type: string, enum: [day, week, month, quarter, year, custom, all, future] }
         - in: query
           name: anchor
           description: Date inside the requested day, week, month, quarter or year. Defaults to asOf.
           schema: { type: string, format: date }
         - in: query
           name: asOf
-          description: Today's local date for calendar periods. Defaults to today's UTC date.
+          description: Today's local date for calendar periods and Future. Defaults to today's UTC date.
           schema: { type: string, format: date }
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
@@ -625,7 +626,7 @@ paths:
           schema: { $ref: '#/components/schemas/Currency' }
       responses:
         '200':
-          description: Totals for included transactions without exchange-rate conversion.
+          description: Balances, category totals and debt activity without exchange-rate conversion.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Report' }
@@ -987,7 +988,7 @@ components:
       items: { $ref: '#/components/schemas/Currency' }
     Report:
       type: object
-      required: [from, to, currency, inflowMinor, outflowMinor, netMinor, categories, debt, omittedCurrencies]
+      required: [from, to, currency, inflowMinor, outflowMinor, netMinor, openingBalanceMinor, endingBalanceMinor, netIncomeMinor, categories, debt, omittedCurrencies]
       properties:
         from: { type: string, format: date-time, nullable: true }
         to: { type: string, format: date-time, nullable: true }
@@ -995,11 +996,14 @@ components:
         inflowMinor: { type: integer, minimum: 0 }
         outflowMinor: { type: integer, minimum: 0 }
         netMinor: { type: integer }
+        openingBalanceMinor: { type: integer, description: Wallet balance before the first local date. Zero for an unbounded start. }
+        endingBalanceMinor: { type: integer, description: Wallet balance through the final included local date. Includes both report flags. }
+        netIncomeMinor: { type: integer, description: Ending balance minus opening balance. Includes both report flags. }
         categories:
           type: array
           items: { $ref: '#/components/schemas/CategoryTotal' }
         debt:
-          description: Only included debt entries in this period. Excluded from income, expenses and net.
+          description: Debt activity in the period with either report flag. Kept separate from the category totals.
           allOf: [{ $ref: '#/components/schemas/DebtTotals' }]
         omittedCurrencies: { $ref: '#/components/schemas/OmittedCurrencies' }
     CategoryTotal:

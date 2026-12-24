@@ -20,7 +20,7 @@ export class PeriodHeader {
   readonly t = en;
   readonly money = money;
   readonly report = input(false);
-  readonly pickPeriod = output<void>();
+  readonly pickPeriod = output<HTMLButtonElement>();
   readonly filter = model('');
   private readonly route = inject(ActivatedRoute);
   private readonly query = viewChild<ElementRef<HTMLInputElement>>('query');
@@ -47,8 +47,4 @@ export class PeriodHeader {
     }
   }
 
-  startSearch() {
-    if (this.report()) void this.router.navigate(['/transactions'], { queryParams: { search: true } });
-    else this.search.set(true);
-  }
 }

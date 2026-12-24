@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#FFBDB3"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: bar-chart | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#e1d8ec" d="M2 6a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v20c0 1.48-.804 2.773-2 3.465L26.554 29a4 4 0 0 0-3.014.23L22 30h-3l-3-1.5l-3 1.5h-3l-1.54-.77A4 4 0 0 0 5.446 29L4 29.465A4 4 0 0 1 2 26z"/>
@@ -6,5 +16,6 @@
 <path fill="#00d26a" d="M6 30h4V10.214C10 9.542 9.453 9 8.774 9H5.226C4.547 9 4 9.542 4 10.213v19.252c.588.34 1.271.535 2 .535"/>
 <path fill="#f70a8d" d="M17.774 17h-3.548c-.679 0-1.226.542-1.226 1.214V30h6V18.214c0-.672-.547-1.214-1.226-1.214"/>
 <path fill="#00a6ed" d="M22 30h4c.729 0 1.412-.195 2-.535V7.209C28 6.539 27.453 6 26.774 6h-3.548C22.547 6 22 6.54 22 7.209z"/>
+</g>
 </g>
 </svg>

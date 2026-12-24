@@ -29,7 +29,7 @@ export class PersonAvatar {
   });
   readonly avatarBackground = computed(() => {
     const color = iconByKey.get(this.avatar() ?? '')?.color;
-    return color === 'gray' || color === null ? 'var(--avatar-teal)' : undefined;
+    return color === null ? 'var(--participant-logo-background)' : undefined;
   });
   readonly initial = computed(() => Array.from(this.person().name)[0]?.toUpperCase());
   readonly color = computed(() => {

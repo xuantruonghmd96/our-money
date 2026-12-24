@@ -27,6 +27,20 @@ export class Dashboard {
   readonly categoryName = categoryName;
   readonly filter = signal('');
 
+  readonly summary = computed(() => {
+    const { report, transactions } = this.ledger.view();
+    if (!report) return null;
+    let inflowMinor = 0n, outflowMinor = 0n;
+    const omitted = new Set<string>();
+    for (const item of transactions) {
+      if (item.currency !== report.currency) omitted.add(item.currency);
+      else if (item.direction === 'inflow') inflowMinor += item.amountMinor;
+      else outflowMinor += item.amountMinor;
+    }
+    return { currency: report.currency, inflowMinor, outflowMinor, netMinor: inflowMinor - outflowMinor,
+      omittedCurrencies: [...omitted].sort() };
+  });
+
   transactionDetails(item: Transaction): string {
     const participant = item.type === 'debt' || item.participantId ? item.participantName ?? this.t.someone : null;
     return [participant, item.includeInReports ? null : this.t.excluded, item.eventName, item.note]

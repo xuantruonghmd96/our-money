@@ -126,12 +126,13 @@ public partial class CoreApiTests
             ("period=decade", "period"), ("period=custom&from=2026-12-01T00:00:00Z", "to"),
             ("period=day&to=2026-12-01T00:00:00Z", "to"), ("period=all&anchor=2026-12-01", "anchor"),
             ("period=year&currency=USD", "currency"), ("currency=VND&asOf=2026-12-01", "asOf"),
-            ("period=quarter&anchor=2026-02-29", "anchor") })
+            ("period=quarter&anchor=2026-02-29", "anchor"), ("period=future&anchor=2026-12-01", "anchor"),
+            ("period=future&asOf=9999-12-31", "asOf") })
             await AssertFieldErrorAsync(await client.GetAsync($"{Reports}?{query}"), field);
     }
 
     [Fact]
-    public async Task DebtActivityUsesIncludedPeriodEntriesWhileBalancesUseAllDebtPerPerson()
+    public async Task DebtActivityUsesAllPeriodEntriesWhileBalancesUseAllDebtPerPerson()
     {
         using var client = await SignInAsync();
         using var other = await SignInAsync();
@@ -172,9 +173,11 @@ public partial class CoreApiTests
         Assert.Empty(report!.Categories);
         Assert.Equal(0, report.InflowMinor);
         Assert.Equal(0, report.OutflowMinor);
-        Assert.Equal(new DebtTotals(80, 60), report.Debt);
+        Assert.Equal(new DebtTotals(75, 60), report.Debt);
+        Assert.Equal(-60, report.OpeningBalanceMinor);
+        Assert.Equal(-75, report.EndingBalanceMinor);
         Assert.Equal("USD", Assert.Single(report.OmittedCurrencies));
-        Assert.Equal(new DebtTotals(100, 60),
+        Assert.Equal(new DebtTotals(70, 60),
             (await client.GetFromJsonAsync<ReportResponse>($"{month}&walletId={cash.Id}"))!.Debt);
         var balances = await client.GetFromJsonAsync<DebtBalances>(Debts);
         Assert.Equal("VND", balances!.Currency);
@@ -201,6 +204,7 @@ public partial class CoreApiTests
         (await client.DeleteAsync($"{Wallets}/{card.Id}")).EnsureSuccessStatusCode();
         Assert.Equal(70, (await client.GetFromJsonAsync<DebtBalances>(Debts))!.Totals.NetMinor);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{month}&walletId={card.Id}")).StatusCode);
+        Assert.Equal(-70, (await client.GetFromJsonAsync<ReportResponse>(month))!.EndingBalanceMinor);
         (await client.PutAsJsonAsync(Settings, new ReportSettings("USD", 0))).EnsureSuccessStatusCode();
         var dollars = await client.GetFromJsonAsync<DebtBalances>(Debts);
         Assert.Equal(new DebtTotals(0, 5), dollars!.Totals);
@@ -235,11 +239,12 @@ public partial class CoreApiTests
         await CreateAsync<TransactionResponse>(client, Transactions, body with { categoryId = income.Id, amountMinor = 2, participantId = null });
 
         var report = await client.GetFromJsonAsync<ReportResponse>(AllTime);
-        Assert.Empty(report!.OmittedCurrencies);
+        Assert.Equal(["USD"], report!.OmittedCurrencies);
         Assert.Equal(3, report.NetMinor);
         Assert.Equal(3, Assert.Single(report.Categories).AmountMinor);
         var total = 2m * long.MaxValue;
         Assert.Equal(total, report.Debt.TheyOweYouMinor);
+        Assert.Equal(3 - total, report.EndingBalanceMinor);
         var balances = await client.GetFromJsonAsync<DebtBalances>(Debts);
         Assert.Equal(total, Assert.Single(balances!.People).BalanceMinor);
         Assert.Equal("USD", Assert.Single(balances.OmittedCurrencies));

@@ -2,7 +2,7 @@
 <main class="period-page">
   <h1 class="sr">{{ t.report }}</h1>
   <header class="card">
-    <app-period-header [report]="true" (pickPeriod)="tabs.open()" />
+    <app-period-header [report]="true" (pickPeriod)="tabs.open($event)" />
     <app-period-tabs #tabs />
   </header>
   <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
@@ -12,49 +12,116 @@
     }
     <div class="period-content" [inert]="ledger.loadingPeriod()">
       @if (view.report; as report) {
-        <app-summary class="card" [report]="report" />
-        @if (chart(); as graph) {
-          @let income = type() === 'income';
-          <section class="card chart">
-            <div class="segments" role="group" [attr.aria-label]="t.type">
-              @for (direction of directions; track direction) {
-                <button [attr.aria-pressed]="type() === direction" (click)="selectType(direction)">
-                  {{ direction === 'income' ? t.income : t.expense }}
+        <dl class="card report-balances">
+          @for (line of [
+            { label: t.openingBalance, value: report.openingBalanceMinor },
+            { label: t.endingBalance, value: report.endingBalanceMinor },
+            { label: t.netIncome, value: report.netIncomeMinor }
+          ]; track line.label; let last = $last) {
+            <div [class.net]="last">
+              <dt>{{ line.label }}</dt>
+              <dd [class.in]="line.value > 0" [class.out]="line.value < 0">{{ money(line.value, report.currency, false, true) }}</dd>
+            </div>
+          }
+        </dl>
+        @if (report.omittedCurrencies.length) {
+          <p class="report-notice muted">{{ t.omitted }} {{ report.omittedCurrencies.join(', ') }}</p>
+        }
+        @let income = type() === 'income';
+        <section class="card chart" [attr.aria-label]="t.categoryBreakdown">
+          <div class="segments" role="group" [attr.aria-label]="t.type">
+            @for (direction of directions; track direction) {
+              <button [attr.aria-pressed]="type() === direction" (click)="selectType(direction)">
+                {{ direction === 'income' ? t.income : t.expense }}
+              </button>
+            }
+          </div>
+          @if (selection(); as category) {
+            <div class="report-drilldown">
+              <button class="icon" [attr.aria-label]="backName()" (click)="back()"><app-icon name="back" [size]="20" /></button>
+              <h2 class="grow" data-category-heading tabindex="-1">{{ name(category) }}</h2>
+              @if (current()?.mode === 'trend') {
+                <b class="amount" [class.in]="income" [class.out]="!income">{{ money(trendTotal(), report.currency) }}</b>
+              }
+            </div>
+          }
+          @if (chart(); as graph) {
+            <div class="ring">
+              <svg class="ring-graphic" viewBox="0 0 350 218" aria-hidden="true" fill="none">
+                <circle class="ring-track" cx="175" cy="109" r="64" />
+                @for (slice of graph.slices; track slice.categoryId) {
+                  <circle class="ring-slice" cx="175" cy="109" r="64" pathLength="10000"
+                    [style.--slice-color]="slice.color" [attr.transform]="'rotate(' + graph.rotation + ' 175 109)'"
+                    [attr.stroke-dasharray]="(slice.end - slice.start) + ' 10000'" [attr.stroke-dashoffset]="-slice.start" />
+                }
+                @for (label of graph.labels; track label.id) {
+                  <polyline class="ring-leader" [attr.points]="label.points" />
+                }
+              </svg>
+              <div class="ring-total"><b [class.in]="income" [class.out]="!income">{{ graph.total }}</b></div>
+              @for (label of graph.labels; track label.id) {
+                <button class="ring-callout" [class.right]="label.right" [style.top.%]="label.top"
+                  [attr.data-report-slice]="label.id" [attr.aria-label]="label.slice.name + ', ' + label.slice.percent + '%'"
+                  (click)="selectCategory(label.id, 'slice')">
+                  <app-avatar [category]="label.slice.category" [small]="true" /><span>{{ label.slice.percent }}%</span>
                 </button>
               }
             </div>
-            <div class="ring">
-              <svg viewBox="0 0 180 180" aria-hidden="true" fill="none" stroke-width="18">
-                <circle cx="90" cy="90" r="71" stroke="var(--band)" />
-                @for (slice of graph.slices; track slice.categoryId) {
-                  <circle cx="90" cy="90" r="71" pathLength="10000" [attr.stroke]="slice.color"
-                    [attr.stroke-dasharray]="(slice.end - slice.start) + ' 10000'" [attr.stroke-dashoffset]="-slice.start" />
-                }
-              </svg>
-              <b [class.long]="graph.total.length > 9" [class.in]="income" [class.out]="!income">{{ graph.total }}</b>
-            </div>
-          </section>
+          } @else if (trend(); as graph) {
+            @let selected = graph.bars[selectedBar()];
+            <figure class="report-trend" [class.compact]="graph.compact">
+              @if (graph.average !== null) {
+                <figcaption><span>{{ t.monthlyAverage }}</span><b [class.in]="income" [class.out]="!income">{{ money(graph.average, report.currency) }}</b></figcaption>
+              }
+              <div class="trend-plot">
+                <div class="trend-grid" aria-hidden="true">
+                  @for (tick of graph.ticks; track $index) {
+                    <div class="trend-tick" [style.bottom.%]="tick.position"><span>{{ tick.label }}</span></div>
+                  }
+                </div>
+                <div class="trend-bars">
+                  @for (bar of graph.bars; track $index) {
+                    <div class="trend-cell" [class.selected]="$index === selectedBar()" aria-hidden="true"
+                      (click)="selectBar($index, range)">
+                      <span class="trend-column">
+                        <span class="trend-bar" [class.in]="income" [class.out]="!income" [style.height.%]="bar.height"></span>
+                      </span>
+                      <span class="trend-label">{{ bar.short }}</span>
+                    </div>
+                  }
+                  <input #range class="trend-input" type="range" min="0" [max]="graph.bars.length - 1" [value]="selectedBar()"
+                    [attr.aria-label]="t.chartPeriod" [attr.aria-valuetext]="selected.name + ', ' + selected.amount"
+                    (input)="selectedBar.set(range.valueAsNumber)" />
+                </div>
+              </div>
+              <output class="trend-selected" aria-live="off"><span>{{ selected.name }}</span><b>{{ selected.amount }}</b></output>
+            </figure>
+          }
+        </section>
+        @if (chart(); as graph) {
           <section class="card breakdown">
             @for (slice of graph.slices; track slice.categoryId) {
-              <div class="row">
+              <button class="row" [attr.data-report-row]="slice.categoryId" (click)="selectCategory(slice.categoryId, 'row')">
                 <app-avatar [category]="slice.category" [small]="true" />
-                <span class="label grow">{{ name(slice.category) }}</span>
+                <span class="label grow">{{ slice.name }}</span>
                 <span class="amount" [class.in]="income" [class.out]="!income">
                   {{ money(slice.amountMinor, report.currency) }}<span class="sub">{{ slice.percent }}%</span>
                 </span>
-              </div>
+                <app-icon class="muted" name="right" [size]="16" />
+              </button>
             } @empty {
               <p class="muted zero">{{ income ? t.noIncome : t.noExpense }}</p>
             }
           </section>
         }
-        <a class="row card debt" routerLink="/debt">
-          <span class="grow label">{{ t.debt }}
-            <span class="sub">{{ t.theyOwe }} {{ money(report.debt.theyOweYouMinor, report.currency) }} ·
-              {{ t.youOwe }} {{ money(report.debt.youOweMinor, report.currency) }}</span>
-          </span>
-          <app-icon name="right" class="muted" [size]="18" />
-        </a>
+        @for (sections of [activity()]; track sections.scope) {
+          <ng-container [ngTemplateOutlet]="activitySection"
+            [ngTemplateOutletContext]="{ $implicit: sections.debt, title: t.debt, currency: report.currency, debt: true }" />
+          @if (sections.other.groups.length) {
+            <ng-container [ngTemplateOutlet]="activitySection"
+              [ngTemplateOutletContext]="{ $implicit: sections.other, title: t.other, currency: report.currency, debt: false }" />
+          }
+        }
       } @else {
         <section class="empty">
           <h2>{{ t.firstWallet }}</h2>
@@ -64,3 +131,36 @@
     </div>
   </div>
 </main>
+
+<ng-template #activitySection let-section let-title="title" let-currency="currency" let-debt="debt">
+  <details class="card report-activity">
+    <summary class="row">
+      <strong class="grow">{{ title }}</strong>
+      <span class="amount" [class.in]="section.net > 0" [class.out]="section.net < 0">{{ money(section.net, currency, false, true) }}</span>
+      <app-icon class="muted" name="right" [size]="16" />
+    </summary>
+    @for (group of section.groups; track group.key) {
+      <details class="activity-group">
+        <summary class="row">
+          <span class="grow label">{{ debt ? group.rows[0].participantName ?? t.someone : name(view.categoryById.get(group.key)!) }}</span>
+          <span class="amount" [class.in]="group.net > 0" [class.out]="group.net < 0">{{ money(group.net, currency, false, true) }}</span>
+          <app-icon class="muted" name="right" [size]="16" />
+        </summary>
+        <ul class="activity-rows">
+          @for (item of group.rows; track item.id) {
+            <li class="row">
+              <span class="label grow">{{ item.note || name(view.categoryById.get(item.categoryId)!) }}
+                <span class="sub">{{ activityDate(item.localDate) }} · {{ view.walletById.get(item.walletId)?.name }}</span>
+              </span>
+              <span class="amount" [class.in]="item.direction === 'inflow'" [class.out]="item.direction === 'outflow'">
+                {{ money(signedAmount(item), currency, false, true) }}
+              </span>
+            </li>
+          }
+        </ul>
+      </details>
+    } @empty {
+      <p class="muted zero">{{ t.noDebts }}</p>
+    }
+  </details>
+</ng-template>

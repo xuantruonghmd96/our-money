@@ -194,6 +194,9 @@ export type Report = {
   inflowMinor: bigint;
   outflowMinor: bigint;
   netMinor: bigint;
+  openingBalanceMinor: bigint;
+  endingBalanceMinor: bigint;
+  netIncomeMinor: bigint;
   categories: Array<CategoryTotal>;
   debt: DebtTotals;
   omittedCurrencies: OmittedCurrencies;
@@ -436,7 +439,7 @@ export class ApiClient {
     return this.transport.request<void>('DELETE', `/api/v1/transactions/${encodeURIComponent(id)}`, { query });
   }
 
-  getReport(query: { period?: "day" | "week" | "month" | "quarter" | "year" | "custom" | "all"; anchor?: string; asOf?: string; from?: string; to?: string; walletId?: string; currency?: Currency }) {
+  getReport(query: { period?: "day" | "week" | "month" | "quarter" | "year" | "custom" | "all" | "future"; anchor?: string; asOf?: string; from?: string; to?: string; walletId?: string; currency?: Currency }) {
     return this.transport.request<Report>('GET', `/api/v1/reports`, { query });
   }
 

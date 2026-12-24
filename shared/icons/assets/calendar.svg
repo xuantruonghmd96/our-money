@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#D9EF9C"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: spiral-calendar | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#b4acbc" d="m2 9l13.267-2.843a3.5 3.5 0 0 1 1.466 0L30 9v15.8a5.2 5.2 0 0 1-5.2 5.2H7.2A5.2 5.2 0 0 1 2 24.8z"/>
@@ -7,5 +17,6 @@
 <path fill="#e1d8ec" d="M23.01 26.76V30l7-7h-3.24c-2.07 0-3.76 1.69-3.76 3.76"/>
 <path fill="#0084ce" d="M30 8.785V11H2V8.785C2 6.691 3.69 4.99 5.759 5h19.277l.728-.57l.772.582C28.468 5.162 30 6.792 30 8.785M21.2 18a.2.2 0 0 0-.2.2v2.6c0 .11.09.2.2.2h2.6a.2.2 0 0 0 .2-.2v-2.6a.2.2 0 0 0-.2-.2z"/>
 <path fill="#cdc4d6" d="M11.52 5a1.77 1.77 0 0 0 1.11 1.92c.328.128.62.403.62.754c0 .477-.395.875-.855.748a3.27 3.27 0 0 1-2.381-3.456A1.77 1.77 0 1 0 7.63 6.92c.328.127.62.402.62.753c0 .477-.395.875-.855.748A3.271 3.271 0 0 1 8.27 2c1.003 0 1.9.451 2.5 1.162A3.26 3.26 0 0 1 13.27 2c1.003 0 1.9.451 2.5 1.162A3.26 3.26 0 0 1 18.27 2c1.003 0 1.9.451 2.5 1.162A3.27 3.27 0 0 1 26.529 5h-1.51a1.77 1.77 0 0 0-3.493-.034l.003.034h-.009a1.77 1.77 0 0 0 1.11 1.92c.328.128.62.403.62.754c0 .477-.395.875-.855.748a3.27 3.27 0 0 1-2.381-3.456a1.77 1.77 0 0 0-3.488 0l.003.034h-.009a1.77 1.77 0 0 0 1.11 1.92c.328.128.62.403.62.754c0 .477-.395.875-.855.748a3.27 3.27 0 0 1-2.381-3.456a1.77 1.77 0 0 0-3.488 0l.003.034z"/>
+</g>
 </g>
 </svg>

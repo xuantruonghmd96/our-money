@@ -232,6 +232,16 @@ test('participant avatars use colored backgrounds across themes', async ({ page,
   const avatar = (name: string) => page.getByRole('button', { name, exact: true }).locator('.avatar');
   const initialAvatars = page.locator('app-person-avatar > .avatar');
   await expect(initialAvatars).toHaveCount(30);
+  const illustration = avatar('Lan');
+  await expect(illustration).toHaveAttribute('src', '/icons/ellipsis.svg');
+  await illustration.scrollIntoViewIfNeeded();
+  const svgBackground = await illustration.evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const response = await fetch(image.currentSrc);
+    const asset = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+    return asset.documentElement.querySelector(':scope > circle')?.getAttribute('fill');
+  });
+  expect(svgBackground).toBe('#FFE28A');
   for (const theme of ['light', 'dark', 'image']) {
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     const palette = await initialAvatars.evaluateAll(avatars => avatars.map(avatar => {
@@ -248,7 +258,7 @@ test('participant avatars use colored backgrounds across themes', async ({ page,
     expect(palette.every(swatch => swatch.chromatic && swatch.contrast >= 4.5)).toBe(true);
     await expect(avatar('Nam')).toHaveCSS('background-color', 'rgb(166, 83, 16)');
     await expect(avatar('Nam')).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await expect(avatar('Lan')).toHaveCSS('background-color', 'rgb(212, 245, 233)');
+    await expect(illustration).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(avatar('Minh')).toHaveCSS('background-color', 'rgb(212, 245, 233)');
   }
 

@@ -31,6 +31,11 @@ describe('period ledger', () => {
     expect(entries.request.params.get('walletId')).toBe('card');
     expect(entries.request.params.get('from')).toBe(localMidnight('2026-01-16'));
     entries.flush('[{"currency":"USD","includeInReports":true,"amountMinor":123}]');
+    const report = http.expectOne(req => req.url === '/api/v1/reports');
+    expect(report.request.params.get('period')).toBe('future');
+    expect(report.request.params.get('asOf')).toBe('2026-01-15');
+    expect(report.request.params.get('walletId')).toBe('card');
+    report.flush('{"currency":"VND","omittedCurrencies":["USD"],"netMinor":0}');
     await TestBed.inject(ApplicationRef).whenStable();
     expect(ledger.view().report).toMatchObject({ currency: 'VND', omittedCurrencies: ['USD'], netMinor: 0n });
     expect(ledger.view().currency).toBe('USD');
@@ -52,7 +57,9 @@ describe('period ledger', () => {
         expect(report.request.params.get('asOf')).toBe('2026-01-15');
         expect(report.request.params.get('anchor')).toBe(from === '2026-01-01' ? '2026-01-15' : from);
       } else {
-        expect(report.request.params.get('from')).toBe(localMidnight(from));
+        expect(report.request.params.get('period')).toBe('future');
+        expect(report.request.params.get('asOf')).toBe('2026-01-15');
+        expect(report.request.params.get('from')).toBeNull();
         expect(report.request.params.get('to')).toBeNull();
       }
       return { entries, report };

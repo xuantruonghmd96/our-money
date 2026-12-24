@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#D9C7FF"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: video-game | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#000" d="m4.434 14.79l9.13-4.67L11.634 8c-7.2 0-7.2 6.79-7.2 6.79m22.696 0L18 10.12L19.93 8c7.2 0 7.2 6.79 7.2 6.79"/>
@@ -8,5 +18,6 @@
 <path fill="#00a6ed" d="M20.454 15.85a1 1 0 1 0 0-2a1 1 0 0 0 0 2"/>
 <path fill="#f8312f" d="M24.974 15.85a1 1 0 1 0 0-2a1 1 0 0 0 0 2"/>
 <path fill="#a4aeeb" d="M9.674 17.04a2.15 2.15 0 1 0 0-4.3a2.15 2.15 0 0 0 0 4.3m10 5.82a2.15 2.15 0 1 0 0-4.3a2.15 2.15 0 0 0 0 4.3m-5.38-2.8h.4c.28 0 .55.19.58.47c.07.36-.21.68-.56.68h-.43a.58.58 0 0 0-.58.58v.43c0 .35-.32.63-.68.56c-.28-.05-.47-.32-.47-.6v-.4a.58.58 0 0 0-.58-.58h-.43c-.35 0-.63-.32-.56-.68c.05-.28.32-.47.6-.47h.4c.32 0 .58-.26.58-.58v-.43c0-.35.32-.63.68-.56c.28.05.47.32.47.6v.4c0 .32.26.58.58.58"/>
+</g>
 </g>
 </svg>

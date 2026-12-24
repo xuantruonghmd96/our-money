@@ -70,11 +70,11 @@ export class PeriodTabs {
     return indexes.map(index => ({ index, label: this.label(unit, index) }));
   });
 
-  open() {
+  open(trigger: HTMLButtonElement) {
     this.stopTracking();
     this.swiping.set(false);
     this.motion.set(null);
-    this.picker().open();
+    this.picker().open(trigger);
   }
 
   constructor() {

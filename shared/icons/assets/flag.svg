@@ -1,7 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#9CE8EC"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: triangular-flag | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#f8312f" d="M27.626 11.944L8 4H7v17h1l19.626-7.944a.6.6 0 0 0 0-1.112"/>
 <path fill="#e39d89" d="M4 4a2 2 0 1 1 4 0v26H4z"/>
+</g>
 </g>
 </svg>

@@ -24,6 +24,7 @@ export const expense = {
 export const emptyDebt = { theyOweYouMinor: 0, youOweMinor: 0, netMinor: 0 };
 export const emptyReport = {
   from: null, to: null, currency: cash.currency, inflowMinor: 0, outflowMinor: 0, netMinor: 0,
+  openingBalanceMinor: 0, endingBalanceMinor: 0, netIncomeMinor: 0,
   categories: [], debt: emptyDebt, omittedCurrencies: [],
 };
 const session: Session = {

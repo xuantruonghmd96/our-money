@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#A5EBD0"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: birthday-cake | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#26eafc" d="M8.5 10.998v-4.04c0-.29.12-.57.32-.77l.68-.67l.68.67c.2.2.32.48.32.77v4.04zm6.5 0v-4.04c0-.29.12-.57.32-.77l.68-.67l.68.67c.2.2.32.48.32.77v4.04zm6.5-4.04v4.04h2v-4.04c0-.29-.11-.57-.32-.77l-.68-.67l-.68.67c-.2.2-.32.48-.32.77"/>
@@ -10,5 +20,6 @@
 <path fill="#ff6dc6" d="M6.854 11.146a.5.5 0 0 0-.708.708l1 1a.5.5 0 0 0 .708-.708zm13 3a.5.5 0 0 0-.708.708l1 1a.5.5 0 0 0 .708-.708z"/>
 <path fill="#ff822d" d="M25.854 11.854a.5.5 0 0 0-.708-.708l-1 1a.5.5 0 0 0 .708.708zm-14 3a.5.5 0 0 0-.708-.708l-1 1a.5.5 0 0 0 .708.708z"/>
 <path fill="#00a6ed" d="M15.146 11.146a.5.5 0 0 1 .708 0l1 1a.5.5 0 0 1-.708.708l-1-1a.5.5 0 0 1 0-.708"/>
+</g>
 </g>
 </svg>

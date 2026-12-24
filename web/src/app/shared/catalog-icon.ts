@@ -10,27 +10,16 @@ const wordmarks = new Set(['970421.png', '970444.png', '971032.png', 'shopeepay.
   host: { 'aria-hidden': 'true' },
   template: `
     @let item = entry();
-    @let src = '/icons/' + item.file;
-    @if (item.color; as color) {
-      <span class="avatar illustration" [class.small]="small()" [class.badge]="badge()"
-        [style.background-color]="background() ?? 'var(--avatar-' + color + ')'">
-        <img [src]="src" loading="lazy" alt="" />
-      </span>
-    } @else {
-      <img class="avatar logo" [class.small]="small()" [class.badge]="badge()" [class.wordmark]="wordmarks.has(item.file)"
-        [style.background-color]="background()" [src]="src" loading="lazy" alt="" />
-    }
+    <img class="avatar" [class.illustration]="item.color" [class.logo]="!item.color"
+      [class.small]="small()" [class.badge]="badge()" [class.wordmark]="wordmarks.has(item.file)"
+      [style.background-color]="item.color ? null : background()" [src]="'/icons/' + item.file" loading="lazy" alt="" />
   `,
   styles: `
     :host { display: inline-flex; flex: none; vertical-align: middle; }
     .logo { object-fit: contain; background: var(--logo-surface); outline: 1px solid var(--divider-strong); outline-offset: -1px; }
-    .illustration, .wordmark { padding: 5px; }
-    .small.illustration, .small.wordmark { padding: 4px; }
-    .illustration { overflow: hidden; }
-    .illustration img {
-      display: block; width: 100%; height: 100%; object-fit: contain;
-      filter: drop-shadow(0 .5px .7px var(--avatar-outline)) drop-shadow(0 -.5px .7px var(--avatar-outline));
-    }
+    .illustration { object-fit: contain; background: transparent; }
+    .wordmark { padding: 5px; }
+    .small.wordmark { padding: 4px; }
     .avatar.badge { width: 20px; height: 20px; padding: 1px; border: 1px solid var(--logo-surface); outline: none; }
   `,
 })

@@ -25,9 +25,10 @@
     "projectedBalancesMinor": { "VND": 61600, "USD": 150 },
     "report": {
       "from": "2026-01-01", "to": "2026-01-16",
+      "openingBalanceMinor": -2000, "endingBalanceMinor": 61000, "netIncomeMinor": 63000,
       "inflowMinor": 100000, "outflowMinor": 5000, "netMinor": 95000,
       "categories": { "income.deposit": 100000, "expense.withdraw": 3000, "expense.other": 2000 },
-      "debt": { "theyOweYouMinor": 8000, "youOweMinor": 6500, "netMinor": 1500 },
+      "debt": { "theyOweYouMinor": 8000, "youOweMinor": 6000, "netMinor": 2000 },
       "omittedCurrencies": ["USD"]
     },
     "debts": {

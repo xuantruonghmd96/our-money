@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#D4DFEF"/>
+<g filter="url(#outline)">
 <path d="M3 11Q2 7 6 6L23 2Q26 1 26 5V15H3Z" fill="#884830"/>
 <g transform="rotate(-12 16 12)">
 <rect x="8" y="5" width="19" height="11" rx="2" fill="#10a57b"/>
@@ -10,4 +20,5 @@
 <rect x="17" y="14" width="14" height="9" rx="3" fill="#884830"/>
 <circle cx="21.5" cy="18.5" r="2.2" fill="#ffcb38"/>
 <path d="M6 13h7" stroke="#ffddab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</g>
 </svg>
