@@ -167,10 +167,14 @@ async function touchSwipes(page: Page) {
   };
 }
 
-async function openReportAfterSwipe(page: Page) {
+async function waitForPeriodPanel(page: Page) {
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
   // Chromium paints a snapshot over the live panel during a scoped view transition.
   await expect(page.locator('#period-panel:is(:active-view-transition)')).toHaveCount(0);
+}
+
+async function openReportAfterSwipe(page: Page) {
+  await waitForPeriodPanel(page);
   await page.getByRole('link', { name: /View report/ }).click();
   await expect(page).toHaveURL(/\/report$/);
 }
@@ -356,10 +360,13 @@ test('swiping the content changes one period on Transactions and Report', async 
   // Keep swiping through empty months without waiting for the previous report to render.
   const panel = page.getByRole('tabpanel');
   await swipe(panel, 180);
+  await expect(selected).toHaveText(/last month/i);
   await swipe(panel, 180);
   await expect(selected).toHaveText('11/2025');
+  await waitForPeriodPanel(page);
   await expect(ring).toHaveText('0');
-  await page.getByRole('link', { name: 'Back' }).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/transactions$/);
   await expect(selected).toHaveText('11/2025');
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);
