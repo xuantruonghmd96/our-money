@@ -1,0 +1,43 @@
+<main class="page">
+  <header class="top">
+    <a class="icon" routerLink="/debt" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+    <h1 class="grow">{{ history.hasValue() ? history.value()?.name ?? t.debt : t.debt }}</h1>
+  </header>
+  @if (history.error()) {
+    <section class="empty"><p role="alert">{{ message(history.error()) }}</p>
+      <button class="link" (click)="history.reload()">{{ t.retry }}</button>
+    </section>
+  } @else if (history.isLoading()) { <p class="empty" role="status">{{ t.loading }}</p> }
+  @else if (history.value(); as data) {
+    <section class="card summary">
+      <p class="sub">{{ data.amount > 0 ? t.personOwes(data.name) : data.amount < 0 ? t.owePerson(data.name) : t.settled }}</p>
+      <p class="balance" [class.in]="data.amount > 0" [class.out]="data.amount < 0">
+        {{ money(data.amount < 0 ? -data.amount : data.amount, data.currency, true) }}
+      </p>
+      @if (actions()?.length) {
+        <div class="actions">
+          @for (action of actions(); track action.category.id) {
+            <a class="link" routerLink="/transactions/new"
+              [queryParams]="{ person: key, category: action.category.id, wallet: action.wallet.id }">{{ name(action.category) }}</a>
+          }
+        </div>
+      } @else if (!wallets().length) {
+        <p class="sub">{{ t.noDebtWallet }}</p><a class="link" routerLink="/wallets">{{ t.wallets }}</a>
+      }
+    </section>
+    <section class="card">
+      @for (entry of data.entries; track entry.id) {
+        @let incoming = entry.direction === 'inflow';
+        <a class="row" [routerLink]="['/transactions', entry.id]" [queryParams]="{ person: key }">
+          <span class="avatar"><app-icon [name]="incoming ? 'received' : 'sent'" [size]="20" /></span>
+          <span class="grow label">{{ name(ledger.view().categoryById.get(entry.categoryId)!) }}
+            <span class="sub">{{ ledger.view().walletById.get(entry.walletId)?.name }} · {{ date(entry.localDate) }}</span>
+          </span>
+          <span class="amount" [class.in]="incoming" [class.out]="!incoming">
+            {{ money(incoming ? entry.amountMinor : -entry.amountMinor, entry.currency, true, true) }}
+          </span>
+        </a>
+      }
+    </section>
+  } @else { <p class="empty muted">{{ t.missing }}</p> }
+</main>

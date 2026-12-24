@@ -7,13 +7,16 @@ import { en, categoryName } from '../../shared/english';
 import { PeriodSwipe } from '../../shared/period-swipe';
 import { PeriodTabs } from '../../shared/period-tabs';
 import { breakdown, money } from '../../shared/money';
+import { PeriodHeader } from '../../shared/period-header';
+import { Icon } from '../../shared/icon';
 import { Summary } from '../../shared/summary';
 
 @Component({
   selector: 'app-report',
-  imports: [Avatar, RouterLink, PeriodTabs, PeriodSwipe, Summary],
+  imports: [Avatar, Icon, PeriodHeader, RouterLink, PeriodTabs, PeriodSwipe, Summary],
   templateUrl: './report.html',
   styles: `
+    .debt { min-height: 64px; }
     .chart { display: flow-root; }
     .ring { position: relative; display: grid; place-items: center; width: 180px; height: 180px; margin: 6px auto 8px; }
     svg { position: absolute; inset: 0; transform: rotate(-90deg); }

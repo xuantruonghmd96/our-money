@@ -1,0 +1,49 @@
+<main class="page">
+  <h1 class="sr">{{ t.debt }}</h1>
+  @if (debts.error()) {
+    <section class="empty"><p role="alert">{{ message(debts.error()) }}</p>
+      <button class="link" (click)="debts.reload()">{{ t.retry }}</button>
+    </section>
+  } @else if (debts.hasValue()) {
+    @let data = debts.value();
+    <section class="card totals" [attr.aria-label]="t.allTimeDebt">
+      <span class="muted">{{ t.theyOwe }}</span><b class="amount in">{{ money(data.totals.theyOweYouMinor, data.currency, true) }}</b>
+      <span class="muted">{{ t.youOwe }}</span><b class="amount out">{{ money(data.totals.youOweMinor, data.currency, true) }}</b>
+      <b class="amount net"><span class="sr">{{ t.net }}</span>{{ money(data.totals.netMinor, data.currency, true) }}</b>
+      @if (data.omittedCurrencies.length) {
+        <span class="sub omitted">{{ t.omitted }} {{ data.omittedCurrencies.join(', ') }}</span>
+      }
+    </section>
+    @if (!data.people.length) { <p class="empty muted">{{ t.noDebts }}</p> }
+    @for (group of groups(); track group.settled) {
+      @if (group.people.length) {
+        <ng-template #people>
+          @for (person of group.people; track person.participantId) {
+            @let id = person.participantId;
+            @let label = person.participantName ?? t.someone;
+            @let amount = person.balanceMinor;
+            <a class="row" [routerLink]="['/debt', id ?? 'someone']">
+              @if (id) { <app-person-avatar [person]="{ id, name: label, avatar: person.avatar }" /> }
+              @else { <span class="avatar"><app-icon name="user" /></span> }
+              <span class="grow label">{{ label }}
+                <span class="sub">{{ name(ledger.view().categoryById.get(person.lastCategoryId)!) }} · {{ date(person.lastLocalDate) }}</span>
+              </span>
+              <span class="amount" [class.in]="amount > 0" [class.out]="amount < 0">
+                {{ money(amount, data.currency, true, true) }}
+                <span class="sub">{{ group.settled ? t.settled : amount > 0 ? t.owes : t.owe }}</span>
+              </span>
+            </a>
+          }
+        </ng-template>
+        @if (group.settled) {
+          <details class="card">
+            <summary class="row muted"><span class="grow">{{ t.settled }}</span>{{ group.people.length }}<app-icon name="right" [size]="18" /></summary>
+            <ng-container [ngTemplateOutlet]="people" />
+          </details>
+        } @else {
+          <section class="card"><ng-container [ngTemplateOutlet]="people" /></section>
+        }
+      }
+    }
+  } @else { <p class="empty" role="status">{{ t.loading }}</p> }
+</main>

@@ -32,7 +32,7 @@ export class Shell {
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (!(event instanceof NavigationEnd)) return;
       this.showNavigation.set(route.firstChild?.snapshot.data['mainTab'] === true);
-      if (this.showNavigation() && this.ledger.data.hasValue()) {
+      if (!route.firstChild?.snapshot.data['editor'] && (this.ledger.data.hasValue() || this.ledger.data.error())) {
         this.ledger.refresh();
       }
     });

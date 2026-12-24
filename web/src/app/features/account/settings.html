@@ -1,0 +1,48 @@
+<main class="page">
+  <header class="top">
+    <a routerLink="/account" class="icon" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+    <h1>{{ t.settings }}</h1>
+  </header>
+  <section class="card">
+    <label class="row">
+      <app-icon name="moon" [size]="24" /><span class="muted">{{ t.theme }}</span>
+      <span class="grow">{{ t[theme.preference()] }}</span><app-icon name="right" [size]="18" />
+      <select #mode [attr.aria-label]="t.theme" (change)="theme.select(mode.value)">
+        @for (key of theme.modes; track key) {
+          <option [value]="key" [selected]="theme.preference() === key">{{ t[key] }}</option>
+        }
+      </select>
+    </label>
+    <label class="row">
+      <app-icon name="language" [size]="24" /><span class="muted">{{ t.language }}</span>
+      <span class="grow">{{ t.english }}</span><app-icon name="down" [size]="18" />
+      <select [attr.aria-label]="t.language"><option>{{ t.english }}</option></select>
+    </label>
+  </section>
+  <section class="card" [attr.aria-busy]="saving()">
+    <label class="row">
+      <app-icon name="currency" [size]="24" /><span class="muted">{{ t.baseCurrency }}</span>
+      <span class="grow">{{ settings().baseCurrency }}</span><app-icon name="right" [size]="18" />
+      <select #currency [attr.aria-label]="t.baseCurrency" [disabled]="saving() || refreshing()" (change)="save({ baseCurrency: currency.value })">
+        @for (code of currencies; track code) {
+          <option [value]="code" [selected]="settings().baseCurrency === code">{{ code }} · {{ names.of(code) }}</option>
+        }
+      </select>
+    </label>
+    <label class="row">
+      <app-icon name="calendar" [size]="24" /><span class="muted">{{ t.weekStartsOn }}</span>
+      <span class="grow">{{ days[settings().weekStartsOn] }}</span><app-icon name="right" [size]="18" />
+      <select #day [attr.aria-label]="t.weekStartsOn" [disabled]="saving() || refreshing()" (change)="save({ weekStartsOn: day.selectedIndex })">
+        @for (weekday of days; track weekday) {
+          <option [value]="$index" [selected]="settings().weekStartsOn === $index">{{ weekday }}</option>
+        }
+      </select>
+    </label>
+    @if (saving()) { <p class="row muted" role="status">{{ t.saving }}</p> }
+    @if (retry(); as change) {
+      <div class="row">
+        <p class="grow error" role="alert">{{ error() }}</p><button class="link" (click)="save(change)">{{ t.retry }}</button>
+      </div>
+    }
+  </section>
+</main>

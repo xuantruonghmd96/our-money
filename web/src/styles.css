@@ -5,12 +5,19 @@
   font-display: swap;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
 }
+[data-theme=dark], [data-theme=image] { color-scheme: dark; }
+[data-theme=image] body { background: var(--scrim), var(--dialog-base); }
+[data-theme=image] .card { backdrop-filter: blur(var(--glass-blur)); }
+.bottom-nav button:disabled { opacity: 1; }
+@media (max-width: 335px) {
+  .bottom-nav { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) var(--nav-add-size) minmax(0, 1fr) minmax(0, 1.4fr); }
+}
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--text); background: var(--band); font: 400 16px/1.4 var(--font); }
 app-root { display: block; margin: auto; max-width: 520px; }
 app-shell { display: flex; flex-direction: column; min-height: 100dvh; }
 .shell-content { flex: 1; }
-.with-bottom-nav .shell-content { display: flex; flex-direction: column; }
+.shell-content:has(app-report), .with-bottom-nav .shell-content { display: flex; flex-direction: column; }
 .with-bottom-nav .page { min-height: 0; }
 /* Keep the last row clear of the raised add button throughout the entrance. */
 .with-bottom-nav .page, #period-panel { padding-bottom: calc(var(--nav-add-raise) + var(--tab-rise, 0px)); }
@@ -36,6 +43,15 @@ app-icon svg { display: block; }
 .card, .top { background: var(--surface); }
 .top { min-height: 60px; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
 .top h1, .top h2 { flex: 1; }
+.list-header, .period-page > header { position: sticky; top: var(--notice-height, 0); z-index: 1; }
+.list-header { box-shadow: 0 1px var(--divider); }
+[data-theme=image] :is(.list-header, .period-page > header) { background: var(--scrim), var(--dialog-base); }
+.list-header .icon.add {
+  border-radius: 50%; margin-right: 4px; background: var(--accent); color: var(--on-accent);
+  box-shadow: 0 4px 12px var(--nav-add-shadow);
+}
+.list-header .add:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
+.list-header ~ * :focus-visible { scroll-margin-top: calc(60px + var(--notice-height, 0px)); }
 .icon, .avatar, .circle { display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .icon { width: 44px; height: 44px; border-radius: 12px; }
 .circle { background: var(--pill); width: 36px; height: 36px; border-radius: 50%; }
@@ -65,22 +81,33 @@ app-icon svg { display: block; }
 .empty p { color: var(--muted); font-size: 14px; }
 .empty .primary { width: auto; min-width: 180px; padding: 0 22px; margin-top: 14px; }
 .emblem { width: 64px; height: 64px; display: grid; place-items: center; color: var(--accent); background: var(--selected); border-radius: 50%; margin-bottom: 8px; }
+.options { margin: 60px max(12px, calc(50% - 248px)) auto auto; padding: 0; width: 232px; border: 0;
+  background: var(--surface); color: var(--text); border-radius: 14px;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--text) 22%, transparent); }
+.options::backdrop { background: transparent; }
+[data-theme=image] .options { background: var(--scrim), var(--dialog-base); }
+.options div { padding-block: 6px; }
+.options :is(a,button) { text-align: left; width: 100%; min-height: 52px; display: flex; align-items: center;
+  font-size: 15px; font-weight: 500; gap: 14px; padding: 0 16px; }
+.options :is(button, a) > app-icon:first-child { color: var(--muted); }
+.options :is(a,button):hover { background: var(--pill); }
 .segments { display: flex; border: 1px solid var(--divider-strong); border-radius: 12px; overflow: hidden; margin: 12px 16px; }
 .segments button { height: 44px; flex: 1; font-size: 14px; font-weight: 500; border-radius: 0; }
 .segments button + button { border-left: 1px solid var(--divider-strong); }
 .segments button[aria-pressed=true] { color: var(--on-selected); background: var(--selected); font-weight: 600; }
-#period-panel { flex: 1; touch-action: pan-y pinch-zoom; overflow-x: clip;
+#period-panel { --panel-top: calc(var(--period-header-height, 0px) + var(--notice-height, 0px));
+  flex: 1; touch-action: pan-y pinch-zoom; overflow-x: clip;
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; }
-app-report #period-panel { padding-top: 8px; }
+#period-panel :focus-visible { scroll-margin-top: var(--panel-top); }
 .period-content { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #period-panel.dragging .period-content { translate: var(--drag-x) 0; }
 .period-content[inert] { visibility: hidden; }
 /* A slow request can outlast a swipe even when the list is scrolled down. */
-#period-panel [role=status] { grid-area: 1 / 1; position: sticky; top: 0; animation: wait-for-period 150ms step-end; }
+#period-panel [role=status] { grid-area: 1 / 1; position: sticky; top: var(--panel-top); animation: wait-for-period 150ms step-end; }
 @keyframes wait-for-period { from { visibility: hidden; } }
 /* Keep the touch target still while the newly loaded content moves inside it. */
 @media (prefers-reduced-motion: no-preference) {
-  .with-bottom-nav .shell-content > router-outlet + * {
+  .shell-content > app-report, .with-bottom-nav .shell-content > router-outlet + * {
     --tab-rise: 6px;
     animation: tab-enter var(--motion-fade) var(--motion-ease);
   }
@@ -116,7 +143,7 @@ app-report #period-panel { padding-top: 8px; }
 }
 @media (hover: hover) {
   button.row:hover, a.row:hover, .icon:hover, .circle:hover { background: var(--pill); }
-  .primary:hover { filter: brightness(.93); }
+  .primary:hover, .list-header .add:hover { filter: brightness(.93); }
   .link:hover { text-decoration: underline; }
 }
 @media (min-width: 540px) {

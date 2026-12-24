@@ -17,12 +17,13 @@ test('manage a category tree, restrict a wallet, merge entries and promote child
   await page.getByLabel('Email address').fill(email);
   await button('Send verification link').click();
   await verifyAndSignIn(page, email);
+  await link('Account').click();
   await link('Wallets').click();
   await page.getByRole('main').getByRole('button', { name: 'Add wallet' }).click();
   await page.getByLabel('Wallet name').fill('Bank');
   await button('Save').click();
   await expect(page.getByRole('button', { name: /Bank Regular/ })).toBeVisible();
-  await link('Account').click();
+  await link('Back').click();
   await link('Categories').click();
   await button('Debt').click();
   await button('Borrow System category').click();
@@ -81,7 +82,7 @@ test('manage a category tree, restrict a wallet, merge entries and promote child
   await button('Category').click();
   await button('Meals out').click();
   await button('Save').click();
-  await expect(page.locator('main a.row')).toContainText('Meals out');
+  await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Meals out');
   await link('Account').click();
   await link('Categories').click();
   await button('Meals out').click();
@@ -102,7 +103,7 @@ test('manage a category tree, restrict a wallet, merge entries and promote child
   await expect(button('Bakery').locator('img')).toHaveCSS('width', '40px');
   await link('Back').click();
   await link('Transactions').click();
-  await expect(page.locator('main a.row')).toContainText('Bakery');
+  await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Bakery');
   expect(errors).toEqual([]);
 });
 
@@ -124,7 +125,7 @@ test('personalize a system category, preserve history, merge and show it again',
   await button('Category').click();
   await button('Lost').click();
   await button('Save').click();
-  await expect(page.locator('main a.row')).toContainText('Lost');
+  await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Lost');
   await link('Account').click();
   await link('Categories').click();
   await lost.click();
@@ -151,7 +152,7 @@ test('personalize a system category, preserve history, merge and show it again',
   await expect(button('Lost')).toHaveCount(0);
   await button('Close').click();
   await link('Close').click();
-  await expect(page.locator('main a.row')).toContainText('Lost');
+  await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Lost');
   await link('Account').click();
   await link('Categories').click();
   await lost.click();
@@ -168,7 +169,7 @@ test('personalize a system category, preserve history, merge and show it again',
   await expect(button('Lost System category')).toBeVisible();
   await link('Back').click();
   await link('Transactions').click();
-  await expect(page.locator('main a.row')).toContainText('Other');
+  await expect(page.getByRole('tabpanel').locator('a.row')).toContainText('Other');
   await page.getByRole('navigation').getByRole('link', { name: 'Add transaction' }).click();
   await button('Category').click();
   await expect(button('Lost')).toBeVisible();

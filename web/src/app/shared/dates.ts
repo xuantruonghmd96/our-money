@@ -24,29 +24,67 @@ export function moveDay(value: string, delta: number) {
   return localDate(day);
 }
 
-type CalendarUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
+export type CalendarUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface DateRange { from: string; to?: string }
 
 // All calendar ranges are half-open. Only the period containing today is truncated.
 export function calendarRange(unit: CalendarUnit, anchor: string, today: string, weekStartsOn = 1): DateRange {
-  let from: string;
-  let end: string;
-  if (unit === 'day' || unit === 'week') {
-    const daysSinceStart = unit === 'week' ? (calendarDay(anchor).getDay() - weekStartsOn + 7) % 7 : 0;
-    from = moveDay(anchor, -daysSinceStart);
-    end = moveDay(from, unit === 'week' ? 7 : 1);
-  } else {
-    const months = unit === 'year' ? 12 : unit === 'quarter' ? 3 : 1;
-    const index = monthIndex(anchor);
-    const start = index - index % months;
-    from = monthKey(start) + '-01';
-    end = monthKey(start + months) + '-01';
-  }
+  const index = periodIndex(unit, anchor, weekStartsOn);
+  const from = periodStart(unit, index, weekStartsOn);
+  const end = periodStart(unit, index + 1, weekStartsOn);
   return { from, to: from <= today && today < end ? moveDay(today, 1) : end };
 }
 
-export function tabRange(period: string, today: string): DateRange {
-  return period === 'future' ? { from: moveDay(today, 1) } : calendarRange('month', period + '-01', today);
+export type Period = { unit: CalendarUnit; anchor?: string } | { unit: 'custom'; from: string; through: string } | { unit: 'all' };
+
+export function isDate(value: string) {
+  return /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value) && localDate(calendarDay(value)) === value;
+}
+
+export function restorePeriod(value: string | null): Period {
+  const [unit, start, end] = (value ?? '').split(':');
+  if (unit === 'all') return { unit };
+  if (unit === 'custom' && isDate(start) && isDate(end) && start <= end && end < '9999-12-31')
+    return { unit, from: start, through: end };
+  if (unit === 'day' || unit === 'week' || unit === 'month' || unit === 'quarter' || unit === 'year')
+    return { unit, anchor: start === 'future' || isDate(start) ? start : undefined };
+  // Retain the prototype's month selection on upgrade.
+  if (unit === 'future' || isDate(unit + '-01'))
+    return { unit: 'month', anchor: unit === 'future' ? unit : unit + '-01' };
+  return { unit: 'month' };
+}
+
+export function isFuture(period: Period, today: string) {
+  return 'anchor' in period && !!period.anchor && (period.anchor === 'future' || period.anchor > today);
+}
+
+export function periodRange(period: Period, today: string, weekStartsOn: number): Partial<DateRange> {
+  if (period.unit === 'all') return {};
+  if (period.unit === 'custom') return { from: period.from, to: moveDay(period.through, 1) };
+  if (isFuture(period, today)) return { from: moveDay(today, 1) };
+  return calendarRange(period.unit, period.anchor ?? today, today, weekStartsOn);
+}
+
+// Use calendar days, independent of the length of a local day at DST changes.
+// 0001-01-01 was a Monday. The first partial week belongs to index zero.
+const firstDay = Date.parse('0001-01-01');
+const dayMs = 86_400_000;
+const weekOffset = (start: number) => (8 - start) % 7;
+
+export function periodIndex(unit: CalendarUnit, date: string, weekStartsOn: number) {
+  if (unit === 'day' || unit === 'week') {
+    const day = (Date.parse(date) - firstDay) / dayMs;
+    return unit === 'day' ? day : Math.floor((day + weekOffset(weekStartsOn)) / 7);
+  }
+  return Math.floor(monthIndex(date) / (unit === 'year' ? 12 : unit === 'quarter' ? 3 : 1));
+}
+
+export function periodStart(unit: CalendarUnit, index: number, weekStartsOn: number) {
+  if (unit === 'day' || unit === 'week') {
+    const day = unit === 'day' ? index : Math.max(0, index * 7 - weekOffset(weekStartsOn));
+    return new Date(firstDay + day * dayMs).toISOString().slice(0, 10);
+  }
+  return monthKey(index * (unit === 'year' ? 12 : unit === 'quarter' ? 3 : 1)) + '-01';
 }
 
 export function localMidnight(day: string): string {

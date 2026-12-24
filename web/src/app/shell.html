@@ -17,9 +17,7 @@
     <a routerLink="/transactions" routerLinkActive ariaCurrentWhenActive="page">
       <app-icon name="list" />{{ t.transactions }}
     </a>
-    <a routerLink="/wallets" routerLinkActive ariaCurrentWhenActive="page">
-      <app-icon name="wallet" />{{ t.wallets }}
-    </a>
+    <button type="button" disabled><app-icon name="budget" />{{ t.budget }}</button>
     @if (wallets?.length) {
       <a class="add" routerLink="/transactions/new" [attr.aria-label]="t.addTransaction">
         <app-icon name="plus" [size]="32" />
@@ -30,8 +28,8 @@
         <app-icon name="plus" [size]="32" />
       </button>
     }
-    <a routerLink="/report" routerLinkActive ariaCurrentWhenActive="page">
-      <app-icon name="pie" />{{ t.report }}
+    <a routerLink="/debt" routerLinkActive ariaCurrentWhenActive="page">
+      <app-icon name="debt" />{{ t.debt }}
     </a>
     <a routerLink="/account" routerLinkActive ariaCurrentWhenActive="page">
       <app-icon name="user" />{{ t.account }}

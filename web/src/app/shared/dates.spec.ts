@@ -1,4 +1,4 @@
-import { calendarRange, localMidnight, monthIndex, monthKey, tabRange } from './dates';
+import { calendarRange, localMidnight, monthIndex, monthKey, periodIndex, periodRange, periodStart, restorePeriod } from './dates';
 
 describe('calendar date filters', () => {
   const today = '2026-12-21';
@@ -12,11 +12,30 @@ describe('calendar date filters', () => {
 
   it('keeps historical periods complete and makes Future open-ended', () => {
     expect(calendarRange('week', '2026-12-18', today)).toEqual({ from: '2026-12-14', to: '2026-12-21' });
-    expect(tabRange('2024-02', today)).toEqual({ from: '2024-02-01', to: '2024-03-01' });
-    expect(tabRange('2026-12', today)).toEqual({ from: '2026-12-01', to: '2026-12-22' });
-    expect(tabRange('future', today)).toEqual({ from: '2026-12-22' });
-    expect(tabRange('future', '2026-12-31')).toEqual({ from: '2027-01-01' });
-    expect(tabRange('future', '2024-02-28')).toEqual({ from: '2024-02-29' });
+    expect(periodRange(restorePeriod('2024-02'), today, 1)).toEqual({ from: '2024-02-01', to: '2024-03-01' });
+    expect(periodRange(restorePeriod('2026-12'), today, 1)).toEqual({ from: '2026-12-01', to: '2026-12-22' });
+    expect(periodRange(restorePeriod('future'), today, 1)).toEqual({ from: '2026-12-22' });
+    expect(periodRange(restorePeriod('future'), '2026-12-31', 1)).toEqual({ from: '2027-01-01' });
+    expect(periodRange(restorePeriod('future'), '2024-02-28', 1)).toEqual({ from: '2024-02-29' });
+  });
+
+  it('maps weekly tabs across New Year for each week start', () => {
+    for (let start = 0; start < 7; start++) {
+      const i = periodIndex('week', '2026-01-01', start);
+      expect(periodStart('week', i, start)).toBe(calendarRange('week', '2026-01-01', today, start).from);
+      expect(periodStart('week', i + 1, start)).toBe(calendarRange('week', '2026-01-08', today, start).from);
+    }
+    expect(calendarRange('week', '2026-01-01', today, 0)).toEqual({ from: '2025-12-28', to: '2026-01-04' });
+  });
+
+  it('keeps custom dates inclusive and all time unbounded, and ignores invalid storage', () => {
+    expect(periodRange(restorePeriod('custom:2024-02-29:2024-02-29'), today, 0))
+      .toEqual({ from: '2024-02-29', to: '2024-03-01' });
+    expect(periodRange({ unit: 'all' }, today, 0)).toEqual({});
+    expect(restorePeriod('custom:2025-02-29:2025-03-01')).toEqual({ unit: 'month' });
+    expect(restorePeriod('custom:2026-03-02:2026-03-01')).toEqual({ unit: 'month' });
+    expect(periodRange(restorePeriod('quarter:2025-11-30'), today, 1))
+      .toEqual({ from: '2025-10-01', to: '2026-01-01' });
   });
 
   it('sends midnight with the calendar date and its local UTC offset', () => {
