@@ -139,9 +139,9 @@ test('separates report activity, all-time balances, settled debts and history ou
   await expect(reportDebt).toContainText('They owe you 0 · You owe 500');
   await reportDebt.click();
   const minh = page.getByRole('link', { name: /Minh/ });
-  await expect(minh).toContainText('+12,000 ₫');
+  await expect(minh.locator('.amount')).toHaveText('12,000 ₫ owes you');
   const someone = page.getByRole('link', { name: /Someone/ });
-  await expect(someone).toContainText('−500 ₫');
+  await expect(someone.locator('.amount')).toHaveText('500 ₫ you owe');
   await expect(net).toContainText('+11,500 ₫');
   await snapshot('debts');
   await someone.click();

@@ -29,7 +29,7 @@
                 <span class="sub">{{ name(ledger.view().categoryById.get(person.lastCategoryId)!) }} · {{ date(person.lastLocalDate) }}</span>
               </span>
               <span class="amount" [class.in]="amount > 0" [class.out]="amount < 0">
-                {{ money(amount, data.currency, true, true) }}
+                {{ money(amount < 0 ? -amount : amount, data.currency, true) }}
                 <span class="sub">{{ group.settled ? t.settled : amount > 0 ? t.owes : t.owe }}</span>
               </span>
             </a>

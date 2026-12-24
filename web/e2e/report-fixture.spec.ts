@@ -108,6 +108,6 @@ test('shared ledger keeps transfers, report activity and all-time balances disti
   await expect(page.locator('.omitted')).toContainText(debts.omittedCurrencies.join(', '));
   for (const person of debts.people) {
     const row = page.getByRole('link', { name: person.participant ?? 'Someone' });
-    await expect(row).toContainText(money(BigInt(person.balanceMinor), baseCurrency, true, true));
+    await expect(row).toContainText(amount(Math.abs(person.balanceMinor)) + ' ₫');
   }
 });
