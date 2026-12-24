@@ -369,6 +369,83 @@ namespace OurMoney.Api.Migrations
                     b.ToTable("refresh_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("OurMoney.Api.Data.SyncPushCheckpoint", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<int>("InputIndex")
+                        .HasColumnType("integer")
+                        .HasColumnName("input_index");
+
+                    b.Property<long?>("AmountMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount_minor");
+
+                    b.Property<DateOnly?>("LocalDate")
+                        .HasColumnType("date")
+                        .HasColumnName("local_date");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("WalletId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wallet_id");
+
+                    b.HasKey("UserId", "Key", "InputIndex");
+
+                    b.ToTable("sync_push_results", (string)null);
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.SyncPushRequest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<byte[]>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<int>("NextUnit")
+                        .HasColumnType("integer")
+                        .HasColumnName("next_unit");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("plan");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("UserId", "Key");
+
+                    b.ToTable("sync_push_requests", (string)null);
+                });
+
             modelBuilder.Entity("OurMoney.Api.Data.Transaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -871,6 +948,24 @@ namespace OurMoney.Api.Migrations
                 });
 
             modelBuilder.Entity("OurMoney.Api.Data.RefreshSession", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.SyncPushCheckpoint", b =>
+                {
+                    b.HasOne("OurMoney.Api.Data.SyncPushRequest", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "Key")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OurMoney.Api.Data.SyncPushRequest", b =>
                 {
                     b.HasOne("OurMoney.Api.Data.User", null)
                         .WithMany()

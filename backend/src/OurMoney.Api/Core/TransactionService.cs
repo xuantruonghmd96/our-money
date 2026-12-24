@@ -15,6 +15,7 @@ public sealed record TransactionImpact(int TransactionCount, Guid[] WalletIds, l
     Guid? FeeWalletId, long? FeeMinor);
 public sealed record ParticipantChoice(Guid Id, string Name);
 public sealed record TransactionWrite(TransactionResponse? Item = null, string? InvalidField = null, bool Conflict = false);
+internal readonly record struct HistoricalTransactionReferences(bool Wallet, bool Event, bool Participant);
 
 public sealed partial class TransactionService(MoneyDbContext db, TimeProvider clock, CategoryService categories, WalletService wallets)
 {
@@ -105,7 +106,7 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         item.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
     }
 
-    private static void SetReportFlag(Transaction item, bool? manual, bool? defaultValue = null)
+    internal static void SetReportFlag(Transaction item, bool? manual, bool? defaultValue = null)
     {
         if (manual is bool include)
         {
@@ -131,24 +132,9 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         if (pair is not null && walletId != existing!.WalletId) return new(InvalidField: "walletId");
         if (pair is not null && categoryId != existing!.CategoryId) return new(InvalidField: "categoryId");
 
-        // An existing entry can keep its wallet and category even after restrictions change.
-        if (existing?.WalletId != walletId && !await db.Wallets.AnyAsync(w => w.Id == walletId && !w.IsArchived, ct))
-            return new();
-        var categoryChanged = existing?.CategoryId != categoryId;
-        bool? defaultFlag = null;
-        if (existing?.WalletId != walletId || categoryChanged)
-        {
-            var category = await categories.GetAsync(categoryId, ct, includeDebt: true);
-            if (category is null || (id is null && category.HiddenFromCreation)
-                || (category.WalletIds is { } allowed && !allowed.Contains(walletId)))
-                return new();
-            if (categoryChanged) defaultFlag = category.Type != "debt";
-        }
-        if (request.EventId is Guid eventId && existing?.EventId != eventId &&
-            !await db.Events.AnyAsync(e => e.Id == eventId, ct))
-            return new();
-        if (request.ParticipantId is Guid participant && existing?.ParticipantId != participant &&
-            !await db.Participants.AnyAsync(p => p.Id == participant, ct))
+        var (allowed, defaultFlag) = await CheckReferencesAsync(existing, walletId, categoryId, request.EventId,
+            request.ParticipantId, automatic: false, ct);
+        if (!allowed)
             return new();
 
         var item = existing ?? Add(walletId, categoryId, request.AmountMinor, request, request.Note);
@@ -171,6 +157,36 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
         var result = await GetAsync(item.Id, ct);
         await tx.CommitAsync(ct);
         return new(result);
+    }
+
+    internal async Task<(bool Allowed, bool? DefaultFlag)> CheckReferencesAsync(Transaction? existing, Guid walletId,
+        Guid categoryId, Guid? eventId, Guid? participantId, bool automatic, CancellationToken ct,
+        HistoricalTransactionReferences history = default)
+    {
+        // An existing entry can keep its references after restrictions change.
+        if (existing?.WalletId != walletId)
+        {
+            var eligible = history.Wallet ? db.Wallets.IgnoreQueryFilters(["Live"]) : db.Wallets.Where(w => !w.IsArchived);
+            if (!await eligible.AnyAsync(w => w.Id == walletId, ct)) return (false, null);
+        }
+        var categoryChanged = existing?.CategoryId != categoryId;
+        bool? defaultFlag = null;
+        if (existing?.WalletId != walletId || categoryChanged)
+        {
+            var category = await categories.GetAsync(categoryId, ct, includeDebt: true);
+            if (category is null || (!automatic && ((existing is null && category.HiddenFromCreation)
+                || (category.WalletIds is { } allowed && !allowed.Contains(walletId)))))
+                return (false, null);
+            if (categoryChanged) defaultFlag = category.Type != "debt";
+        }
+        var events = history.Event ? db.Events.IgnoreQueryFilters(["Live"]) : db.Events;
+        var participants = history.Participant ? db.Participants.IgnoreQueryFilters(["Live"]) : db.Participants;
+        if (eventId is Guid eventKey && existing?.EventId != eventKey && !await events.AnyAsync(e => e.Id == eventKey, ct))
+            return (false, null);
+        if (participantId is Guid participant && existing?.ParticipantId != participant &&
+            !await participants.AnyAsync(p => p.Id == participant, ct))
+            return (false, null);
+        return (true, defaultFlag);
     }
 
     private void SoftDelete(Transaction item)

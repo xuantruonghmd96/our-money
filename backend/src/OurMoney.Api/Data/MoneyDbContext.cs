@@ -18,6 +18,8 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     public DbSet<Event> Events => Set<Event>();
     public DbSet<Participant> Participants => Set<Participant>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    internal DbSet<SyncPushRequest> SyncPushRequests => Set<SyncPushRequest>();
+    internal DbSet<SyncPushCheckpoint> SyncPushResults => Set<SyncPushCheckpoint>();
 
     internal Guid OwnerId => CurrentOwnerId ?? throw new InvalidOperationException("An authenticated account is required.");
 
@@ -31,6 +33,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        ConfigureSyncPush(model);
 
         // Identity can look up any live account. Scope profile queries to the authenticated user's ID.
         var users = ConfigureBaseRow<User>(model, "users");

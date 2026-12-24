@@ -2,6 +2,128 @@
 import { Injectable, inject } from '@angular/core';
 import { Transport } from './transport';
 
+export type SyncChange = SyncWalletChange | SyncCategoryChange | SyncCategorySettingChange | SyncCategoryWalletChange | SyncEventChange | SyncParticipantChange | SyncTransactionChange | SyncPreferencesChange;
+export type SyncChangeBase = {
+  id: string;
+  clientUpdatedAt: string;
+  isDeleted: boolean;
+};
+export type SyncWalletChange = SyncChangeBase & {
+  entity: "wallet";
+  data: SyncWallet;
+};
+export type SyncCategoryChange = SyncChangeBase & {
+  entity: "category";
+  data: SyncCategory;
+};
+export type SyncCategorySettingChange = SyncChangeBase & {
+  entity: "categorySetting";
+  data: SyncCategorySetting;
+};
+export type SyncCategoryWalletChange = SyncChangeBase & {
+  entity: "categoryWallet";
+  data: SyncCategoryWallet;
+};
+export type SyncEventChange = SyncChangeBase & {
+  entity: "event";
+  data: SyncEvent;
+};
+export type SyncParticipantChange = SyncChangeBase & {
+  entity: "participant";
+  data: SyncParticipant;
+};
+export type SyncTransactionChange = SyncChangeBase & {
+  entity: "transaction";
+  data: SyncTransaction;
+};
+export type SyncPreferencesChange = SyncChangeBase & {
+  entity: "preferences";
+  data: SyncPreferences;
+};
+export type SyncRow = SyncChange & {
+  ownerId: string | null;
+  updatedAt: string;
+};
+export type SyncWallet = {
+  name: Name;
+  type: "regular" | "credit";
+  currency: Currency;
+  creditLimitMinor?: bigint | null;
+  icon?: string | null;
+  isArchived: boolean;
+  excludeFromTotal: boolean;
+};
+export type SyncCategory = {
+  type: "income" | "expense" | "debt";
+  name?: string | null;
+  icon?: string | null;
+  parentId?: string | null;
+  appliesToAllWallets: boolean;
+  systemKey?: string | null;
+  debtDirection?: "inflow" | "outflow" | null;
+};
+export type SyncCategorySetting = {
+  categoryId: string;
+  hiddenFromCreation: boolean;
+  restrictSystemWallets: boolean;
+};
+export type SyncCategoryWallet = {
+  categoryId: string;
+  walletId: string;
+};
+export type SyncEvent = {
+  name: Name;
+  icon: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  note?: string | null;
+};
+export type SyncParticipant = {
+  name: Name;
+  avatar?: string | null;
+};
+export type SyncTransaction = {
+  walletId: string;
+  categoryId: string;
+  amountMinor: bigint;
+  occurredAt: string;
+  localDate: string;
+  note?: string | null;
+  includeInReports: boolean;
+  reportFlagOverridden: boolean;
+  eventId?: string | null;
+  participantId?: string | null;
+  transferDestinationId?: string | null;
+  transferFeeId?: string | null;
+  transferRate?: string | null;
+  createdBy?: string;
+  lastEditedBy?: string;
+  origin?: "openingBalance" | "balanceAdjustment" | null;
+};
+export type SyncPreferences = {
+  baseCurrency: Currency;
+  weekStartsOn: number;
+  language: "en" | "vi";
+};
+export type SyncPush = {
+  changes: Array<SyncChange>;
+};
+export type SyncPushResult = {
+  results: Array<SyncResult>;
+};
+export type SyncResult = {
+  index: number;
+  id: string | null;
+  status: "accepted" | "unchanged" | "rejected";
+  reason?: null | "category_in_use" | "category_locked" | "category_unavailable" | "dependency_rejected" | "duplicate_record" | "icon_unavailable" | "immutable_assignment" | "immutable_avatar" | "immutable_category_reference" | "immutable_category_type" | "immutable_wallet_fields" | "invalid_assignment" | "invalid_automatic_entry" | "invalid_category" | "invalid_category_parent" | "invalid_dependency" | "invalid_event" | "invalid_participant" | "invalid_preferences" | "invalid_record" | "invalid_transaction" | "invalid_transfer" | "invalid_wallet" | "invalid_wallet_scope" | "record_conflict" | "reference_unavailable";
+  walletId?: string | null;
+  localDate?: string | null;
+  amountMinor?: bigint | null;
+};
+export type SyncSnapshot = {
+  cursor: string | null;
+  rows: Array<SyncRow>;
+};
 export type Currency = string;
 export type CategoryType = "income" | "expense";
 export type Name = string;
@@ -456,5 +578,13 @@ export class ApiClient {
 
   updateReportSettings(body: ReportSettings) {
     return this.transport.request<ReportSettings>('PUT', `/api/v1/reports/settings`, { body });
+  }
+
+  pushSync(headers: { "X-App-Version": number; "Idempotency-Key": string }, body: SyncPush) {
+    return this.transport.request<SyncPushResult>('POST', `/api/v1/sync/push`, { headers, body });
+  }
+
+  pullSync(headers: { "X-App-Version": number }, query: { cursor?: string }) {
+    return this.transport.request<SyncSnapshot>('GET', `/api/v1/sync/pull`, { headers, query });
   }
 }
