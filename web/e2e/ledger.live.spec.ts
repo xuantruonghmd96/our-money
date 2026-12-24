@@ -78,9 +78,9 @@ test('saves a transaction and displays the shared ledger totals after reload', a
   await expect(entryRow).toBeVisible();
   await expect(page.locator('.balance')).toHaveText(amount(expected.balancesMinor.VND) + ' ₫');
   await page.getByRole('link', { name: /View report/ }).click();
-  const summary = page.locator('app-summary');
-  await expect(summary.locator('.in')).toHaveText(amount(expected.report.inflowMinor));
-  await expect(summary.locator('.out')).toHaveText(amount(expected.report.outflowMinor));
-  await expect(summary.locator('.net b')).toContainText(amount(expected.report.netMinor));
-  await expect(summary).toContainText('Excluded currencies ' + expected.report.omittedCurrencies.join(', '));
+  const signed = (minor: number) => money(BigInt(minor), baseCurrency, false, true);
+  await expect(page.locator('.report-balances dd')).toHaveText([
+    signed(expected.report.openingBalanceMinor), signed(expected.report.endingBalanceMinor), signed(expected.report.netIncomeMinor),
+  ]);
+  await expect(page.locator('.report-notice')).toContainText('Excluded currencies ' + expected.report.omittedCurrencies.join(', '));
 });

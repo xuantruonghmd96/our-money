@@ -2,7 +2,7 @@
 <main class="period-page">
   <h1 class="sr">{{ t.transactions }}</h1>
   <header class="card">
-    <app-period-header [(filter)]="filter" (pickPeriod)="tabs.open()" />
+    <app-period-header [(filter)]="filter" (pickPeriod)="tabs.open($event)" />
     <app-period-tabs #tabs />
   </header>
   <div id="period-panel" role="tabpanel" [appPeriodSwipe]="tabs"
@@ -11,8 +11,8 @@
       <p class="empty muted" role="status">{{ t.loading }}</p>
     }
     <div class="period-content" [inert]="ledger.loadingPeriod()">
-      @if (view.report; as report) {
-        <a routerLink="/report" class="report card"><app-summary [report]="report" [link]="true" [showCurrency]="view.currency !== report.currency" /></a>
+      @if (summary(); as report) {
+        <a routerLink="/report" class="report card"><app-summary [report]="report" [showCurrency]="view.currency !== report.currency" /></a>
       }
       @if (!view.wallets.length) {
         <section class="empty">

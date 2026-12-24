@@ -216,7 +216,7 @@ public class PeriodQuery : IValidatableObject
 
 public sealed class ReportQuery : PeriodQuery
 {
-    [FromQuery(Name = "period"), RegularExpression("day|week|month|quarter|year|custom|all")]
+    [FromQuery(Name = "period"), RegularExpression("day|week|month|quarter|year|custom|all|future")]
     public string? Period { get; init; }
 
     [FromQuery(Name = "anchor")]
@@ -246,11 +246,12 @@ public sealed class ReportQuery : PeriodQuery
             if (From is not null) yield return new ValidationResult("Only custom ranges accept a start.", ["from"]);
             if (To is not null) yield return new ValidationResult("Only custom ranges accept an end.", ["to"]);
         }
-        if (Period is null or "all" or "custom")
-        {
-            if (Anchor is not null) yield return new ValidationResult("Select a calendar period for an anchor.", ["anchor"]);
-            if (AsOf is not null) yield return new ValidationResult("Select a calendar period for asOf.", ["asOf"]);
-        }
+        if (Anchor is not null && Period is null or "all" or "custom" or "future")
+            yield return new ValidationResult("Select a calendar period for an anchor.", ["anchor"]);
+        if (AsOf is not null && Period is null or "all" or "custom")
+            yield return new ValidationResult("Select a calendar period or Future for asOf.", ["asOf"]);
+        if (Period == "future" && AsOf == DateOnly.MaxValue)
+            yield return new ValidationResult("Select a date before the last supported day.", ["asOf"]);
     }
 
     public PeriodQuery ResolvePeriod(DayOfWeek weekStartsOn, DateOnly today)
@@ -258,6 +259,8 @@ public sealed class ReportQuery : PeriodQuery
         if (Period is null or "custom" or "all") return this;
 
         today = AsOf ?? today;
+        if (Period == "future")
+            return new PeriodQuery { WalletId = WalletId, From = today.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) };
         var anchor = Anchor ?? today;
         var first = anchor;
         var last = anchor;

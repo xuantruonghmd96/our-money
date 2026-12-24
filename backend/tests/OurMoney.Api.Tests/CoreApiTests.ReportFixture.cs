@@ -16,6 +16,7 @@ public partial class CoreApiTests
     private sealed record ActivityExpectations(Dictionary<string, long> BalancesMinor,
         Dictionary<string, long> ProjectedBalancesMinor, ExpectedReport Report, ExpectedDebts Debts);
     private sealed record ExpectedReport(string From, string To, long InflowMinor, long OutflowMinor, long NetMinor,
+        long OpeningBalanceMinor, long EndingBalanceMinor, long NetIncomeMinor,
         Dictionary<string, long> Categories, ExpectedDebtTotals Debt, string[] OmittedCurrencies);
     private sealed record ExpectedDebtTotals(long TheyOweYouMinor, long YouOweMinor, long NetMinor);
     private sealed record ExpectedDebts(ExpectedPerson[] People, ExpectedDebtTotals Totals, string[] OmittedCurrencies);
@@ -78,11 +79,28 @@ public partial class CoreApiTests
         Assert.Equal(expected.InflowMinor, report.InflowMinor);
         Assert.Equal(expected.OutflowMinor, report.OutflowMinor);
         Assert.Equal(expected.NetMinor, report.NetMinor);
+        Assert.Equal(expected.OpeningBalanceMinor, report.OpeningBalanceMinor);
+        Assert.Equal(expected.EndingBalanceMinor, report.EndingBalanceMinor);
+        Assert.Equal(expected.NetIncomeMinor, report.NetIncomeMinor);
         Assert.Equal(expected.OmittedCurrencies, report.OmittedCurrencies);
         Assert.Equal(expected.Categories.Count, report.Categories.Count);
         foreach (var (key, amount) in expected.Categories)
             Assert.Contains(new CategoryTotal(categories[key], key.Split('.')[0], amount), report.Categories);
         AssertDebtTotals(expected.Debt, report.Debt);
+        var future = await client.GetFromJsonAsync<ReportResponse>($"{Reports}?period=future&asOf={fixture.AsOf}");
+        Assert.Equal(61000, future!.OpeningBalanceMinor);
+        Assert.Equal(61600, future.EndingBalanceMinor);
+        Assert.Equal(600, future.NetIncomeMinor);
+        Assert.Equal(["USD"], future.OmittedCurrencies);
+        var all = await client.GetFromJsonAsync<ReportResponse>(AllTime);
+        Assert.Equal(0, all!.OpeningBalanceMinor);
+        Assert.Equal(61600, all.EndingBalanceMinor);
+        Assert.Equal(61600, all.NetIncomeMinor);
+        var quietDay = await client.GetFromJsonAsync<ReportResponse>($"{Reports}?period=day&asOf=2026-01-09");
+        Assert.Equal(88700, quietDay!.OpeningBalanceMinor);
+        Assert.Equal(88700, quietDay.EndingBalanceMinor);
+        Assert.Equal(0, quietDay.NetIncomeMinor);
+        Assert.Empty(quietDay.Categories);
 
         var debts = await client.GetFromJsonAsync<DebtBalances>(Debts);
         var allTime = fixture.Expected.Debts;

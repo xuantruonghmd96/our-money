@@ -1,4 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#D4DFEF"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: office-worker | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#433b6b" d="m15.996 15.996l-4.08.286A11 11 0 0 0 5 26.5V30h22v-3.5c0-4.614-2.849-8.57-6.881-10.201z"/>
@@ -17,5 +27,6 @@
 <path fill="#ed9200" d="m15.654 10.29l-.496 1.738c-.103.356.14.722.487.722h.73c.345 0 .589-.366.486-.722l-.496-1.738c-.103-.387-.599-.387-.71 0"/>
 <path fill="#990839" d="M16 13.706c-.55 0-1.07-.14-1.508-.385c-.153-.085-.306.096-.214.246c.367.587.999.982 1.722.982c.724 0 1.356-.395 1.723-.982c.092-.15-.071-.32-.214-.246a3.1 3.1 0 0 1-1.509.385"/>
 <path fill="#d37034" d="M12.345 8.427a.274.274 0 0 0 .33-.01a2.23 2.23 0 0 1 1.5-.354a.267.267 0 0 0 .3-.24a.274.274 0 0 0-.24-.3a2.7 2.7 0 0 0-1.9.465a.274.274 0 0 0 .01.439m7.001-.005a.275.275 0 0 0 .327.005a.273.273 0 0 0 .01-.438a2.73 2.73 0 0 0-1.9-.466a.274.274 0 0 0 .063.544a2.22 2.22 0 0 1 1.5.355"/>
+</g>
 </g>
 </svg>

@@ -1,7 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-5 -5 42 42">
+<defs>
+<filter id="outline" x="-15%" y="-15%" width="130%" height="130%">
+<feMorphology in="SourceAlpha" operator="dilate" radius="1.2" result="edge"/>
+<feFlood flood-color="#30394F"/>
+<feComposite in2="edge" operator="in"/>
+<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<circle cx="16" cy="16" r="21" fill="#FFD099"/>
+<g filter="url(#outline)">
 <!-- Fluent Emoji Flat: baggage-claim | Microsoft Corporation | MIT -->
 <g fill="none">
 <path fill="#00a6ed" d="M2 6a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/>
 <path fill="#fff" d="M13.261 9a2.75 2.75 0 1 1 5.478 0h2.011a.25.25 0 0 1 .25.25v11.5a.25.25 0 0 1-.25.25h-9.5a.25.25 0 0 1-.25-.25V9.25a.25.25 0 0 1 .25-.25zm1.007 0h3.464q.018-.123.018-.25a1.75 1.75 0 1 0-3.482.25M8 9a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1.75a.25.25 0 0 0 .25-.25V9.25A.25.25 0 0 0 9.75 9zm14 11.75c0 .138.112.25.25.25H24a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1h-1.75a.25.25 0 0 0-.25.25zm4 2.75a.5.5 0 0 0-.5-.5h-19a.5.5 0 0 0 0 1H9a1 1 0 1 0 2 0h2a1 1 0 0 0 2 0h2a1 1 0 0 0 2 0h2a1 1 0 0 0 2 0h2.5a.5.5 0 0 0 .5-.5"/>
+</g>
 </g>
 </svg>

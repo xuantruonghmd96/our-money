@@ -28,15 +28,17 @@
   --accent:#7FE0A8; --on-accent:#0B1F15; --inflow:#A8D1FF; --outflow:#FFB4AC; --warning:#FFB347;
   --nav:rgba(12,14,20,.42); --nav-add-shadow:rgba(0,0,0,.45); --nav-blur:blur(14px);
 }
-/* Report colors and the matching pastel backgrounds for illustrated avatars. */
+/* Pastel backgrounds and outline exported into the standalone SVG avatars. */
 :root {
-  --avatar-orange:#FFEBD5; --avatar-teal:#D4F5E9; --avatar-blue:#DEEDFF;
-  --avatar-purple:#EEE4FF; --avatar-red:#FFE1E7; --avatar-gray:#E8EBF4;
-  --avatar-outline:#48536B;
+  --avatar-coral:#FFBDB3; --avatar-apricot:#FFD099; --avatar-yellow:#FFE28A;
+  --avatar-lime:#D9EF9C; --avatar-mint:#A5EBD0; --avatar-aqua:#9CE8EC;
+  --avatar-sky:#B2D5FF; --avatar-lilac:#D9C7FF; --avatar-pink:#F8C1E2;
+  --avatar-slate:#D4DFEF; --avatar-outline:#30394F;
 }
 :root{--logo-surface:#FFFFFF;--cat-orange:#C2680A;--cat-teal:#0F7A78;--cat-blue:#2F6FD0;--cat-purple:#6B4FC8;--cat-red:#C0392B;--cat-gray:#6B6F76}
 /* Participant initials use white text on these backgrounds in every theme. */
 :root {
+  --participant-logo-background:#D4F5E9;
   --participant-blue:var(--cat-blue);
   --participant-purple:var(--cat-purple);
   --participant-teal:var(--cat-teal);

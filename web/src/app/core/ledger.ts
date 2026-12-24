@@ -53,25 +53,9 @@ export class Ledger {
       if (period.unit === 'all' || period.unit === 'custom') {
         return forkJoin({ transactions, report: this.api.getReport({ period: period.unit, ...bounds, walletId }) });
       }
-      if (range.to) {
-        const report = this.api.getReport({ period: period.unit, anchor: period.anchor ?? asOf, asOf, walletId });
-        return forkJoin({ transactions, report });
-      }
-
-      // Future has no upper bound. The open-ended report endpoint uses the
-      // wallet currency when filtered, so omit foreign entries until FX arrives.
-      if (wallet && wallet.currency !== settings.baseCurrency) {
-        return transactions.pipe(map(entries => ({
-          transactions: entries,
-          report: {
-            from: bounds.from!, to: null, currency: settings.baseCurrency,
-            inflowMinor: 0n, outflowMinor: 0n, netMinor: 0n, categories: [],
-            debt: { theyOweYouMinor: 0n, youOweMinor: 0n, netMinor: 0n },
-            omittedCurrencies: entries.some(t => t.includeInReports) ? [wallet.currency] : [],
-          },
-        })));
-      }
-      const report = this.api.getReport({ ...bounds, walletId, currency: walletId ? undefined : settings.baseCurrency });
+      const report = this.api.getReport(isFuture(period, asOf)
+        ? { period: 'future', asOf, walletId }
+        : { period: period.unit, anchor: period.anchor ?? asOf, asOf, walletId });
       return forkJoin({ transactions, report });
     };
     return results().pipe(map(data => ({ ...data, range, period })));

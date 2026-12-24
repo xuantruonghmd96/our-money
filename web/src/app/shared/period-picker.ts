@@ -35,6 +35,7 @@ import { Sheet } from './sheet';
     </app-sheet>
   `,
   styles: `
+    .options { margin: var(--picker-top, 60px) var(--picker-end, 52px) auto auto; }
     button[aria-checked=true] { font-weight: 600; }
     app-icon { color: var(--accent); }
   `,
@@ -49,8 +50,12 @@ export class PeriodPicker {
   private readonly from = viewChild.required<ElementRef<HTMLInputElement>>('from');
   private readonly through = viewChild.required<ElementRef<HTMLInputElement>>('through');
 
-  open() {
+  open(trigger: HTMLButtonElement) {
     const menu = this.menu().nativeElement;
+    const { bottom, right } = trigger.getBoundingClientRect();
+    menu.style.setProperty('--picker-top', (bottom + 4) + 'px');
+    menu.style.setProperty('--picker-end', (document.documentElement.clientWidth - right) + 'px');
+    trigger.focus({ preventScroll: true });
     menu.showModal();
     menu.querySelector<HTMLButtonElement>('button[aria-checked=true]')?.focus();
   }

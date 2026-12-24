@@ -1,6 +1,6 @@
 # Transactions and Report screen proposal
 
-Implementation requires approval of the mockups and the calculation rules below.
+The mockups and calculation rules below are approved.
 
 ## Mockups
 
@@ -33,7 +33,7 @@ In the Report mockup, open **Food & drink**, then **Groceries** to review both l
 
 [Period picker](../design/screens/PeriodSheet.html) · [More options](../design/screens/TransactionsMenu.html)
 
-## Implementation after approval
+## Implementation
 
 1. **Contract and API.** In `shared/openapi/our-money.yaml`, extend `GET /api/v1/reports` with opening and ending balances and the signed period change as exact minor-unit amounts. Keep the existing income and expense totals for the chart. Add a named Future period so the report uses the account base currency for all selections. Regenerate the Angular client. In `backend/src/OurMoney.Api/Core/ReportService.cs` and `Requests.cs`, reuse the existing local-date bounds, owner and soft-delete filters, and wallet direction rules. Calculate opening balance from dates before the start, within-period activity from the inclusive start to the exclusive end, and ending balance from both. Use a consistent read for related totals. All time opens at zero. Future opens at the balance through today and ends at the projected balance. Before FX is available, report omitted currencies when they affect the opening balance or selected period, including excluded-only activity.
 2. **Web.** Update `web/src/app/core/ledger.ts`, split the dashboard and report uses of `shared/summary.ts`, and update `features/transactions/dashboard.html`, `features/reports/report.{html,ts}` and `shared/english.ts`, including the editor’s report-flag help. Reuse the selected-period transaction list for the Transactions totals and the Debt and Other disclosures. Apply the report’s currency and wallet selection. Group by stable participant or category ID and reuse the existing names and labels. Replace the Report Debt link with a disclosure that opens in place. Reset disclosures when the wallet or period changes. Apply the shared fixtures to the Android report when that screen is built in M2.

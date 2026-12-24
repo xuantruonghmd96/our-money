@@ -1,14 +1,14 @@
-.toolbar { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 0; min-height: 56px; }
-/* Balance the two tools until the wallet selector needs more room. */
-.toolbar:has(.pill)::before { content: ''; flex: 0 1 88px; }
-.back { position: absolute; left: 8px; }
-.toolbar:has(.back)::before { min-width: 44px; }
-.toolbar:has(.back) .pill { max-width: calc(100% - 132px); }
-.toolbar input { height: 44px; margin-left: 8px; }
-.tools { display: flex; flex: 0 0 88px; justify-content: end; }
-.pill { display: inline-flex; flex: none; gap: 8px; align-items: center; min-height: 40px; padding: 4px 14px; max-width: calc(100% - 96px);
+.toolbar { display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, max-content) minmax(88px, 1fr);
+  align-items: center; padding: 12px 8px 0; min-height: 56px; }
+.toolbar.transactions { grid-template-columns: minmax(52px, 1fr) minmax(0, max-content) minmax(88px, 1fr); }
+.toolbar.searching { grid-template-columns: minmax(0, 1fr) 44px; column-gap: 8px; padding-inline-start: 16px; }
+.search { justify-self: end; margin-inline-end: 8px; }
+.toolbar input { height: 44px; }
+.tools { display: flex; justify-self: end; }
+.pill { display: inline-flex; min-width: 0; gap: 8px; align-items: center; min-height: 40px; padding: 4px 14px;
   border-radius: 20px; background: var(--pill); font-size: .9375rem; font-weight: 600; line-height: 1.2; }
-.pill span { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.pill span { min-width: 0; overflow-wrap: anywhere; }
+.pill :is(app-icon, app-catalog-icon) { flex: none; }
 .hero { text-align: center; padding: 6px 20px 10px; }
 .hero .balance { text-align: center; margin-top: 2px; }
 .hero .link { font-size: 13px; }

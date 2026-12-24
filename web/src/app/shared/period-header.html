@@ -1,11 +1,15 @@
 @let view = ledger.view();
-<div class="toolbar">
-  @if (search()) {
+<div class="toolbar" [class.searching]="!report() && search()" [class.transactions]="!report()">
+  @if (!report() && search()) {
     <input #query type="search" class="control" [attr.aria-label]="t.search" [placeholder]="t.search"
       (input)="filter.set(query.value)" (keydown.escape)="clearSearch()" />
     <button class="icon" (click)="clearSearch()" [attr.aria-label]="t.clear"><app-icon name="close" /></button>
   } @else {
-    @if (report()) { <a class="icon back" routerLink="/transactions" [attr.aria-label]="t.back"><app-icon name="back" /></a> }
+    @if (report()) {
+      <a class="icon back" routerLink="/transactions" [attr.aria-label]="t.back"><app-icon name="back" /></a>
+    } @else {
+      <button class="icon search" (click)="search.set(true)" [attr.aria-label]="t.search"><app-icon name="search" /></button>
+    }
     <button class="pill" routerLink="/wallets" [queryParams]="{ from: report() ? 'report' : 'transactions' }" [attr.aria-label]="t.changeWallet">
       @if (view.wallet; as wallet) {
         <app-catalog-icon [icon]="wallet.displayIcon" [small]="true" />
@@ -15,8 +19,9 @@
       <span>{{ view.wallet?.name ?? t.allWallets }}</span><app-icon name="down" [size]="16" />
     </button>
     <div class="tools">
-      <button class="icon" (click)="startSearch()" [attr.aria-label]="t.search"><app-icon name="search" /></button>
-      <button class="icon" [attr.aria-label]="t.more" (click)="options.showModal()"><app-icon name="more" /></button>
+      <button #periodButton class="icon" (click)="pickPeriod.emit(periodButton)" [attr.aria-label]="t.selectPeriod"
+        aria-haspopup="dialog"><app-icon name="calendar" /></button>
+      <button class="icon" [attr.aria-label]="t.more" aria-haspopup="dialog" (click)="options.showModal()"><app-icon name="more" /></button>
     </div>
   }
 </div>
@@ -29,7 +34,6 @@
 </div>
 <dialog #options class="options" [attr.aria-label]="t.more" (pointerdown)="$event.target === options && options.close()">
   <div>
-    <button (click)="options.close(); pickPeriod.emit()"><app-icon name="calendar" />{{ t.selectPeriod }}</button>
     @for (item of ['adjust-balance', 'transfer']; track item) {
       @let transfer = item === 'transfer';
       @if (view.wallet) {

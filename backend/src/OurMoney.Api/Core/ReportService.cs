@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Data;
 
@@ -9,9 +10,10 @@ public sealed record CategoryTotal(Guid CategoryId, string Type, decimal AmountM
 
 public sealed record ReportResponse(DateTimeOffset? From, DateTimeOffset? To, string Currency,
     decimal InflowMinor, decimal OutflowMinor, IReadOnlyList<CategoryTotal> Categories,
-    DebtTotals Debt, IReadOnlyList<string> OmittedCurrencies)
+    DebtTotals Debt, IReadOnlyList<string> OmittedCurrencies, decimal OpeningBalanceMinor, decimal EndingBalanceMinor)
 {
     public decimal NetMinor => InflowMinor - OutflowMinor;
+    public decimal NetIncomeMinor => EndingBalanceMinor - OpeningBalanceMinor;
 }
 
 public sealed record DebtTotals(decimal TheyOweYouMinor, decimal YouOweMinor)
@@ -59,6 +61,7 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
 
     public async Task<ReportResponse?> GetAsync(ReportQuery query, CancellationToken ct)
     {
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var settings = await GetSettingsAsync(ct);
         if (settings is null) return null;
 
@@ -71,18 +74,31 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
         }
 
         var range = query.ResolvePeriod((DayOfWeek)settings.WeekStartsOn, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-        var entries = db.Transactions.InPeriod(range).Where(t => t.IncludeInReports);
-        var groups = await AggregateAsync(entries, details: false, ct);
-        var included = groups.Where(g => g.Currency == currency);
-        var categories = included.Where(g => g.Type != "debt")
+        var groups = await AggregateAsync(db.Transactions.InPeriod(range), details: false, ct);
+        var opening = range.From is not { } start ? [] : await db.Transactions
+            .InPeriod(new PeriodQuery { To = start, WalletId = range.WalletId })
+            .GroupBy(t => t.Wallet.Currency)
+            .Select(g => new
+            {
+                Currency = g.Key,
+                Amount = g.Sum(t => t.Category.Type == "income" || t.Category.DebtDirection == "inflow"
+                    ? (decimal)t.AmountMinor : -(decimal)t.AmountMinor)
+            }).ToListAsync(ct);
+        await snapshot.CommitAsync(ct);
+
+        var inCurrency = groups.Where(g => g.Currency == currency).ToList();
+        var categories = inCurrency.Where(g => g.Type != "debt" && g.Included)
             .OrderByDescending(g => g.Amount).ThenBy(g => g.CategoryId)
             .Select(g => new CategoryTotal(g.CategoryId!.Value, g.Type, g.Amount)).ToList();
-        var debt = DebtTotals.FromBalances(included.Where(g => g.Type == "debt").Select(g => g.Amount));
+        var debt = DebtTotals.FromBalances(inCurrency.Where(g => g.Type == "debt").Select(g => g.Amount));
+        var openingBalance = opening.Where(g => g.Currency == currency).Sum(g => g.Amount);
+        var movement = inCurrency.Sum(g => g.Type == "income" ? g.Amount : -g.Amount);
 
         return new(range.From, range.To, currency,
             categories.Where(c => c.Type == "income").Sum(c => c.AmountMinor),
             categories.Where(c => c.Type == "expense").Sum(c => c.AmountMinor),
-            categories, debt, OmittedCurrencies(groups, currency));
+            categories, debt, OmittedCurrencies(groups.Select(g => g.Currency).Concat(opening.Select(g => g.Currency)), currency),
+            openingBalance, openingBalance + movement);
     }
 
     public async Task<DebtBalances?> GetDebtsAsync(CancellationToken ct)
@@ -97,14 +113,14 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
             .Select(g => new DebtBalance(g.ParticipantId, g.Name, g.Avatar, g.Amount, g.LastLocalDate, g.LastCategoryId))
             .ToList();
         return new(settings.BaseCurrency, DebtTotals.FromBalances(people.Select(p => p.BalanceMinor)),
-            people, OmittedCurrencies(groups, settings.BaseCurrency));
+            people, OmittedCurrencies(groups.Select(g => g.Currency), settings.BaseCurrency));
     }
 
-    private sealed record EntryGroup(string Currency, string Type, Guid? CategoryId, Guid? ParticipantId,
+    private sealed record EntryGroup(string Currency, string Type, bool Included, Guid? CategoryId, Guid? ParticipantId,
         string? Name, string? Avatar, decimal Amount, DateOnly LastLocalDate, Guid LastCategoryId);
 
-    private static string[] OmittedCurrencies(IEnumerable<EntryGroup> groups, string currency) =>
-        groups.Select(g => g.Currency).Where(c => c != currency).Distinct().Order(StringComparer.Ordinal).ToArray();
+    private static string[] OmittedCurrencies(IEnumerable<string> currencies, string currency) =>
+        currencies.Where(c => c != currency).Distinct().Order(StringComparer.Ordinal).ToArray();
 
     private Task<List<EntryGroup>> AggregateAsync(IQueryable<Transaction> entries, bool details, CancellationToken ct)
     {
@@ -118,12 +134,13 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
             {
                 t.Wallet.Currency,
                 t.Category.Type,
+                Included = t.Category.Type == "debt" || t.IncludeInReports,
                 CategoryId = t.Category.Type == "debt" ? (Guid?)null : t.CategoryId,
                 ParticipantId = (Guid?)p.Id,
                 Name = details ? p.Name : null,
                 Avatar = details ? p.Avatar : null
             } into g
-            select new EntryGroup(g.Key.Currency, g.Key.Type, g.Key.CategoryId, g.Key.ParticipantId,
+            select new EntryGroup(g.Key.Currency, g.Key.Type, g.Key.Included, g.Key.CategoryId, g.Key.ParticipantId,
                 g.Key.Name, g.Key.Avatar,
                 // Debt has the opposite sign from its effect on the wallet. Widen before summing.
                 g.Sum(t => t.Category.DebtDirection == "inflow" ? -(decimal)t.AmountMinor : (decimal)t.AmountMinor),
