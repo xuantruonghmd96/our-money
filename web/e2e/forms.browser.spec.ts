@@ -2,6 +2,31 @@ import { cash, event, expect, expense, openApp, other, test } from './mock-api';
 
 const bank = { ...cash, id: 'bank', name: 'Bank', currency: 'USD' };
 
+test('switching a new transaction to Debt selects Lend for an eligible wallet', async ({ page, api }) => {
+  const lend = { ...other, id: 'debt.lend', systemKey: 'debt.lend', type: 'debt', walletIds: [cash.id] };
+  const borrow = { ...other, id: 'debt.borrow', systemKey: 'debt.borrow', type: 'debt' };
+  api.respond('GET /wallets', [cash, bank]);
+  api.respond('GET /categories', [other, lend, borrow]);
+
+  await openApp(page, '/transactions/new');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const category = button('Category');
+  await button('Debt').click();
+  await expect(category).toHaveText('Lend');
+  await expect(page.getByRole('checkbox', { name: 'Exclude from reports' })).toBeChecked();
+
+  await category.click();
+  await button('Borrow').click();
+  await button('Debt').click();
+  await expect(category).toHaveText('Borrow');
+
+  await button('Expense').click();
+  await button('Wallet').click();
+  await button('Bank · USD').click();
+  await button('Debt').click();
+  await expect(category).toHaveText('Select category');
+});
+
 for (const { action, otherAction, balanceMinor } of [
   { action: 'Repay', otherAction: 'Borrow', balanceMinor: -123456 },
   { action: 'Collect', otherAction: 'Lend', balanceMinor: 123456 },

@@ -147,7 +147,10 @@ export class Editor {
     if (this.direction() !== type) {
       this.direction.set(type);
       this.defaultFlag(type);
-      this.selected.set(undefined);
+      const category = this.manual && !this.original && type === 'debt'
+        ? this.choices().find(c => c.systemKey === 'debt.lend')
+        : undefined;
+      this.selected.set(category);
     }
   }
 
