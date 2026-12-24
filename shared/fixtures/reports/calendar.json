@@ -1,0 +1,14 @@
+[
+  { "period": "day",     "anchor": "2024-02-29", "asOf": "2024-03-01", "weekStartsOn": 1, "from": "2024-02-29", "to": "2024-03-01" },
+  { "period": "week",    "anchor": "2025-01-01", "asOf": "2025-01-07", "weekStartsOn": 1, "from": "2024-12-30", "to": "2025-01-06" },
+  { "period": "week",    "anchor": "2025-01-01", "asOf": "2025-01-07", "weekStartsOn": 0, "from": "2024-12-29", "to": "2025-01-05" },
+  { "period": "week",    "anchor": "2025-01-01", "asOf": "2025-01-02", "weekStartsOn": 3, "from": "2025-01-01", "to": "2025-01-03" },
+  { "period": "month",   "anchor": "2024-02-29", "asOf": "2024-03-01", "weekStartsOn": 1, "from": "2024-02-01", "to": "2024-03-01" },
+  { "period": "quarter", "anchor": "2025-12-01", "asOf": "2026-01-01", "weekStartsOn": 1, "from": "2025-10-01", "to": "2026-01-01" },
+  { "period": "year",    "anchor": "2025-11-30", "asOf": "2026-01-01", "weekStartsOn": 1, "from": "2025-01-01", "to": "2026-01-01" },
+  { "period": "week",    "anchor": "2026-12-20", "asOf": "2026-12-16", "weekStartsOn": 1, "from": "2026-12-14", "to": "2026-12-17" },
+  { "period": "month",   "anchor": "2026-12-01", "asOf": "2026-12-16", "weekStartsOn": 1, "from": "2026-12-01", "to": "2026-12-17" },
+  { "period": "quarter", "anchor": "2026-11-30", "asOf": "2026-12-16", "weekStartsOn": 1, "from": "2026-10-01", "to": "2026-12-17" },
+  { "period": "year",    "anchor": "2026-01-01", "asOf": "2026-12-16", "weekStartsOn": 1, "from": "2026-01-01", "to": "2026-12-17" },
+  { "period": "quarter", "anchor": "2027-04-01", "asOf": "2026-12-16", "weekStartsOn": 1, "from": "2027-04-01", "to": "2027-07-01" }
+]

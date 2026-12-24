@@ -1,7 +1,13 @@
-import { calendarRange, localMidnight, monthIndex, monthKey, periodIndex, periodRange, periodStart, restorePeriod } from './dates';
+import { calendarRange, type CalendarUnit, localMidnight, monthIndex, monthKey, periodIndex, periodRange, periodStart, restorePeriod } from './dates';
+import calendar from '../../../../shared/fixtures/reports/calendar.json';
 
 describe('calendar date filters', () => {
   const today = '2026-12-21';
+
+  it.each(calendar)('resolves $period at $anchor as of $asOf (week start $weekStartsOn)', row => {
+    expect(calendarRange(row.period as CalendarUnit, row.anchor, row.asOf, row.weekStartsOn))
+      .toEqual({ from: row.from, to: row.to });
+  });
 
   it.each([
     ['day', '2026-12-21'], ['week', '2026-12-21'], ['month', '2026-12-01'],

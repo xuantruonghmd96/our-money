@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using OurMoney.Api.Core;
 using Xunit;
 
@@ -32,6 +33,51 @@ public class CoreRequestTests
     }
 
     [Fact]
+    public void TransfersRequireDistinctWalletsAndPositiveOptionalAmounts()
+    {
+        var from = Guid.CreateVersion7();
+        var to = Guid.CreateVersion7();
+        bool Valid(Guid destination, long? received = null, long? fee = null) => IsValid(new TransferRequest
+        {
+            FromWalletId = from,
+            ToWalletId = destination,
+            AmountMinor = 25000,
+            ReceivedAmountMinor = received,
+            FeeMinor = fee,
+            OccurredAt = DateTime.UnixEpoch,
+            LocalDate = new DateOnly(1970, 1, 1)
+        });
+
+        Assert.True(Valid(to));
+        Assert.True(Valid(to, received: 100, fee: 1));
+        Assert.False(Valid(from));
+        Assert.False(Valid(Guid.Empty));
+        Assert.False(Valid(to, received: 0));
+        Assert.False(Valid(to, fee: 0));
+        Assert.False(Valid(to, fee: -1));
+    }
+
+    [Theory]
+    [InlineData(null, 1L, false)]
+    [InlineData(false, 1L, false)]
+    [InlineData(true, 0L, false)]
+    [InlineData(true, 1L, true)]
+    [InlineData(false, null, true)]
+    public void ChangingTheOtherAmountRequiresAnExplicitPairEdit(bool? both, long? pairedAmount, bool valid)
+    {
+        Assert.Equal(valid, IsValid(new TransactionRequest
+        {
+            WalletId = Guid.CreateVersion7(),
+            CategoryId = Guid.CreateVersion7(),
+            AmountMinor = 100,
+            PairedAmountMinor = pairedAmount,
+            ApplyToPair = both,
+            OccurredAt = DateTime.UnixEpoch,
+            LocalDate = new DateOnly(1970, 1, 1)
+        }));
+    }
+
+    [Fact]
     public void PeriodsAllowOpenBoundsAndCompareLocalDates()
     {
         var start = new DateTimeOffset(2024, 2, 29, 0, 0, 0, TimeSpan.FromHours(7));
@@ -54,23 +100,23 @@ public class CoreRequestTests
         Assert.False(IsValid(new ReportQuery()));
     }
 
-    [Theory]
-    [InlineData("day", "2024-02-29", "2024-02-29", "2024-03-01")]
-    [InlineData("week", "2025-01-01", "2024-12-30", "2025-01-06")]
-    [InlineData("month", "2024-02-29", "2024-02-01", "2024-03-01")]
-    [InlineData("quarter", "2025-12-01", "2025-10-01", "2026-01-01")]
-    [InlineData("year", "2025-11-30", "2025-01-01", "2026-01-01")]
-    [InlineData("week", "2026-12-20", "2026-12-14", "2026-12-17")]
-    [InlineData("month", "2026-12-01", "2026-12-01", "2026-12-17")]
-    [InlineData("quarter", "2026-11-30", "2026-10-01", "2026-12-17")]
-    [InlineData("year", "2026-01-01", "2026-01-01", "2026-12-17")]
-    [InlineData("quarter", "2027-04-01", "2027-04-01", "2027-07-01")]
-    public void CalendarPeriodsUseHalfOpenBoundsAndOnlyTruncateTheCurrentPeriod(
-        string period, string anchor, string from, string to)
+    private sealed record CalendarCase(string Period, string Anchor, string AsOf, int WeekStartsOn, string From, string To);
+
+    public static IEnumerable<object[]> CalendarCases()
     {
-        var query = new ReportQuery { Period = period, Anchor = DateOnly.Parse(anchor) };
+        var path = Path.Combine(AppContext.BaseDirectory, "Reports", "calendar.json");
+        var cases = JsonSerializer.Deserialize<CalendarCase[]>(File.ReadAllText(path), JsonSerializerOptions.Web)!;
+        return cases.Select(c => new object[] { c.Period, c.Anchor, c.AsOf, c.WeekStartsOn, c.From, c.To });
+    }
+
+    [Theory]
+    [MemberData(nameof(CalendarCases))]
+    public void CalendarPeriodsUseHalfOpenBoundsAndOnlyTruncateTheCurrentPeriod(
+        string period, string anchor, string asOf, int weekStartsOn, string from, string to)
+    {
+        var query = new ReportQuery { Period = period, Anchor = DateOnly.Parse(anchor), AsOf = DateOnly.Parse(asOf) };
         Assert.True(IsValid(query));
-        var range = query.ResolvePeriod(DayOfWeek.Monday, new DateOnly(2026, 12, 16));
+        var range = query.ResolvePeriod((DayOfWeek)weekStartsOn, new DateOnly(2000, 1, 1));
         Assert.Equal(from, range.From!.Value.ToString("yyyy-MM-dd"));
         Assert.Equal(to, range.To!.Value.ToString("yyyy-MM-dd"));
         Assert.True(IsValid(range));

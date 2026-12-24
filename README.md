@@ -233,6 +233,8 @@ Reopen the icon picker to see changed access. Revoking access preserves existing
 
 After installing dependencies, run the same checks as [CI](.github/workflows/ci.yml).
 
+The [shared report fixtures](shared/fixtures/reports/) cover local calendar boundaries, wallet balances, category totals, debt and omitted currencies. The backend and web tests read the same JSON files. The browser suite also enters the shared activity through the web forms and checks the results after a reload.
+
 Unit tests run without PostgreSQL. Integration tests start PostgreSQL 18.6 with Testcontainers by default. To use a local server, set `export OUR_MONEY_TEST_POSTGRES="Host=localhost;Port=5432;Username=$USER"` with a role that can create databases. For a persistent local setting in the IDE and CLI, put the following in the git-ignored `backend/tests/OurMoney.Api.Tests/.env.runsettings`. The shell variable takes precedence.
 
 ```xml
@@ -261,7 +263,11 @@ cd web
 npm run lint
 npm run build
 npm test
+npx playwright install chromium
+npm run test:e2e
 ```
+
+The browser suite needs the [local PostgreSQL and EF tools](#run-the-browser-demo). On Linux, use `npx playwright install --with-deps chromium` to install browser system dependencies too.
 
 ```sh
 cd mobile
@@ -275,6 +281,6 @@ The APK is written to `mobile/build/app/outputs/flutter-apk/app-debug.apk`. Flut
 
 ## Pull request review
 
-GitHub Actions runs the backend, web and Android jobs independently on pull requests. New commits cancel superseded runs. The workflow builds a debug APK and performs no deployment.
+GitHub Actions runs the backend, web and Android jobs independently on every pull request. New commits cancel superseded runs. The backend uses Testcontainers. The web job runs Playwright in Chromium against the local API and a disposable PostgreSQL 18.6 service. The Android job builds a debug APK. The workflow performs no deployment.
 
 The [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) reads [.coderabbit.yaml](.coderabbit.yaml) for advisory reviews. To enable it, choose **Only select repositories** in the app's GitHub installation settings and select `our-money`. Review the requested permissions and [plan](https://www.coderabbit.ai/pricing) before authorizing. The app runs separately from CI and needs no GitHub Actions secret. Automatic approvals are disabled.
