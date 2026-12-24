@@ -35,3 +35,36 @@
   --avatar-outline:#48536B;
 }
 :root{--logo-surface:#FFFFFF;--cat-orange:#C2680A;--cat-teal:#0F7A78;--cat-blue:#2F6FD0;--cat-purple:#6B4FC8;--cat-red:#C0392B;--cat-gray:#6B6F76}
+/* Participant initials use white text on these backgrounds in every theme. */
+:root {
+  --participant-blue:var(--cat-blue);
+  --participant-purple:var(--cat-purple);
+  --participant-teal:var(--cat-teal);
+  --participant-red:var(--cat-red);
+  --participant-orange:#A65310;
+  --participant-crimson:#A61B29;
+  --participant-burgundy:#881337;
+  --participant-berry:#9D174D;
+  --participant-rose:#BE185D;
+  --participant-raspberry:#AA285E;
+  --participant-magenta:#A21CAF;
+  --participant-plum:#721F69;
+  --participant-orchid:#8735A2;
+  --participant-grape:#6D28D9;
+  --participant-indigo:#4338CA;
+  --participant-navy:#1E3A8A;
+  --participant-royal:#1D4ED8;
+  --participant-cobalt:#0759A4;
+  --participant-ocean:#0369A1;
+  --participant-cyan:#0E7490;
+  --participant-lagoon:#086465;
+  --participant-pine:#11604C;
+  --participant-emerald:#047857;
+  --participant-forest:#166534;
+  --participant-fern:#267531;
+  --participant-olive:#4D7C0F;
+  --participant-ochre:#8A6307;
+  --participant-amber:#925801;
+  --participant-copper:#92400E;
+  --participant-rust:#9A3412;
+}

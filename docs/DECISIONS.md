@@ -116,6 +116,7 @@
 - Add transaction lists participants newest first. Typing or choosing a contact creates a participant immediately. An exact name match after trimming, Unicode normalization and lowercasing reuses an existing participant. The management list sorts by name.
 - Where supported, the browser’s contact picker requests only the chosen contact’s name. Other browsers retain name entry and existing participant selection. Android contacts access stays in M2.
 - Event editing reuses the Add event form. Participant rename and deletion use the existing sheets. Event icons and optional participant avatars use the shared catalog.
+- Participant initials use one of 30 colored backgrounds assigned by participant ID, with white text in all themes. The Someone icon uses teal. Participant catalog icons with a neutral background use pastel teal.
 
 ## M1 package 1.7 — Reports API
 

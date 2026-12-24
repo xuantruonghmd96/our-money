@@ -180,3 +180,58 @@ test('transaction entry links an event and uses an existing participant from con
   await button('Save').click();
   await expect(page).toHaveURL(/\/transactions$/);
 });
+
+test('participant avatars use colored backgrounds across themes', async ({ page, api }) => {
+  const initials = Array.from({ length: 30 }, (_, index) => ({
+    id: index.toString(16).padStart(2, '0'), name: index === 4 ? 'Nam' : `Participant ${index}`, avatar: null,
+  }));
+  const nam = initials[4];
+  api.respond('GET /participants', [
+    ...initials,
+    { id: '30', name: 'Lan', avatar: 'expense.other' },
+    { id: '31', name: 'Minh', avatar: 'bank.vcb' },
+  ]);
+  api.respond('GET /transactions/participants', [nam]);
+  api.respond('GET /categories', [other, { ...other, id: 'lend', systemKey: 'debt.lend', type: 'debt' }]);
+  api.respond('GET /reports/debts', {
+    currency: cash.currency,
+    totals: { theyOweYouMinor: 500, youOweMinor: 0, netMinor: 500 },
+    omittedCurrencies: [],
+    people: [{
+      participantId: null, participantName: null, avatar: null,
+      balanceMinor: 500, lastCategoryId: 'lend', lastLocalDate: '2026-01-15',
+    }],
+  });
+
+  await openApp(page, '/participants');
+  const avatar = (name: string) => page.getByRole('button', { name, exact: true }).locator('.avatar');
+  const initialAvatars = page.locator('app-person-avatar > .avatar');
+  await expect(initialAvatars).toHaveCount(30);
+  for (const theme of ['light', 'dark', 'image']) {
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    const palette = await initialAvatars.evaluateAll(avatars => avatars.map(avatar => {
+      const { backgroundColor } = getComputedStyle(avatar);
+      const channels = backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number);
+      const [red, green, blue] = channels.map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      return { backgroundColor, chromatic: new Set(channels).size > 1, contrast: 1.05 / (luminance + 0.05) };
+    }));
+    expect(new Set(palette.map(swatch => swatch.backgroundColor)).size).toBe(30);
+    expect(palette.every(swatch => swatch.chromatic && swatch.contrast >= 4.5)).toBe(true);
+    await expect(avatar('Nam')).toHaveCSS('background-color', 'rgb(166, 83, 16)');
+    await expect(avatar('Nam')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(avatar('Lan')).toHaveCSS('background-color', 'rgb(212, 245, 233)');
+    await expect(avatar('Minh')).toHaveCSS('background-color', 'rgb(212, 245, 233)');
+  }
+
+  await page.goto('/transactions/new');
+  await page.getByRole('button', { name: 'With', exact: true }).click();
+  await expect(avatar('Nam')).toHaveCSS('background-color', 'rgb(166, 83, 16)');
+
+  await page.goto('/debt');
+  await expect(page.getByRole('link', { name: /Someone/ }).locator('.avatar'))
+    .toHaveCSS('background-color', 'rgb(15, 122, 120)');
+});
