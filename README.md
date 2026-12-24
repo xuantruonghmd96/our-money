@@ -151,11 +151,13 @@ Angular proxies `/api` requests to port 5080. To use another local API, set `OUR
 
 The browser keeps the access JWT in memory and renews it on reload or an authenticated 401 using a rotating 30-day refresh cookie. Sign out under **Account**.
 
-### Run the browser demo
+### Run the browser tests
 
-The Playwright tests exercise the complete web flow with the local API and a disposable PostgreSQL database and a temporary inbox. The Google widget is simulated. They require the backend tool restore above, PostgreSQL on localhost port 5432, `createdb` and `dropdb` on your path, and a local role that can create databases. Keep ports 4201 and 5081 free.
+`npm --prefix web run test:e2e` runs Chromium against Angular on port 4202 with API responses mocked in Playwright. It covers form submissions, navigation, touch gestures, layout, error handling and the simulated Google widget.
 
-With Google Chrome installed, run `OUR_MONEY_BROWSER=chrome npm --prefix web run test:e2e`. For Playwright's bundled Chromium, run `cd web`, `npx playwright install chromium` and `npm run test:e2e`. Screenshots are available in `web/test-results/` after the run.
+`npm --prefix web run test:e2e:live` runs two journeys through the local API and a disposable PostgreSQL database. One verifies email sign-up, restoring a session after reload, sign-out and password reset. The other saves a transaction and verifies the persisted wallet balance and report after reload. Run the backend tool restore above, make sure `createdb` and `dropdb` are on your path and use a local PostgreSQL role that can create databases. PostgreSQL defaults to localhost port 5432. Set `PGPORT` for another local port. Keep ports 4201 and 5081 free.
+
+Install Playwright's bundled Chromium with `npx playwright install chromium` from `web/`, or set `OUR_MONEY_BROWSER=chrome` to run either command with installed Google Chrome. Failures retain screenshots and traces under `web/test-results/`.
 
 ### Foundation endpoints
 
@@ -233,7 +235,7 @@ Reopen the icon picker to see changed access. Revoking access preserves existing
 
 After installing dependencies, run the same checks as [CI](.github/workflows/ci.yml).
 
-The [shared report fixtures](shared/fixtures/reports/) cover local calendar boundaries, wallet balances, category totals, debt and omitted currencies. The backend and web tests read the same JSON files. The browser suite also enters the shared activity through the web forms and checks the results after a reload.
+The [shared report fixtures](shared/fixtures/reports/) cover local calendar boundaries, wallet balances, category totals, debt and omitted currencies. The backend and web tests read the same JSON files. The live browser journey seeds the shared activity through the API, enters one transaction through the web form and checks the results after a reload.
 
 Unit tests run without PostgreSQL. Integration tests start PostgreSQL 18.6 with Testcontainers by default. To use a local server, set `export OUR_MONEY_TEST_POSTGRES="Host=localhost;Port=5432;Username=$USER"` with a role that can create databases. For a persistent local setting in the IDE and CLI, put the following in the git-ignored `backend/tests/OurMoney.Api.Tests/.env.runsettings`. The shell variable takes precedence.
 
@@ -265,9 +267,10 @@ npm run build
 npm test
 npx playwright install chromium
 npm run test:e2e
+npm run test:e2e:live
 ```
 
-The browser suite needs the [local PostgreSQL and EF tools](#run-the-browser-demo). On Linux, use `npx playwright install --with-deps chromium` to install browser system dependencies too.
+The live suite needs the [local PostgreSQL and EF tools](#run-the-browser-tests). On Linux, use `npx playwright install --with-deps chromium` to install browser system dependencies too.
 
 ```sh
 cd mobile
@@ -281,6 +284,6 @@ The APK is written to `mobile/build/app/outputs/flutter-apk/app-debug.apk`. Flut
 
 ## Pull request review
 
-GitHub Actions runs the backend, web and Android jobs independently on every pull request. New commits cancel superseded runs. The backend uses Testcontainers. The web job runs Playwright in Chromium against the local API and a disposable PostgreSQL 18.6 service. The Android job builds a debug APK. The workflow performs no deployment.
+GitHub Actions runs the backend, web and Android jobs independently on every pull request. New commits cancel superseded runs. The backend uses Testcontainers. The web job runs both Chromium suites and uses a disposable PostgreSQL 18.6 service for the two live journeys. The Android job builds a debug APK. The workflow performs no deployment.
 
 The [CodeRabbit GitHub App](https://github.com/apps/coderabbitai) reads [.coderabbit.yaml](.coderabbit.yaml) for advisory reviews. To enable it, choose **Only select repositories** in the app's GitHub installation settings and select `our-money`. Review the requested permissions and [plan](https://www.coderabbit.ai/pricing) before authorizing. The app runs separately from CI and needs no GitHub Actions secret. Automatic approvals are disabled.

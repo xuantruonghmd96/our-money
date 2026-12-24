@@ -1,39 +1,22 @@
-import { generateKeyPairSync } from 'node:crypto';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
-const mailbox = process.env.OUR_MONEY_E2E_MAIL;
-const database = process.env.OUR_MONEY_E2E_DB;
-if (!database || !mailbox) throw Error('Run npm run test:e2e to create an isolated local database.');
-const api = 'http://127.0.0.1:5081';
-const web = 'http://127.0.0.1:4201';
+const web = 'http://127.0.0.1:4202';
 
-export default defineConfig({
+export const browserDefaults = {
   testDir: './e2e',
-  workers: 1,
-  timeout: 60_000,
   use: {
-    baseURL: web,
     channel: process.env.OUR_MONEY_BROWSER,
     viewport: { width: 390, height: 844 },
     screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
   },
-  webServer: [
-    {
-      command: 'dotnet run --no-build --no-launch-profile --project src/OurMoney.Api -- --urls ' + api,
-      cwd: '../backend',
-      env: {
-        ConnectionStrings__OurMoney: database, ASPNETCORE_ENVIRONMENT: 'Testing',
-        Auth__JwtPrivateKey: generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-          .privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
-        Auth__WebUrl: web, Auth__CaptureDirectory: mailbox, Auth__RequestsPerMinute: '1000',
-        Auth__GoogleClientId: '', Auth__RegistrationEnabled: 'true',
-      },
-      url: api + '/health',
-    },
-    {
-      command: 'npm start -- --host 127.0.0.1 --port 4201',
-      env: { OUR_MONEY_API: api },
-      url: web,
-    },
-  ],
+} satisfies PlaywrightTestConfig;
+
+export default defineConfig({
+  ...browserDefaults,
+  testMatch: '**/*.browser.spec.ts',
+  outputDir: 'test-results/browser',
+  workers: 2,
+  use: { ...browserDefaults.use, baseURL: web, timezoneId: 'Asia/Ho_Chi_Minh' },
+  webServer: { command: 'npm start -- --host 127.0.0.1 --port 4202', url: web },
 });

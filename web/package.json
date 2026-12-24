@@ -6,7 +6,8 @@
   "scripts": {
     "generate:api": "node tools/generate-api.mjs",
     "check:api": "node tools/generate-api.mjs --check",
-    "test:e2e": "node tools/test-web.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "node tools/test-web.mjs",
     "prestart": "node tools/prepare-icons.mjs",
     "prebuild": "node tools/prepare-icons.mjs",
     "pretest": "node tools/prepare-icons.mjs",
