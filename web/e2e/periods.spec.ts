@@ -28,7 +28,14 @@ test('large text: periods and bottom navigation fit without clipping labels', as
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 640 });
     await expect(current).toBeInViewport();
-    await expect(nav).toBeInViewport({ ratio: 1 });
+    // At 200% text size Chromium rounds the sticky bar's intersection to whole pixels.
+    // Check its actual edges and require every control to be fully visible.
+    await expect.poll(() => nav.evaluate(bar => {
+      const { top, bottom, left, right } = bar.getBoundingClientRect();
+      return Math.max(-top, bottom - innerHeight, -left, right - innerWidth);
+    })).toBeLessThan(1);
+    for (const control of await nav.locator(':scope > *').all())
+      await expect(control).toBeInViewport({ ratio: 1 });
     for (const controls of [nav, tabs, page.getByRole('button', { name: 'Choose wallet' })]) {
       const clipped = await controls.evaluate(bar => Array.from(bar.children)
         .filter(item => item.scrollWidth > item.clientWidth || item.scrollHeight > item.clientHeight)
@@ -160,6 +167,18 @@ async function touchSwipes(page: Page) {
   };
 }
 
+async function waitForPeriodPanel(page: Page) {
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
+  // Chromium paints a snapshot over the live panel during a scoped view transition.
+  await expect(page.locator('#period-panel:is(:active-view-transition)')).toHaveCount(0);
+}
+
+async function openReportAfterSwipe(page: Page) {
+  await waitForPeriodPanel(page);
+  await page.getByRole('link', { name: /View report/ }).click();
+  await expect(page).toHaveURL(/\/report$/);
+}
+
 test('the pinned strip leaves the loading message visible after scrolling the report', async ({ page }, info) => {
   await page.getByRole('link', { name: /View report/ }).tap();
   await expect(page.locator('.ring')).toBeVisible();
@@ -217,7 +236,7 @@ test('swipe below the last card, including while a period is loading', async ({ 
   }
   await expect(content).toHaveCSS('opacity', '1');
   await expect(panel).toHaveAttribute('data-motion', 'previous');
-  await page.getByRole('link', { name: /View report/ }).tap();
+  await openReportAfterSwipe(page);
   await expect(page.locator('.ring')).toBeVisible();
   await expect(page.locator('app-report')).toHaveCSS('animation-name', 'tab-enter');
   await swipeBlank(-150);
@@ -324,7 +343,7 @@ test('swiping the content changes one period on Transactions and Report', async 
   expect(reads.sort()).toEqual(['/api/v1/reports', '/api/v1/transactions']);
   await swipe(summary, -200);
   await expect(row).toContainText('12,345');
-  await summary.tap();
+  await openReportAfterSwipe(page);
   const ring = page.locator('.ring');
   await expect(ring).toHaveText('12,345');
   await swipe(ring, -140);
@@ -341,10 +360,13 @@ test('swiping the content changes one period on Transactions and Report', async 
   // Keep swiping through empty months without waiting for the previous report to render.
   const panel = page.getByRole('tabpanel');
   await swipe(panel, 180);
+  await expect(selected).toHaveText(/last month/i);
   await swipe(panel, 180);
   await expect(selected).toHaveText('11/2025');
+  await waitForPeriodPanel(page);
   await expect(ring).toHaveText('0');
-  await page.getByRole('link', { name: 'Back' }).tap();
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/transactions$/);
   await expect(selected).toHaveText('11/2025');
   await expect(page.getByText('No transactions for the selected month')).toBeVisible();
   await swipe(panel, -180);

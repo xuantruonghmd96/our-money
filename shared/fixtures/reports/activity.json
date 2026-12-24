@@ -1,0 +1,42 @@
+{
+  "baseCurrency": "VND",
+  "asOf": "2026-01-15",
+  "localTime": "00:01:00+07:00",
+  "period": "month",
+  "transactions": [
+    { "currency": "VND", "category": "debt.lend",      "amountMinor": 2000,   "localDate": "2025-12-31", "includeInReports": true, "participant": "Minh" },
+    { "currency": "VND", "category": "income.deposit", "amountMinor": 100000, "localDate": "2026-01-01", "includeInReports": true },
+    { "currency": "VND", "category": "expense.withdraw", "amountMinor": 3000, "localDate": "2026-01-04", "includeInReports": true },
+    { "currency": "VND", "category": "expense.other",  "amountMinor": 1300,   "localDate": "2026-01-06", "includeInReports": true },
+    { "currency": "VND", "category": "expense.other",  "amountMinor": 5000,   "localDate": "2026-01-08", "includeInReports": false },
+    { "currency": "VND", "category": "debt.lend",      "amountMinor": 12000,  "localDate": "2026-01-10", "includeInReports": true, "participant": "Minh" },
+    { "currency": "VND", "category": "debt.collect",   "amountMinor": 4000,   "localDate": "2026-01-11", "includeInReports": true, "participant": "Minh" },
+    { "currency": "VND", "category": "debt.borrow",    "amountMinor": 6500,   "localDate": "2026-01-12", "includeInReports": true },
+    { "currency": "VND", "category": "debt.repay",     "amountMinor": 500,    "localDate": "2026-01-13", "includeInReports": false },
+    { "currency": "USD", "category": "debt.borrow",    "amountMinor": 50,     "localDate": "2026-01-15", "includeInReports": true },
+    { "currency": "VND", "category": "income.deposit", "amountMinor": 600,    "localDate": "2026-01-16", "includeInReports": true }
+  ],
+  "transfer": {
+    "fromCurrency": "VND", "toCurrency": "USD", "localDate": "2026-01-14",
+    "amountMinor": 25000, "receivedAmountMinor": 100, "feeMinor": 700
+  },
+  "expected": {
+    "balancesMinor": { "VND": 61000, "USD": 150 },
+    "projectedBalancesMinor": { "VND": 61600, "USD": 150 },
+    "report": {
+      "from": "2026-01-01", "to": "2026-01-16",
+      "inflowMinor": 100000, "outflowMinor": 5000, "netMinor": 95000,
+      "categories": { "income.deposit": 100000, "expense.withdraw": 3000, "expense.other": 2000 },
+      "debt": { "theyOweYouMinor": 8000, "youOweMinor": 6500, "netMinor": 1500 },
+      "omittedCurrencies": ["USD"]
+    },
+    "debts": {
+      "people": [
+        { "participant": "Minh", "balanceMinor": 10000 },
+        { "participant": null, "balanceMinor": -6000 }
+      ],
+      "totals": { "theyOweYouMinor": 10000, "youOweMinor": 6000, "netMinor": 4000 },
+      "omittedCurrencies": ["USD"]
+    }
+  }
+}
