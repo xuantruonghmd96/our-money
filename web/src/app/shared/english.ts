@@ -44,7 +44,8 @@ export const en = {
   walletType: 'Type', credit: 'Credit', limit: 'Credit limit', available: 'available', owed: 'owed',
   opening: 'Opening balance', owedNow: 'Amount owed now', optional: 'Optional',
   editWallet: 'Edit wallet', archive: 'Archive wallet', archived: 'Archived wallets', deleteWallet: 'Delete wallet',
-  excludeFromTotal: 'Exclude from Total', excludeFromTotalHelp: 'Hide this wallet’s transactions and balance in All wallets.',
+  includeInTotal: 'Include in Total', excludeFromTotal: 'Exclude from Total',
+  excludeFromTotalHelp: 'Hide this wallet’s transactions and balance in All wallets.',
   deleteWalletWarning: (name: string, count: number) =>
     'Deleting “' + name + '” will hide ' + count + (count === 1 ? ' transaction.' : ' transactions.'),
   noActive: 'No active wallets', chooseIcon: 'Choose icon', searchIcons: 'Search icons', locked: 'Locked',

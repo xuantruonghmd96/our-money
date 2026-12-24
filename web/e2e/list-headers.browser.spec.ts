@@ -1,5 +1,55 @@
 import { cash, event, expect, openApp, other, test } from './mock-api';
 
+test('Wallets group active and archived wallets by total inclusion', async ({ page, api }) => {
+  const reserve = { ...cash, id: 'reserve', name: 'Reserve', balanceMinor: 30000, excludeFromTotal: true };
+  const archived = { ...cash, id: 'old', name: 'Old Wallet', isArchived: true };
+  const oldReserve = { ...reserve, id: 'old-reserve', name: 'Old Reserve', balanceMinor: 10000, isArchived: true };
+  const includedReserve = { ...reserve, excludeFromTotal: false };
+  api.respond('GET /wallets', [cash, reserve, archived, oldReserve]);
+  api.handle('PUT /wallets/reserve', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({ name: reserve.name, excludeFromTotal: false });
+    api.respond('GET /wallets', [cash, includedReserve, archived, oldReserve]);
+    await route.fulfill({ json: includedReserve });
+  });
+  api.handle('PUT /wallets/old-reserve', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({
+      name: oldReserve.name, excludeFromTotal: false, isArchived: true,
+    });
+    const updated = { ...oldReserve, excludeFromTotal: false };
+    api.respond('GET /wallets', [cash, includedReserve, archived, updated]);
+    await route.fulfill({ json: updated });
+  });
+  await openApp(page, '/wallets');
+
+  const included = page.getByRole('region', { name: 'Include in Total' });
+  const excluded = page.getByRole('region', { name: 'Exclude from Total' });
+  await expect(included.getByRole('button', { name: /^Leather Wallet/ })).toBeVisible();
+  await expect(excluded.getByRole('button', { name: /^Reserve/ })).toBeVisible();
+  await expect(page.locator('.totals .balance')).toHaveText('0 ₫');
+
+  const includedArchive = included.locator('details');
+  const excludedArchive = excluded.locator('details');
+  await expect(includedArchive.locator('summary').getByText('1', { exact: true })).toBeVisible();
+  await expect(excludedArchive.locator('summary').getByText('1', { exact: true })).toBeVisible();
+  await includedArchive.locator('summary').click();
+  await expect(includedArchive.getByRole('button', { name: /^Old Wallet/ })).toBeVisible();
+  await expect(excludedArchive.getByRole('button', { name: /^Old Reserve/ })).toBeHidden();
+
+  await excluded.getByRole('button', { name: 'Edit wallet' }).click();
+  await page.getByRole('switch', { name: 'Exclude from Total' }).uncheck();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(included.getByRole('button', { name: /^Reserve/ })).toBeVisible();
+  await expect(page.locator('.totals .balance')).toHaveText('30,000 ₫');
+  await excludedArchive.locator('summary').click();
+  await excludedArchive.getByRole('button', { name: /^Old Reserve/ }).click();
+  await page.getByRole('switch', { name: 'Exclude from Total' }).uncheck();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(excluded).toHaveCount(0);
+  await expect(includedArchive.locator('summary').getByText('2', { exact: true })).toBeVisible();
+  await expect(includedArchive).toContainText('Old Reserve');
+  await expect(page.locator('.totals .balance')).toHaveText('40,000 ₫');
+});
+
 test('Wallets, Categories and Events keep the circular Add action in reach while scrolling', async ({ page, api }) => {
   api.respond('GET /wallets', Array.from({ length: 4 }, (_, i) => ({ ...cash, id: 'wallet-' + i, name: 'Wallet ' + i })));
   api.respond('GET /categories', Array.from({ length: 5 }, (_, i) => ({ ...other, id: 'category-' + i, name: 'Category ' + i, systemKey: null })));
