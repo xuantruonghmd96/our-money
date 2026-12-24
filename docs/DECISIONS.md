@@ -141,6 +141,7 @@
 ## Transactions and report mockups
 
 - Daily net amounts keep their signs and use the theme’s primary text color. Each transaction amount is unsigned, with its type available to screen readers. The report exclusion status appears beside the participant. A 20 px wallet badge overlaps the lower-right corner of the 40 px category avatar and keeps the wallet name available to assistive technology.
+- Non-brand illustrations place identifying details toward the top or left so they stay readable under the wallet badge. Review artwork with the badge at transaction size.
 - The Transactions and Report summaries prefix positive net totals with `+` and negative net totals with `−`.
 - Transaction amounts use the theme’s inflow blue and outflow red for every category, including debt.
 - Report inflow and outflow totals, donut totals and category amounts use the theme’s income blue and expense red. Percentages, net and the separate debt summary use neutral text.
