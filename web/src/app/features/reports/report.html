@@ -14,6 +14,7 @@
       @if (view.report; as report) {
         <app-summary class="card" [report]="report" />
         @if (chart(); as graph) {
+          @let income = type() === 'income';
           <section class="card chart">
             <div class="segments" role="group" [attr.aria-label]="t.type">
               @for (direction of directions; track direction) {
@@ -23,14 +24,14 @@
               }
             </div>
             <div class="ring">
-              <svg viewBox="0 0 180 180" aria-hidden="true" fill="none" stroke-width="26">
-                <circle cx="90" cy="90" r="76" stroke="var(--band)" />
+              <svg viewBox="0 0 180 180" aria-hidden="true" fill="none" stroke-width="18">
+                <circle cx="90" cy="90" r="71" stroke="var(--band)" />
                 @for (slice of graph.slices; track slice.categoryId) {
-                  <circle cx="90" cy="90" r="76" pathLength="10000" [attr.stroke]="slice.color"
+                  <circle cx="90" cy="90" r="71" pathLength="10000" [attr.stroke]="slice.color"
                     [attr.stroke-dasharray]="(slice.end - slice.start) + ' 10000'" [attr.stroke-dashoffset]="-slice.start" />
                 }
               </svg>
-              <b [class.long]="graph.total.length > 9">{{ graph.total }}</b>
+              <b [class.long]="graph.total.length > 9" [class.in]="income" [class.out]="!income">{{ graph.total }}</b>
             </div>
           </section>
           <section class="card breakdown">
@@ -38,10 +39,12 @@
               <div class="row">
                 <app-avatar [category]="slice.category" [small]="true" />
                 <span class="label grow">{{ name(slice.category) }}</span>
-                <span class="amount">{{ money(slice.amountMinor, report.currency) }}<span class="sub">{{ slice.percent }}%</span></span>
+                <span class="amount" [class.in]="income" [class.out]="!income">
+                  {{ money(slice.amountMinor, report.currency) }}<span class="sub">{{ slice.percent }}%</span>
+                </span>
               </div>
             } @empty {
-              <p class="muted zero">{{ type() === 'income' ? t.noIncome : t.noExpense }}</p>
+              <p class="muted zero">{{ income ? t.noIncome : t.noExpense }}</p>
             }
           </section>
         }

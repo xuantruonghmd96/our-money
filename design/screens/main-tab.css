@@ -20,7 +20,7 @@
   scrollbar-width: none;
 }
 
-.mockup-tab-content > .sr {
+.mockup-tab-content .sr {
   position: absolute;
   width: 1px;
   height: 1px;

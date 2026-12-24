@@ -6,4 +6,5 @@ main { background: var(--band); }
 .day strong { font-size: 30px; font-weight: 500; line-height: 1; width: 40px; letter-spacing: -1px; }
 .day .sub { margin: 0; }
 main .row { gap: 12px; padding-block: 10px; font-size: 15px; }
-.amount .sub { font-size: 11px; }
+.transaction-avatar { position: relative; display: inline-flex; flex: none; }
+.wallet-badge { position: absolute; right: -2px; bottom: -2px; display: inline-flex; }

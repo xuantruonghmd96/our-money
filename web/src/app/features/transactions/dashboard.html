@@ -30,7 +30,7 @@
               <span class="amount">
                 <span class="sr">{{ t.dayTotal }}</span>
                 @for (total of day.totals; track total[0]) {
-                  <span class="daily" [class.in]="total[1] > 0" [class.out]="total[1] < 0">
+                  <span class="daily">
                     {{ money(total[1], total[0], !view.wallet && view.totals.size > 1, true) }}
                   </span>
                 }
@@ -38,18 +38,23 @@
             </h2>
             @for (item of day.entries; track item.id) {
               @let category = view.categoryById.get(item.categoryId)!;
+              @let wallet = view.walletById.get(item.walletId);
+              @let details = transactionDetails(item);
               <a class="row" [routerLink]="['/transactions', item.id]">
-                <app-avatar [category]="category" />
+                <span class="transaction-avatar">
+                  <app-avatar [category]="category" />
+                  @if (wallet) {
+                    <span class="wallet-badge" role="img" [attr.aria-label]="wallet.name">
+                      <app-catalog-icon [icon]="wallet.displayIcon" [badge]="true" />
+                    </span>
+                  }
+                </span>
                 <span class="grow label">{{ categoryName(category) }}
-                  <span class="sub">{{ view.walletById.get(item.walletId)?.name }}
-                    @if (item.type === 'debt' || item.participantId) { · {{ item.participantName ?? t.someone }} }
-                    @if (item.eventName) { · {{ item.eventName }} }
-                    {{ item.note ? ' · ' + item.note : '' }}
-                  </span>
+                  @if (details) { <span class="sub">{{ details }}</span> }
                 </span>
                 <span class="amount" [class.in]="item.direction === 'inflow'" [class.out]="item.direction === 'outflow'">
-                  {{ money(item.direction === 'inflow' ? item.amountMinor : -item.amountMinor, item.currency, !view.wallet && view.totals.size > 1, true) }}
-                  @if (!item.includeInReports) { <span class="sub">{{ t.excluded }}</span> }
+                  <span class="sr">{{ item.type === 'debt' ? t[item.direction] : t[item.type] }}</span>
+                  <span>{{ money(item.amountMinor, item.currency, !view.wallet && view.totals.size > 1) }}</span>
                 </span>
               </a>
             }

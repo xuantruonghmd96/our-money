@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Transactions dark</title>
 <link rel="stylesheet" href="main-tab.css">
+<link rel="stylesheet" href="transaction-list.css">
 </head>
 <body>
 <x-dc>
@@ -23,17 +24,14 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .sum b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
 .net{display:flex;justify-content:space-between;align-items:flex-end;padding:0 20px 10px}.net .vr{border-top:0;min-width:0;display:flex;align-items:center;gap:2px;padding-top:8px;color:var(--ac);font-size:14px;font-weight:600;text-align:left;font-variant-numeric:normal}
 .net span{border-top:1px solid #2F3237;padding-top:8px;min-width:160px;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.in{color:#6AA9FF}.out{color:#FF7A70}
+.in{color:var(--inflow)}.out{color:var(--outflow)}
 .band{height:8px;background:#101113}
 .dh{display:flex;align-items:center;gap:12px;padding:12px 20px 8px;border-bottom:1px solid #2A2D32}
 .dh strong{font-size:30px;font-weight:500;line-height:1;width:40px;letter-spacing:-1px}
 .dh div{flex:1;font-size:13px;line-height:1.35;color:#A3A7AE}.dh div b{display:block;font-size:14px;color:#F2F3F5;font-weight:600}
-.dh em{font-style:normal;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .row{display:flex;align-items:center;gap:12px;padding:10px 20px;min-height:56px}
 .av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
 .t{flex:1;min-width:0}.t b{display:block;font-size:15px;font-weight:500}.t span{display:block;font-size:13px;color:#A3A7AE;margin-top:1px}
-.a{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
-.a small{display:block;font-size:11px;font-weight:400;color:#A3A7AE;margin-top:1px}
 </style>
 </helmet>
 <div class="mockup-main-tab" style="--ac:#4CC38A;width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;background:#1B1D21;font-family:Inter,system-ui,sans-serif;color:#F2F3F5">
@@ -47,18 +45,53 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 <div class="tabs" role="tablist" aria-label="Period"><button class="tab" role="tab" aria-selected="false">LAST MONTH</button><button class="tab on" role="tab" aria-selected="true">THIS MONTH</button><button class="tab" role="tab" aria-selected="false">FUTURE</button></div>
 </header>
 <main class="mockup-tab-content">
-<button class="rep" aria-label="Open report for this period"><span class="sum"><span>Inflow</span><b class="in">12,400,000</b><span>Outflow</span><b class="out">444,000</b></span><span class="net"><span class="vr">View report<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><span>11,956,000</span></span></button>
+<button class="rep" aria-label="Open report for this period"><span class="sum"><span>Inflow</span><b class="in">12,400,000</b><span>Outflow</span><b class="out">444,000</b></span><span class="net"><span class="vr">View report<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span><span>+11,956,000</span></span></button>
 <div class="band"></div>
-<div class="dh"><strong>29</strong><div><b>Today</b>November 2026</div><em class="out">−80,000</em></div>
-<div class="row"><div class="av" style="background:#C2680A"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg></div><div class="t"><b>Food &amp; drink</b><span>Cash · Lunch</span></div><div class="a out">80,000</div></div>
+<div class="dh"><strong>29</strong><div><b>Today</b>November 2026</div><em class="transaction-amount daily-net">−80,000</em></div>
+<div class="row">
+  <div class="av transaction-avatar" style="background:var(--cat-orange)">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg>
+    <svg class="wallet-badge cash" viewBox="0 0 24 24" role="img" aria-label="Cash wallet"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg>
+  </div>
+  <div class="t"><b>Food &amp; drink</b><span>Lunch</span></div>
+  <div class="transaction-amount out"><span class="sr">Expense </span>80,000</div>
+</div>
 <div class="band"></div>
-<div class="dh"><strong>27</strong><div><b>Friday</b>November 2026</div><em class="out">−364,000</em></div>
-<div class="row"><div class="av" style="background:#C2680A"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg></div><div class="t"><b>Food &amp; drink</b><span>Cash · Breakfast</span></div><div class="a out">35,000</div></div>
-<div class="row"><div class="av" style="background:#0F7A78"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z"/></svg></div><div class="t"><b>Health</b><span>Bank · Clinic visit</span></div><div class="a out">329,000</div></div>
+<div class="dh"><strong>27</strong><div><b>Friday</b>November 2026</div><em class="transaction-amount daily-net">−364,000</em></div>
+<div class="row">
+  <div class="av transaction-avatar" style="background:var(--cat-orange)">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7M10 3v7M7 7h3M8.5 10v11M17 3c-2 2-2 6 0 8v10"/></svg>
+    <svg class="wallet-badge cash" viewBox="0 0 24 24" role="img" aria-label="Cash wallet"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg>
+  </div>
+  <div class="t"><b>Food &amp; drink</b><span>Breakfast</span></div>
+  <div class="transaction-amount out"><span class="sr">Expense </span>35,000</div>
+</div>
+<div class="row">
+  <div class="av transaction-avatar" style="background:var(--cat-teal)">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z"/></svg>
+    <svg class="wallet-badge bank" viewBox="0 0 24 24" role="img" aria-label="Bank wallet"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg>
+  </div>
+  <div class="t"><b>Health</b><span>Clinic visit</span></div>
+  <div class="transaction-amount out"><span class="sr">Expense </span>329,000</div>
+</div>
 <div class="band"></div>
-<div class="dh"><strong>26</strong><div><b>Thursday</b>November 2026</div><em class="in">+12,400,000</em></div>
-<div class="row"><div class="av" style="background:#2F6FD0"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div><div class="t"><b>Deposit</b><span>Bank · Salary</span></div><div class="a in">12,400,000</div></div>
-<div class="row"><div class="av" style="background:#6B6F76"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></div><div class="t"><b>Lend</b><span>Cash · Someone</span></div><div class="a" style="color:#A3A7AE">500,000<small>Not in reports</small></div></div>
+<div class="dh"><strong>26</strong><div><b>Thursday</b>November 2026</div><em class="transaction-amount daily-net">+12,400,000</em></div>
+<div class="row">
+  <div class="av transaction-avatar" style="background:var(--cat-blue)">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    <svg class="wallet-badge bank" viewBox="0 0 24 24" role="img" aria-label="Bank wallet"><path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/></svg>
+  </div>
+  <div class="t"><b>Deposit</b><span>Salary</span></div>
+  <div class="transaction-amount in"><span class="sr">Income </span>12,400,000</div>
+</div>
+<div class="row">
+  <div class="av transaction-avatar" style="background:var(--cat-gray)">
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+    <svg class="wallet-badge cash" viewBox="0 0 24 24" role="img" aria-label="Cash wallet"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg>
+  </div>
+  <div class="t"><b>Lend</b><span>Someone · Not in reports</span></div>
+  <div class="transaction-amount out"><span class="sr">Outflow </span>500,000</div>
+</div>
 </main>
 <nav class="bottom-nav" aria-label="Main">
   <a href="MainDark.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transactions</a>

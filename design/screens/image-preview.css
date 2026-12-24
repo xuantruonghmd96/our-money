@@ -1,0 +1,13 @@
+.image-preview {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--dialog-base) 54%, transparent),
+      color-mix(in srgb, var(--dialog-base) 67%, transparent)
+    ),
+    /* Sample image from the theme mockups. */
+    radial-gradient(circle at 20% 10%, #4F6FC4 0, transparent 50%),
+    radial-gradient(circle at 85% 35%, #B068B8 0, transparent 55%),
+    radial-gradient(circle at 30% 90%, #F08A5D 0, transparent 60%),
+    #3C4A86;
+}

@@ -74,6 +74,11 @@ test('shared ledger keeps transfers, report activity and all-time balances disti
 
   const { report, debts } = expected;
   await expect(page.locator('.balance')).toHaveText(amount(expected.balancesMinor.VND) + ' ₫');
+  for (const [category, flow] of [['Collect', 'in'], ['Lend', 'out']]) {
+    const color = await page.locator('app-summary .' + flow).evaluate(el => getComputedStyle(el).color);
+    const debtAmount = page.locator('a.row').filter({ hasText: category }).locator('.amount');
+    await expect(debtAmount).toHaveCSS('color', color);
+  }
   await button('Choose wallet').click();
   await expect(button('All wallets · USD')).toContainText(amount(expected.balancesMinor.USD, 'USD') + ' USD');
   await button('All wallets · VND').click();

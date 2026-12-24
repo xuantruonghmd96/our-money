@@ -1,0 +1,32 @@
+@import "../tokens.css";
+
+.transaction-avatar {
+  position: relative;
+}
+
+.wallet-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid var(--logo-surface);
+  border-radius: 50%;
+  background: var(--wallet-color);
+  color: var(--logo-surface);
+}
+
+.wallet-badge.cash { --wallet-color: var(--cat-teal); }
+.wallet-badge.bank { --wallet-color: var(--cat-blue); }
+
+.transaction-amount {
+  text-align: right;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-net { color: var(--text); }

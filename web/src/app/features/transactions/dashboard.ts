@@ -1,8 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { Transaction } from '../../core/api/client';
 import { Ledger } from '../../core/ledger';
 import { PeriodHeader } from '../../shared/period-header';
 import { Avatar } from '../../shared/avatar';
+import { CatalogIcon } from '../../shared/catalog-icon';
 import { categoryName, en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
 import { PeriodSwipe } from '../../shared/period-swipe';
@@ -16,7 +18,7 @@ import { AddWallet } from '../wallets/add-wallet';
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
-  imports: [PeriodHeader, Icon, Avatar, PeriodTabs, PeriodSwipe, Summary, AddWallet, RouterLink],
+  imports: [PeriodHeader, Icon, Avatar, CatalogIcon, PeriodTabs, PeriodSwipe, Summary, AddWallet, RouterLink],
 })
 export class Dashboard {
   readonly ledger = inject(Ledger);
@@ -24,6 +26,12 @@ export class Dashboard {
   readonly money = money;
   readonly categoryName = categoryName;
   readonly filter = signal('');
+
+  transactionDetails(item: Transaction): string {
+    const participant = item.type === 'debt' || item.participantId ? item.participantName ?? this.t.someone : null;
+    return [participant, item.includeInReports ? null : this.t.excluded, item.eventName, item.note]
+      .filter(Boolean).join(' · ');
+  }
 
   readonly days = computed(() => {
     const view = this.ledger.view();
