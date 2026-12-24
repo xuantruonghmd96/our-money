@@ -160,6 +160,32 @@ async function touchSwipes(page: Page) {
   };
 }
 
+test('the pinned strip leaves the loading message visible after scrolling the report', async ({ page }, info) => {
+  await page.getByRole('link', { name: /View report/ }).tap();
+  await expect(page.locator('.ring')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 460 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/api/v1/reports?*', async route => {
+    await pending.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await page.getByRole('tab', { name: /last month/i }).tap();
+    const status = page.getByRole('tabpanel').getByRole('status');
+    await expect(status).toBeVisible();
+    const strip = page.getByRole('tablist');
+    const bottom = await strip.evaluate(el => el.getBoundingClientRect().bottom);
+    expect(await status.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom);
+    await expect(status).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ animations: 'disabled', path: info.outputPath('loading.png') });
+  } finally {
+    pending.resolve();
+  }
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-busy', 'false');
+});
+
 test('swipe below the last card, including while a period is loading', async ({ page }) => {
   const swipe = await touchSwipes(page);
   const panel = page.getByRole('tabpanel');

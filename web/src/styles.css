@@ -43,8 +43,9 @@ app-icon svg { display: block; }
 .card, .top { background: var(--surface); }
 .top { min-height: 60px; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
 .top h1, .top h2 { flex: 1; }
-.list-header { position: sticky; top: var(--notice-height, 0); z-index: 1; box-shadow: 0 1px var(--divider); }
-[data-theme=image] .list-header { background: var(--scrim), var(--dialog-base); }
+.list-header, .period-page > header { position: sticky; top: var(--notice-height, 0); z-index: 1; }
+.list-header { box-shadow: 0 1px var(--divider); }
+[data-theme=image] :is(.list-header, .period-page > header) { background: var(--scrim), var(--dialog-base); }
 .list-header .icon.add {
   border-radius: 50%; margin-right: 4px; background: var(--accent); color: var(--on-accent);
   box-shadow: 0 4px 12px var(--nav-add-shadow);
@@ -94,14 +95,15 @@ app-icon svg { display: block; }
 .segments button { height: 44px; flex: 1; font-size: 14px; font-weight: 500; border-radius: 0; }
 .segments button + button { border-left: 1px solid var(--divider-strong); }
 .segments button[aria-pressed=true] { color: var(--on-selected); background: var(--selected); font-weight: 600; }
-#period-panel { flex: 1; touch-action: pan-y pinch-zoom; overflow-x: clip;
+#period-panel { --panel-top: calc(var(--period-header-height, 0px) + var(--notice-height, 0px));
+  flex: 1; touch-action: pan-y pinch-zoom; overflow-x: clip;
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; }
-app-report #period-panel { padding-top: 8px; }
+#period-panel :focus-visible { scroll-margin-top: var(--panel-top); }
 .period-content { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #period-panel.dragging .period-content { translate: var(--drag-x) 0; }
 .period-content[inert] { visibility: hidden; }
 /* A slow request can outlast a swipe even when the list is scrolled down. */
-#period-panel [role=status] { grid-area: 1 / 1; position: sticky; top: 0; animation: wait-for-period 150ms step-end; }
+#period-panel [role=status] { grid-area: 1 / 1; position: sticky; top: var(--panel-top); animation: wait-for-period 150ms step-end; }
 @keyframes wait-for-period { from { visibility: hidden; } }
 /* Keep the touch target still while the newly loaded content moves inside it. */
 @media (prefers-reduced-motion: no-preference) {

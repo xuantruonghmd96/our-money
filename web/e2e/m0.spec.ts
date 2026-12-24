@@ -120,12 +120,25 @@ test('sign up, record five entries in Leather Wallet, reload and verify reports'
   await page.getByRole('link', { name: /View report/ }).click();
   await page.setViewportSize({ width: 320, height: 480 });
   await expect(nav).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  async function scrollPeriod(screen: string) {
+    const header = page.locator('main > header');
+    const strip = page.getByRole('tablist', { name: 'Period' });
+    const summary = page.locator('app-summary');
+    await expect.poll(() => header.evaluate(el => el.getBoundingClientRect().top)).toBe(0);
+    const bottom = await strip.evaluate(el => el.getBoundingClientRect().bottom);
+    expect(await summary.evaluate(el => el.getBoundingClientRect().top)).toBe(bottom);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(header).toBeInViewport({ ratio: 1 });
+    expect(await strip.evaluate(el => el.getBoundingClientRect().bottom)).toBe(bottom);
+    expect(await summary.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(bottom);
+    await page.screenshot({ animations: 'disabled', path: info.outputPath(screen + '-scrolled.png') });
+  }
+  await scrollPeriod('report');
   await expect(page.getByRole('link', { name: /Debt/ })).toBeInViewport();
   await page.getByRole('link', { name: 'Back' }).click();
   await expectTab('Transactions');
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await scrollPeriod('transactions');
   const lastRow = await page.getByRole('tabpanel').locator('a.row').last().boundingBox();
   const add = await tab('Add transaction').boundingBox();
   expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(add!.y);

@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterRenderEffect, inject, input, model, output, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterRenderEffect, inject, input, model, output, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Ledger } from '../core/ledger';
 import { AddWallet } from '../features/wallets/add-wallet';
@@ -29,6 +29,14 @@ export class PeriodHeader {
 
   constructor() {
     afterRenderEffect(() => this.query()?.nativeElement.focus());
+
+    // The pinned area includes the tabs and can grow when the wallet or period label wraps.
+    const header = inject(ElementRef<HTMLElement>).nativeElement.closest('header')!;
+    const resize = new ResizeObserver(([entry]) => {
+      header.parentElement?.style.setProperty('--period-header-height', entry.borderBoxSize[0].blockSize + 'px');
+    });
+    resize.observe(header);
+    inject(DestroyRef).onDestroy(() => resize.disconnect());
   }
 
   clearSearch() {
