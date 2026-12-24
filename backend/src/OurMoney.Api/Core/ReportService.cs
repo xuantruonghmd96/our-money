@@ -50,13 +50,18 @@ public sealed class ReportService(MoneyDbContext db, TimeProvider clock)
         var user = await Account.SingleOrDefaultAsync(ct);
         if (user is null) return null;
 
-        user.BaseCurrency = request.BaseCurrency;
-        user.WeekStartsOn = (DayOfWeek)request.WeekStartsOn!.Value;
-        user.ClientUpdatedAt = clock.GetUtcNow().UtcDateTime;
-        // Prevent a concurrent Identity update from writing back stale preferences.
-        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        ApplySettings(user, request.BaseCurrency, request.WeekStartsOn!.Value, clock.GetUtcNow().UtcDateTime);
         await db.SaveChangesAsync(ct);
         return new(user.BaseCurrency, (int)user.WeekStartsOn);
+    }
+
+    internal static void ApplySettings(User user, string baseCurrency, int weekStartsOn, DateTime timestamp)
+    {
+        user.BaseCurrency = baseCurrency;
+        user.WeekStartsOn = (DayOfWeek)weekStartsOn;
+        user.ClientUpdatedAt = timestamp;
+        // Prevent a concurrent Identity update from writing back stale preferences.
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
     }
 
     public async Task<ReportResponse?> GetAsync(ReportQuery query, CancellationToken ct)

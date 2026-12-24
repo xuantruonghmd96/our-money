@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Auth;
 using OurMoney.Api.Core;
@@ -648,9 +649,9 @@ public partial class CoreApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(0, starter.TransactionCount);
     }
 
-    private async Task<HttpClient> SignInAsync(string? email = null, bool login = false)
+    private async Task<HttpClient> SignInAsync(string? email = null, bool login = false, WebApplicationFactory<Program>? factory = null)
     {
-        var client = api.Factory.CreateClient();
+        var client = (factory ?? api.Factory).CreateClient();
         var credentials = new { email = email ?? $"{Guid.NewGuid():N}@example.com", password = Password };
         if (!login)
         {

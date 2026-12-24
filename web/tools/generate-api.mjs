@@ -8,8 +8,9 @@ const resolve = item => item.$ref ? item.$ref.split('/').slice(1).reduce((node, 
 function type(schema, key = '') {
   if (schema.$ref) return schema.$ref.split('/').at(-1);
   if (schema.allOf) return schema.allOf.map(s => type(s)).join(' & ');
+  if (schema.nullable && !schema.enum?.includes(null)) return type({ ...schema, nullable: false }, key) + ' | null';
   if (schema.enum) return schema.enum.map(value => JSON.stringify(value)).join(' | ');
-  if (schema.nullable) return type({ ...schema, nullable: false }, key) + ' | null';
+  if (schema.oneOf) return schema.oneOf.map(s => type(s)).join(' | ');
   switch (schema.type) {
     case 'integer': return key.endsWith('Minor') ? 'bigint' : 'number';
     case 'boolean':
@@ -33,7 +34,12 @@ for (const [path, { parameters = [], ...operations }] of Object.entries(spec.pat
   for (const [verb, op] of Object.entries(operations)) {
     const params = [...parameters, ...op.parameters ?? []].map(resolve);
     const args = params.filter(p => p.in === 'path').map(p => p.name + ': ' + type(p.schema));
+    const headers = params.filter(p => p.in === 'header');
     const query = params.filter(p => p.in === 'query');
+    if (headers.length) {
+      const fields = headers.map(p => JSON.stringify(p.name) + (p.required ? '' : '?') + ': ' + type(p.schema));
+      args.push('headers: { ' + fields.join('; ') + ' }');
+    }
     if (query.length) {
       const fields = query.map(p => p.name + (p.required ? '' : '?') + ': ' + type(p.schema));
       args.push('query: { ' + fields.join('; ') + ' }');
@@ -43,7 +49,7 @@ for (const [path, { parameters = [], ...operations }] of Object.entries(spec.pat
     const content = resolve(op.responses[success]).content;
     const result = success === '204' ? 'void' : type((content['application/json'] ?? content['text/plain']).schema);
     const url = path.replace(/\{(\w+)\}/g, (_, key) => '${encodeURIComponent(' + key + ')}');
-    const options = [query.length ? 'query' : '', op.requestBody ? 'body' : ''].filter(Boolean);
+    const options = [headers.length ? 'headers' : '', query.length ? 'query' : '', op.requestBody ? 'body' : ''].filter(Boolean);
     const call = ["'" + verb.toUpperCase() + "'", '`' + url + '`', options.length ? '{ ' + options.join(', ') + ' }' : '{}'];
     methods.push('  ' + op.operationId + '(' + args.join(', ') + ') {\n    return this.transport.request<' +
       result + '>(' + call.join(', ') + ');\n  }');

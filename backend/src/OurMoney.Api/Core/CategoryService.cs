@@ -61,10 +61,7 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
 
         if (request.HasIcon && request.Icon != category.Icon && !await icons.CanUseAsync(request.Icon, ct))
             return new(InvalidField: "icon");
-        if (request.ParentId is Guid parent &&
-            (parent == category.Id || !await db.Categories.AnyAsync(c =>
-                c.Id == parent && c.Type == category.Type && c.ParentId == null, ct)
-                || await db.Categories.AnyAsync(c => c.ParentId == category.Id, ct)))
+        if (!await CanUseParentAsync(category, request.ParentId, ct))
             return new(InvalidField: "parentId");
 
         if (request.HasWallets)
@@ -133,30 +130,40 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
         var category = await db.Categories.SingleOrDefaultAsync(c => c.Id == id, ct);
         if (category is null) return new(Missing: true);
         if (category.OwnerId is null) return new(Locked: true);
-        var now = clock.GetUtcNow().UtcDateTime;
+        await StageDeletionAsync(category, clock.GetUtcNow().UtcDateTime, ct);
+        // The context and database both guard against live references.
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new();
+    }
+
+    internal async Task<bool> CanUseParentAsync(Category category, Guid? parent, CancellationToken ct) =>
+        parent is null || (parent != category.Id && await db.Categories.AnyAsync(c =>
+            c.Id == parent && c.Type == category.Type && c.ParentId == null, ct)
+            && !await db.Categories.AnyAsync(c => c.ParentId == category.Id, ct));
+
+    internal async Task StageDeletionAsync(Category category, DateTime timestamp, CancellationToken ct)
+    {
+        var id = category.Id;
         foreach (var child in await db.Categories.Where(c => c.ParentId == id).ToListAsync(ct))
         {
             child.ParentId = null;
-            child.ClientUpdatedAt = now;
+            if (child.ClientUpdatedAt < timestamp) child.ClientUpdatedAt = timestamp;
         }
         var assignments = await db.CategoryWallets.Where(a => a.CategoryId == id).ToListAsync(ct);
         foreach (var assignment in assignments)
         {
             assignment.IsDeleted = true;
-            assignment.ClientUpdatedAt = now;
+            if (assignment.ClientUpdatedAt < timestamp) assignment.ClientUpdatedAt = timestamp;
         }
         var settings = await db.UserCategorySettings.SingleOrDefaultAsync(s => s.CategoryId == id, ct);
         if (settings is not null)
         {
             settings.IsDeleted = true;
-            settings.ClientUpdatedAt = now;
+            if (settings.ClientUpdatedAt < timestamp) settings.ClientUpdatedAt = timestamp;
         }
         category.IsDeleted = true;
-        category.ClientUpdatedAt = now;
-        // The context and database both guard against live references.
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return new();
+        category.ClientUpdatedAt = timestamp;
     }
 
     public async Task<CategoryWrite> MergeAsync(Guid id, Guid destinationId, CancellationToken ct)

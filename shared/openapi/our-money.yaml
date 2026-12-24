@@ -1,7 +1,7 @@
 openapi: 3.0.4
 info:
   title: Our Money API
-  version: 1.3.0
+  version: 1.5.0
 security:
   - bearerAuth: []
 paths:
@@ -672,8 +672,85 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/sync/push:
+    post:
+      operationId: pushSync
+      summary: Apply the account’s pending changes in dependency order
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - $ref: '#/components/parameters/PushIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPush' }
+      responses:
+        '200':
+          description: One result per input, in input order. Reusing the key and change list resumes any unfinished chunks and returns the original results for committed chunks.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPushResult' }
+        '400': { $ref: '#/components/responses/InvalidSyncRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SyncForbidden' }
+        '409':
+          description: The key belongs to a different change list, or concurrent writes prevented completion. A temporary push conflict can be retried with the same key and change list.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ProblemDetails'
+                  - type: object
+                    required: [code]
+                    properties:
+                      code: { type: string, enum: [idempotency_key_conflict, sync_push_conflict] }
+  /api/v1/sync/pull:
+    get:
+      operationId: pullSync
+      summary: Pull all visible changes and tombstones in a single snapshot
+      parameters:
+        - $ref: '#/components/parameters/AppVersion'
+        - name: cursor
+          in: query
+          description: Previous pull cursor. The overlap is inclusive and defaults to five seconds. Omit for a full snapshot.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Unpaginated snapshot. Supports gzip when requested with Accept-Encoding.
+          headers:
+            Content-Encoding:
+              schema: { type: string, enum: [gzip] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncSnapshot' }
+        '400': { $ref: '#/components/responses/InvalidSyncRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/SyncForbidden' }
+        '409':
+          description: A write is still in progress. Retry the pull with the same cursor.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ProblemDetails'
+                  - type: object
+                    required: [code]
+                    properties:
+                      code: { type: string, enum: [sync_pull_busy] }
 components:
   parameters:
+    AppVersion:
+      name: X-App-Version
+      in: header
+      required: true
+      description: Android build number (versionCode).
+      schema: { type: integer, format: int32, minimum: 1 }
+    PushIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated UUIDv7 scoped to the signed-in account. Keep the key, changes and their order on retry. Generate a new key for a new batch.
+      schema: { type: string, format: uuid }
     Id:
       name: id
       in: path
@@ -708,6 +785,224 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    SyncChange:
+      oneOf:
+        - $ref: '#/components/schemas/SyncWalletChange'
+        - $ref: '#/components/schemas/SyncCategoryChange'
+        - $ref: '#/components/schemas/SyncCategorySettingChange'
+        - $ref: '#/components/schemas/SyncCategoryWalletChange'
+        - $ref: '#/components/schemas/SyncEventChange'
+        - $ref: '#/components/schemas/SyncParticipantChange'
+        - $ref: '#/components/schemas/SyncTransactionChange'
+        - $ref: '#/components/schemas/SyncPreferencesChange'
+      discriminator:
+        propertyName: entity
+        mapping:
+          wallet: '#/components/schemas/SyncWalletChange'
+          category: '#/components/schemas/SyncCategoryChange'
+          categorySetting: '#/components/schemas/SyncCategorySettingChange'
+          categoryWallet: '#/components/schemas/SyncCategoryWalletChange'
+          event: '#/components/schemas/SyncEventChange'
+          participant: '#/components/schemas/SyncParticipantChange'
+          transaction: '#/components/schemas/SyncTransactionChange'
+          preferences: '#/components/schemas/SyncPreferencesChange'
+    SyncChangeBase:
+      type: object
+      required: [id, clientUpdatedAt, isDeleted]
+      properties:
+        id: { type: string, format: uuid, description: Client-generated UUIDv7. For preferences this is the signed-in account ID. }
+        clientUpdatedAt: { type: string, format: date-time, description: UTC instant clamped to server time. A tie keeps the existing row. }
+        isDeleted: { type: boolean, description: A tombstone preserves the existing row fields. }
+    SyncWalletChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [wallet] }
+            data: { $ref: '#/components/schemas/SyncWallet' }
+    SyncCategoryChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [category] }
+            data: { $ref: '#/components/schemas/SyncCategory' }
+    SyncCategorySettingChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [categorySetting] }
+            data: { $ref: '#/components/schemas/SyncCategorySetting' }
+    SyncCategoryWalletChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [categoryWallet] }
+            data: { $ref: '#/components/schemas/SyncCategoryWallet' }
+    SyncEventChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [event] }
+            data: { $ref: '#/components/schemas/SyncEvent' }
+    SyncParticipantChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [participant] }
+            data: { $ref: '#/components/schemas/SyncParticipant' }
+    SyncTransactionChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [transaction] }
+            data: { $ref: '#/components/schemas/SyncTransaction' }
+    SyncPreferencesChange:
+      allOf:
+        - $ref: '#/components/schemas/SyncChangeBase'
+        - type: object
+          required: [entity, data]
+          properties:
+            entity: { type: string, enum: [preferences] }
+            data: { $ref: '#/components/schemas/SyncPreferences' }
+    SyncRow:
+      allOf:
+        - $ref: '#/components/schemas/SyncChange'
+        - type: object
+          required: [ownerId, updatedAt]
+          properties:
+            ownerId: { type: string, format: uuid, nullable: true, description: Null for shared categories and account preferences. }
+            updatedAt: { type: string, format: date-time }
+    SyncWallet:
+      type: object
+      required: [name, type, currency, isArchived, excludeFromTotal]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        type: { type: string, enum: [regular, credit] }
+        currency: { $ref: '#/components/schemas/Currency' }
+        creditLimitMinor: { type: integer, format: int64, minimum: 0, nullable: true }
+        icon: { type: string, nullable: true }
+        isArchived: { type: boolean }
+        excludeFromTotal: { type: boolean }
+    SyncCategory:
+      type: object
+      required: [type, appliesToAllWallets]
+      properties:
+        type: { type: string, enum: [income, expense, debt], description: Debt categories are shared and read-only. }
+        name: { type: string, nullable: true, description: Required on custom categories. }
+        icon: { type: string, nullable: true }
+        parentId: { type: string, format: uuid, nullable: true }
+        appliesToAllWallets: { type: boolean }
+        systemKey: { type: string, nullable: true, readOnly: true }
+        debtDirection: { type: string, enum: [inflow, outflow], nullable: true, readOnly: true }
+    SyncCategorySetting:
+      type: object
+      required: [categoryId, hiddenFromCreation, restrictSystemWallets]
+      properties:
+        categoryId: { type: string, format: uuid }
+        hiddenFromCreation: { type: boolean }
+        restrictSystemWallets: { type: boolean }
+    SyncCategoryWallet:
+      type: object
+      required: [categoryId, walletId]
+      properties:
+        categoryId: { type: string, format: uuid }
+        walletId: { type: string, format: uuid }
+    SyncEvent:
+      type: object
+      required: [name, icon]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        icon: { type: string }
+        startDate: { type: string, format: date, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+    SyncParticipant:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        avatar: { type: string, nullable: true }
+    SyncTransaction:
+      type: object
+      required: [walletId, categoryId, amountMinor, occurredAt, localDate, includeInReports, reportFlagOverridden]
+      properties:
+        walletId: { type: string, format: uuid }
+        categoryId: { type: string, format: uuid }
+        amountMinor: { type: integer, format: int64, minimum: 1 }
+        occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
+        localDate: { type: string, format: date }
+        note: { type: string, nullable: true }
+        includeInReports: { type: boolean, description: On push this value is a manual choice when reportFlagOverridden is true. }
+        reportFlagOverridden: { type: boolean }
+        eventId: { type: string, format: uuid, nullable: true }
+        participantId: { type: string, format: uuid, nullable: true }
+        transferDestinationId: { type: string, format: uuid, nullable: true, description: Set on the sending side. Submit both sides when creating a transfer. }
+        transferFeeId: { type: string, format: uuid, nullable: true, description: Optional fee row sent with the new transfer. }
+        transferRate: { type: string, nullable: true, readOnly: true, description: Calculated by the server. }
+        createdBy: { type: string, format: uuid, readOnly: true }
+        lastEditedBy: { type: string, format: uuid, readOnly: true }
+        origin: { type: string, enum: [openingBalance, balanceAdjustment], nullable: true, writeOnly: true, description: For new automatic entries in system Other. }
+    SyncPreferences:
+      type: object
+      required: [baseCurrency, weekStartsOn, language]
+      properties:
+        baseCurrency: { $ref: '#/components/schemas/Currency' }
+        weekStartsOn: { type: integer, minimum: 0, maximum: 6 }
+        language: { type: string, enum: [en, vi] }
+    SyncPush:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/SyncChange' }
+    SyncPushResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/SyncResult' }
+    SyncResult:
+      type: object
+      required: [index, id, status]
+      properties:
+        index: { type: integer, minimum: 0 }
+        id: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [accepted, unchanged, rejected] }
+        reason:
+          type: string
+          nullable: true
+          enum: [null, category_in_use, category_locked, category_unavailable, dependency_rejected, duplicate_record,
+            icon_unavailable, immutable_assignment, immutable_avatar, immutable_category_reference, immutable_category_type,
+            immutable_wallet_fields, invalid_assignment, invalid_automatic_entry, invalid_category, invalid_category_parent,
+            invalid_dependency, invalid_event, invalid_participant, invalid_preferences, invalid_record, invalid_transaction,
+            invalid_transfer, invalid_wallet, invalid_wallet_scope, record_conflict, reference_unavailable]
+        walletId: { type: string, format: uuid, nullable: true }
+        localDate: { type: string, format: date, nullable: true }
+        amountMinor: { type: integer, format: int64, nullable: true }
+    SyncSnapshot:
+      type: object
+      required: [cursor, rows]
+      properties:
+        cursor: { type: string, format: date-time, nullable: true, description: Maximum updatedAt returned, or the input cursor for an empty result. }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/SyncRow' }
     Currency:
       type: string
       pattern: '^[A-Z]{3}$'
@@ -1123,6 +1418,27 @@ components:
           description: Access token lifetime in seconds.
           example: 1800
   responses:
+    InvalidSyncRequest:
+      description: Invalid sync request. A missing or invalid header has a stable code.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ValidationProblemDetails'
+              - type: object
+                properties:
+                  code: { type: string, enum: [invalid_app_version, invalid_idempotency_key] }
+    SyncForbidden:
+      description: An app update is required or the account is unavailable.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { type: string, enum: [app_update_required, account_unavailable] }
+                  minimumAppVersion: { type: integer, format: int32 }
     ReportSettings:
       description: Reporting preferences for the signed-in account.
       content:

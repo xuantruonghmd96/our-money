@@ -2,10 +2,12 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Auth;
 using OurMoney.Api.Core;
 using OurMoney.Api.Data;
+using OurMoney.Api.Sync;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers(options =>
@@ -59,6 +61,18 @@ builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<ParticipantService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<SyncMutations>();
+builder.Services.AddScoped<SyncPushService>();
+builder.Services.AddScoped<SyncPullService>();
+builder.Services.AddOptions<SyncOptions>().BindConfiguration("Sync")
+    .Validate(options => options.MinimumAppVersion >= 1 && options.PullOverlapSeconds >= 1,
+        "Sync requires a positive minimum build and pull overlap.").ValidateOnStart();
+builder.Services.AddResponseCompression(options =>
+{
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ["application/json"];
+    options.EnableForHttps = true;
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDbContext<MoneyDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("OurMoney"), postgres => postgres.SetPostgresVersion(18, 0)));
@@ -92,6 +106,9 @@ if (app.Environment.IsDevelopment())
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseWhen(context => HttpMethods.IsGet(context.Request.Method) &&
+    string.Equals(context.Request.Path.Value, "/api/v1/sync/pull", StringComparison.OrdinalIgnoreCase),
+    branch => branch.UseResponseCompression());
 app.MapControllers();
 app.Run();
 
