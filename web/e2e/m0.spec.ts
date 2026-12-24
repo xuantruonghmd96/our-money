@@ -94,7 +94,7 @@ test('sign up, record five entries in Leather Wallet, reload and verify reports'
   const lunch = rows.filter({ hasText: 'Lunch' });
   await expect(lunch.locator('.sub')).toHaveText('Lunch');
   await expect(lunch.locator('.amount > span:not(.sr)')).toHaveText('80,000');
-  await expect(lunch.getByRole('img', { name: 'Leather Wallet' }).locator('img')).toHaveCSS('width', '20px');
+  await expect(lunch.getByRole('img', { name: 'Leather Wallet' }).locator('.avatar')).toHaveCSS('width', '20px');
   const daily = page.locator('.daily');
   await expect(daily).toHaveText('+3,999,056,001');
   await expect(daily).toHaveCSS('color', await page.locator('.balance').evaluate(el => getComputedStyle(el).color));
