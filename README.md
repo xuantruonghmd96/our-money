@@ -167,6 +167,17 @@ Install on a device or emulator with Google Play services. Sign in while online,
 
 Install Playwright's bundled Chromium with `npx playwright install chromium` from `web/`, or set `OUR_MONEY_BROWSER=chrome` to run either command with installed Google Chrome. Failures retain screenshots and traces under `web/test-results/`.
 
+### Run the live sync tests
+
+With the pinned Node, .NET, and Flutter SDKs, run `dotnet restore --locked-mode` and `dotnet tool restore` in `backend/`, then `flutter pub get --enforce-lockfile` in `mobile/`. Use PostgreSQL 18 on loopback with `createdb` and `dropdb` on your path and a role that can create databases. The runner accepts `PGHOST`, `PGPORT`, `PGUSER`, and `PGPASSWORD`.
+
+```sh
+cd mobile
+node tool/test-sync-live.mjs
+```
+
+The runner starts the real API with a disposable database and email inbox. Two independent SQLite files represent Android devices on one account. The tests cover offline edits, conflicts, clock skew, tombstones, replay after a lost push response, and Full resync. The Android CI job runs this suite alongside the regular Flutter tests.
+
 ### Foundation endpoints
 
 In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the shared OpenAPI contract and try API requests.
