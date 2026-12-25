@@ -9,6 +9,46 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('No transactions this month')).toBeVisible();
 });
 
+test('compact bottom navigation stays flush with the viewport and clears the safe area', async ({ page }) => {
+  const nav = page.getByRole('navigation');
+  const add = nav.getByRole('link', { name: 'Add transaction' });
+  const viewportHeight = 360;
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: viewportHeight });
+    await expect(nav).toHaveCSS('height', '56px');
+    await expect(add).toHaveCSS('height', '56px');
+    await expectBottomNavInViewport(nav);
+    const bounds = (await nav.boundingBox())!;
+    expect(bounds.y + bounds.height).toBe(viewportHeight);
+    expect((await add.boundingBox())!.y).toBeLessThan(bounds.y);
+  }
+
+  await nav.getByRole('link', { name: 'Account' }).tap();
+  const lastRow = page.getByRole('button', { name: 'Sign out' });
+  await expect(lastRow).toBeAttached();
+  await page.addStyleTag({ content: '.bottom-nav { --nav-bottom-inset: 24px; }' });
+  await expect(nav).toHaveCSS('height', '80px');
+  const bounds = (await nav.boundingBox())!;
+  expect(bounds.y + bounds.height).toBe(viewportHeight);
+  for (const control of await nav.locator(':scope > *').all()) {
+    const { y, height } = (await control.boundingBox())!;
+    expect(height).toBeGreaterThanOrEqual(48);
+    expect(y + height).toBeLessThanOrEqual(viewportHeight - 24);
+  }
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(() => nav.boundingBox()).toEqual(bounds);
+  await expect(lastRow).toBeInViewport({ ratio: 1 });
+  await expect.poll(async () => {
+    const row = (await lastRow.boundingBox())!;
+    return row.y + row.height;
+  }).toBeLessThanOrEqual((await add.boundingBox())!.y);
+  await add.tap();
+  await expect(page).toHaveURL(/\/transactions\/new$/);
+  await expect(nav).toHaveCount(0);
+});
+
 test('large text: periods and bottom navigation fit without clipping labels', async ({ page }) => {
   const nav = page.getByRole('navigation');
   const tabs = page.getByRole('tablist');

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final app = find.byType(Scaffold);
+    final systemBars = find.byType(AnnotatedRegion<SystemUiOverlayStyle>);
     expect(Theme.of(tester.element(app)).extension<MoneyTokens>(), lightTokens);
+    final lightStyle = tester
+        .widget<AnnotatedRegion<SystemUiOverlayStyle>>(systemBars)
+        .value;
+    expect(lightStyle.systemNavigationBarColor, lightTokens.nav);
+    expect(lightStyle.systemNavigationBarIconBrightness, Brightness.dark);
+    expect(lightStyle.systemNavigationBarContrastEnforced, isFalse);
     expect(
       tester.getSize(find.bySemanticsLabel('Add transaction')),
       const Size.square(navAddSize),
@@ -50,6 +58,50 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpAndSettle();
     expect(Theme.of(tester.element(app)).extension<MoneyTokens>(), darkTokens);
+    final darkStyle = tester
+        .widget<AnnotatedRegion<SystemUiOverlayStyle>>(systemBars)
+        .value;
+    expect(darkStyle.systemNavigationBarColor, darkTokens.nav);
+    expect(darkStyle.systemNavigationBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('compact navigation reaches the edge above system controls', (
+    tester,
+  ) async {
+    const screen = Size(390, 844);
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+
+    await tester.pumpWidget(const ProviderScope(child: OurMoneyApp()));
+    for (final inset in [0.0, 24.0, 48.0]) {
+      final padding = FakeViewPadding(bottom: inset);
+      tester.view.padding = padding;
+      tester.view.viewPadding = padding;
+      await tester.pumpAndSettle();
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      final navigation = find.byWidget(scaffold.bottomNavigationBar!);
+      final bounds = tester.getRect(navigation);
+      expect(bounds.bottom, screen.height);
+      expect(bounds.height, 56 + inset);
+      final tabs = find.descendant(
+        of: navigation,
+        matching: find.byType(InkWell),
+      );
+      expect(tabs, findsNWidgets(4));
+      for (var i = 0; i < 4; i++) {
+        final target = tester.getRect(tabs.at(i));
+        expect(target.height, greaterThanOrEqualTo(48));
+        expect(target.bottom, lessThanOrEqualTo(screen.height - inset));
+      }
+      final add = tester.getRect(find.bySemanticsLabel('Add transaction'));
+      expect(add.size, const Size.square(56));
+      expect(add.top, bounds.top - 8);
+    }
   });
 
   testWidgets('theme and Vietnamese selection persist across app launches', (
@@ -104,8 +156,10 @@ void main() {
   ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await tester.pumpWidget(
       ProviderScope(
