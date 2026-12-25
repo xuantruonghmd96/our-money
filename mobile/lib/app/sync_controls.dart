@@ -70,9 +70,11 @@ class SyncRejectionNotice extends ConsumerWidget {
     final reason = _reason(copy, rejection.reason);
     final details = [
       if (rejection.amountMinor case final amount?)
-        copy.syncRejectedAmount(
-          _formatAmount(amount, rejection.currency, locale),
-        ),
+        rejection.currency == null
+            ? copy.syncRejectedAmountMinor(_formatAmount(amount, null, locale))
+            : copy.syncRejectedAmount(
+                _formatAmount(amount, rejection.currency, locale),
+              ),
       if (date != null)
         copy.syncRejectedDate(DateFormat.yMMMd(locale).format(date)),
       if (rejection.wallet case final wallet?) copy.syncRejectedWallet(wallet),

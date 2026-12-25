@@ -32,6 +32,14 @@
       }
     }
   },
+  "syncRejectedAmountMinor": "Amount in minor units: {amount}",
+  "@syncRejectedAmountMinor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "syncRejectedDate": "Date: {date}",
   "@syncRejectedDate": {
     "placeholders": {

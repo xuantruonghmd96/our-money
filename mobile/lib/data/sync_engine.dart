@@ -68,13 +68,13 @@ class SyncEngine {
         await store.completePush(push, result);
       }
 
-      final cursor = full ? null : await store.readCursor();
+      final pull = await store.beginPull(full: full);
       final snapshot = await _api.pullSync(
         xAppVersion: _appVersion,
-        cursor: cursor?.toIso8601String(),
+        cursor: pull.cursor?.toIso8601String(),
       );
-      await store.applySnapshot(snapshot, full: full);
-      return null;
+      final applied = await store.applySnapshot(snapshot, pull);
+      return applied ? null : SyncFailure.busy;
     } on DioException catch (error) {
       final body = error.response?.data;
       final code = body is Map ? body['code'] : null;

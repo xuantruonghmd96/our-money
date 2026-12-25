@@ -53,6 +53,11 @@ void main() {
   Future<WalletRow> visibleWallet() async =>
       (await store.watchRows(db.wallets, (row) => row.id).first).single;
 
+  Future<void> seedSnapshot(SyncSnapshot snapshot, {required bool full}) async {
+    final pull = await store.beginPull(full: full);
+    expect(await store.applySnapshot(snapshot, pull), isTrue);
+  }
+
   test(
     'each observed table refreshes when its confirmed rows change',
     () async {
@@ -69,8 +74,8 @@ void main() {
       expect(wallets.current, isEmpty);
       expect(participants.current, isEmpty);
 
-      await store.applySnapshot(
-        _snapshot([
+      await seedSnapshot(
+        _fullSnapshot([
           _server(
             const SyncParticipantChange(
               id: _participant,
@@ -93,8 +98,8 @@ void main() {
   test(
     'v1 upgrades in place with ledger data and an empty sync state',
     () async {
-      await store.applySnapshot(
-        _snapshot([_server(_walletChange('Cash'))]),
+      await seedSnapshot(
+        _fullSnapshot([_server(_walletChange('Cash'))]),
         full: true,
       );
       await db.customStatement('DROP TABLE sync_rejections');
@@ -112,10 +117,33 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        2,
+        3,
       );
     },
   );
+
+  test('v2 upgrade keeps the cursor and in-flight push', () async {
+    await seedSnapshot(
+      _fullSnapshot([_server(_walletChange('Confirmed'), updatedAt: _next)]),
+      full: true,
+    );
+    await store.saveEdits([_walletChange('Pending')]);
+    final original = (await store.nextPush())!;
+    await db.customStatement('ALTER TABLE sync_state DROP COLUMN generation');
+    await db.customStatement('PRAGMA user_version = 2');
+    await db.close();
+    openDatabase();
+
+    expect((await visibleWallet()).name, 'Pending');
+    expect(await store.readCursor(), DateTime.parse(_next));
+    expect((await db.select(db.syncState).getSingle()).generation, 0);
+    final replay = (await store.nextPush())!;
+    expect(replay.key, original.key);
+    expect(
+      replay.body.toJson(forRequest: true),
+      original.body.toJson(forRequest: true),
+    );
+  });
 
   test(
     'pull maps every entity, keeps microseconds and applies full tombstones',
@@ -206,6 +234,19 @@ void main() {
         'expense.other',
       );
 
+      final visibleTransactions = StreamIterator(
+        store.watchRows(db.transactions, (row) => row.id),
+      );
+      addTearDown(visibleTransactions.cancel);
+      expect(await visibleTransactions.moveNext(), isTrue);
+      expect(visibleTransactions.current, [transaction]);
+      await store.saveEdits([
+        _walletChange('Credit', deleted: true, icon: 'wallet'),
+      ]);
+      expect(await visibleTransactions.moveNext(), isTrue);
+      expect(visibleTransactions.current, isEmpty);
+      expect(await db.select(db.transactions).getSingle(), transaction);
+
       api.onPull = (cursor) async {
         expect(cursor, _next);
         return _snapshot([
@@ -215,11 +256,16 @@ void main() {
         ]);
       };
       expect(await engine.sync(), isNull);
-      final wallet = await visibleWallet();
+      final wallet = await db.select(db.wallets).getSingle();
       expect(wallet.isDeleted, isTrue);
       expect(wallet.icon, isNull);
       expect(wallet.name, 'Credit');
       expect(await db.select(db.transactions).getSingle(), transaction);
+      expect(await store.watchRows(db.wallets, (row) => row.id).first, isEmpty);
+      expect(
+        await store.watchRows(db.transactions, (row) => row.id).first,
+        isEmpty,
+      );
       final settings = await db.select(db.userCategorySettings).get();
       expect(settings.singleWhere((row) => !row.isDeleted).id, _replacement);
 
@@ -264,7 +310,7 @@ void main() {
         );
         return _accept(body);
       };
-      api.onPull = (_) async => _snapshot([
+      api.onPull = (_) async => _fullSnapshot([
         _server(_walletChange('Server winner'), updatedAt: _last),
       ]);
       expect(await engine.sync(), isNull);
@@ -293,7 +339,8 @@ void main() {
     expect(api.pushes[1].json, original.json);
     expect((await visibleWallet()).name, 'Cash');
 
-    api.onPull = (_) async => _snapshot([_server(_walletChange('Existing'))]);
+    api.onPull = (_) async =>
+        _fullSnapshot([_server(_walletChange('Existing'))]);
     expect(await engine.sync(), isNull);
     expect(api.calls, ['push', 'push', 'pull', 'pull']);
     expect((await visibleWallet()).name, 'Existing');
@@ -335,7 +382,7 @@ void main() {
       expect(notice.reason, 'invalid_transaction');
       expect((await visibleWallet()).name, 'Cash');
 
-      api.onPull = (_) async => _snapshot([_server(_walletChange('Cash'))]);
+      api.onPull = (_) async => _fullSnapshot([_server(_walletChange('Cash'))]);
       expect(await engine.sync(), isNull);
       expect(api.calls, ['push', 'pull', 'pull']);
       await store.dismissRejection(notice.id);
@@ -346,8 +393,8 @@ void main() {
   test(
     'an edit made during full resync stays visible and schedules a push',
     () async {
-      await store.applySnapshot(
-        _snapshot([_server(_walletChange('Original'))]),
+      await seedSnapshot(
+        _fullSnapshot([_server(_walletChange('Original'))]),
         full: true,
       );
       final pulling = Completer<void>();
@@ -374,7 +421,7 @@ void main() {
         throw _offline();
       };
       snapshot.complete(
-        _snapshot([_server(_walletChange('Pulled'), updatedAt: _next)]),
+        _fullSnapshot([_server(_walletChange('Pulled'), updatedAt: _next)]),
       );
       expect(await full, isNull);
       await pushed.future;
@@ -386,14 +433,14 @@ void main() {
   );
 
   test('full resync pushes first and rolls back a broken snapshot', () async {
-    await store.applySnapshot(
-      _snapshot([_server(_walletChange('Original'))]),
+    await seedSnapshot(
+      _fullSnapshot([_server(_walletChange('Original'))]),
       full: true,
     );
     await store.saveEdits([_walletChange('Local')]);
     api.onPull = (cursor) async {
       expect(cursor, isNull);
-      return _snapshot([_server(_transactionChange(), updatedAt: _next)]);
+      return _fullSnapshot([_server(_transactionChange(), updatedAt: _next)]);
     };
 
     expect(await engine.sync(full: true), SyncFailure.failed);
@@ -402,22 +449,208 @@ void main() {
     expect((await visibleWallet()).name, 'Local');
     expect(await store.readCursor(), DateTime.parse(_start));
 
-    api.onPull = (_) async => _snapshot([
+    api.onPull = (_) async => _fullSnapshot([
       _server(_walletChange('Forbidden'), ownerId: _otherAccount),
     ]);
     expect(await engine.sync(full: true), SyncFailure.failed);
     expect((await db.select(db.wallets).getSingle()).name, 'Original');
 
-    api.onPull = (_) async => _snapshot([]);
+    for (final response in [
+      _snapshot([]),
+      _snapshot([_server(_walletChange('Incomplete'), updatedAt: _next)]),
+    ]) {
+      api.onPull = (_) async => response;
+      expect(await engine.sync(full: true), SyncFailure.failed);
+      expect((await db.select(db.wallets).getSingle()).name, 'Original');
+      expect((await visibleWallet()).name, 'Local');
+      expect(await store.readCursor(), DateTime.parse(_start));
+    }
+
+    api.onPull = (_) async =>
+        _fullSnapshot([_server(_walletChange('Confirmed'), updatedAt: _next)]);
     expect(await engine.sync(full: true), isNull);
-    expect(await db.select(db.wallets).get(), isEmpty);
-    expect(await store.readCursor(), isNull);
-    expect(api.calls, ['push', 'pull', 'pull', 'pull']);
+    expect((await visibleWallet()).name, 'Confirmed');
+    expect(await store.readCursor(), DateTime.parse(_next));
+    expect(api.calls, ['push', 'pull', 'pull', 'pull', 'pull', 'pull']);
+  });
+
+  for (final newerPullApplied in [false, true]) {
+    test(
+      'old pull cannot undo a newer push (newer pull applied: $newerPullApplied)',
+      () async {
+        await seedSnapshot(
+          _fullSnapshot([_server(_walletChange('Original'))]),
+          full: true,
+        );
+        final requested = Completer<void>();
+        final oldSnapshot = Completer<SyncSnapshot>();
+        api.onPull = (cursor) async {
+          expect(cursor, _start);
+          requested.complete();
+          return oldSnapshot.future;
+        };
+        final oldRun = engine.sync();
+        await requested.future;
+
+        await store.saveEdits([_walletChange('Pending newer edit')]);
+        final newApi = _Api()
+          ..onPull = (_) async {
+            if (!newerPullApplied) throw _offline();
+            return _snapshot([
+              _server(_walletChange('New server state'), updatedAt: _last),
+            ]);
+          };
+        final replacement = SyncEngine(
+          store: SyncStore(db),
+          api: newApi,
+          appVersion: 7,
+        );
+        expect(
+          await replacement.sync(),
+          newerPullApplied ? null : SyncFailure.offline,
+        );
+        oldSnapshot.complete(
+          _snapshot([
+            _server(_walletChange('Stale server state'), updatedAt: _next),
+          ]),
+        );
+
+        expect(await oldRun, SyncFailure.busy);
+        expect(
+          (await visibleWallet()).name,
+          newerPullApplied ? 'New server state' : 'Pending newer edit',
+        );
+        expect(
+          await store.readCursor(),
+          DateTime.parse(newerPullApplied ? _last : _start),
+        );
+        final edits = await db.select(db.pendingEdits).get();
+        if (newerPullApplied) {
+          expect(edits, isEmpty);
+        } else {
+          expect(edits.single.awaitingPull, isTrue);
+        }
+      },
+    );
+  }
+
+  test(
+    'a newer pull supersedes an older pull before either response arrives',
+    () async {
+      await seedSnapshot(
+        _fullSnapshot([_server(_walletChange('Original'))]),
+        full: true,
+      );
+      final oldRequested = Completer<void>();
+      final oldSnapshot = Completer<SyncSnapshot>();
+      api.onPull = (_) async {
+        oldRequested.complete();
+        return oldSnapshot.future;
+      };
+      final oldRun = engine.sync();
+      await oldRequested.future;
+
+      final newRequested = Completer<void>();
+      final newSnapshot = Completer<SyncSnapshot>();
+      final newApi = _Api()
+        ..onPull = (_) async {
+          newRequested.complete();
+          return newSnapshot.future;
+        };
+      final replacement = SyncEngine(
+        store: SyncStore(db),
+        api: newApi,
+        appVersion: 7,
+      );
+      final newRun = replacement.sync();
+      await newRequested.future;
+
+      oldSnapshot.complete(
+        _snapshot([_server(_walletChange('Stale'), updatedAt: _next)]),
+      );
+      expect(await oldRun, SyncFailure.busy);
+      expect((await visibleWallet()).name, 'Original');
+      expect(await store.readCursor(), DateTime.parse(_start));
+
+      newSnapshot.complete(
+        _snapshot([_server(_walletChange('Current'), updatedAt: _last)]),
+      );
+      expect(await newRun, isNull);
+      expect((await visibleWallet()).name, 'Current');
+      expect(await store.readCursor(), DateTime.parse(_last));
+    },
+  );
+
+  test(
+    'a rejected transaction uses the wallet awaiting pull from an earlier push',
+    () async {
+      await store.saveEdits([_walletChange('Dollar cash', currency: 'USD')]);
+      api.onPush = (_, _) async => throw _offline();
+      expect(await engine.sync(), SyncFailure.offline);
+      await store.saveEdits([_transactionChange()]);
+
+      api.onPush = (_, body) async => body.changes.single is SyncWalletChange
+          ? _accept(body)
+          : const SyncPushResult(
+              results: [
+                SyncResult(
+                  index: 0,
+                  id: _transaction,
+                  status: SyncResultStatus.rejected,
+                  reason: SyncResultReason.invalidTransaction,
+                ),
+              ],
+            );
+      api.onPull = (_) async => throw _offline();
+      expect(await engine.sync(), SyncFailure.offline);
+
+      final notice = (await store.watchRejection().first)!;
+      expect(notice.wallet, 'Dollar cash');
+      expect(notice.currency, 'USD');
+      expect(notice.amountMinor, _amount);
+    },
+  );
+
+  test('a rejected wallet edit identifies the submitted wallet', () async {
+    await store.saveEdits([_walletChange('Dollar cash', currency: 'USD')]);
+    api.onPush = (_, _) async => const SyncPushResult(
+      results: [
+        SyncResult(
+          index: 0,
+          id: _wallet,
+          status: SyncResultStatus.rejected,
+          reason: SyncResultReason.invalidWallet,
+        ),
+      ],
+    );
+    api.onPull = (_) async => throw _offline();
+    expect(await engine.sync(), SyncFailure.offline);
+
+    final notice = (await store.watchRejection().first)!;
+    expect(notice.wallet, 'Dollar cash');
+    expect(notice.currency, 'USD');
   });
 }
 
 SyncSnapshot _snapshot(List<SyncRow> rows, {String? cursor}) =>
     SyncSnapshot(cursor: cursor, rows: rows);
+
+SyncSnapshot _fullSnapshot(List<SyncRow> rows) => _snapshot([
+  _server(
+    const SyncPreferencesChange(
+      id: _account,
+      clientUpdatedAt: _start,
+      isDeleted: false,
+      data: SyncPreferences(
+        baseCurrency: 'VND',
+        weekStartsOn: 1,
+        language: SyncPreferencesLanguage.vi,
+      ),
+    ),
+    ownerId: null,
+  ),
+  ...rows,
+]);
 
 SyncRow _server(
   SyncChange change, {
@@ -429,6 +662,7 @@ SyncWalletChange _walletChange(
   String name, {
   bool deleted = false,
   String? icon,
+  String currency = 'VND',
 }) => SyncWalletChange(
   id: _wallet,
   clientUpdatedAt: _start,
@@ -436,7 +670,7 @@ SyncWalletChange _walletChange(
   data: SyncWallet(
     name: name,
     type: SyncWalletType.regular,
-    currency: 'VND',
+    currency: currency,
     icon: icon,
     isArchived: false,
     excludeFromTotal: false,

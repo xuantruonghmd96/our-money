@@ -245,7 +245,7 @@ void main() {
   });
 
   test(
-    'schema v2 persists exact values, references and complete tombstones',
+    'schema v3 persists exact values, references and complete tombstones',
     () async {
       final directory = await _temporaryDirectory();
       final original = MoneyDatabase.forAccount(_account, directory: directory);
@@ -255,7 +255,7 @@ void main() {
       const rate = '123456789012.1234567890123456';
 
       try {
-        expect(original.schemaVersion, 2);
+        expect(original.schemaVersion, 3);
         await original.transaction(() async {
           // Deferred references allow the pulled rows to arrive in a different order.
           await original
@@ -367,7 +367,7 @@ void main() {
       addTearDown(reopened.close);
       expect(
         (await reopened.customSelect('PRAGMA user_version').getSingle()).data,
-        {'user_version': 2},
+        {'user_version': 3},
       );
       expect(
         reopened.allTables.map((table) => table.actualTableName),

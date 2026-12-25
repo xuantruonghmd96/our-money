@@ -25,6 +25,7 @@
   "syncFailed": "Không thể hoàn tất đồng bộ. Vui lòng thử lại.",
   "syncRejectedTitle": "Không thể đồng bộ một thay đổi",
   "syncRejectedAmount": "Số tiền: {amount}",
+  "syncRejectedAmountMinor": "Số tiền theo đơn vị nhỏ nhất: {amount}",
   "syncRejectedDate": "Ngày: {date}",
   "syncRejectedWallet": "Ví: {wallet}",
   "syncRejectedReason": "Lý do: {reason}",

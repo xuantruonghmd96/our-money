@@ -5462,8 +5462,26 @@ class SyncState extends Table with TableInfo<SyncState, SyncStateRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _generationMeta = const VerificationMeta(
+    'generation',
+  );
+  late final GeneratedColumn<int> generation = GeneratedColumn<int>(
+    'generation',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
   @override
-  List<GeneratedColumn> get $columns => [slot, cursor, batchKey, batchBody];
+  List<GeneratedColumn> get $columns => [
+    slot,
+    cursor,
+    batchKey,
+    batchBody,
+    generation,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5494,6 +5512,12 @@ class SyncState extends Table with TableInfo<SyncState, SyncStateRow> {
         batchBody.isAcceptableOrUnknown(data['batch_body']!, _batchBodyMeta),
       );
     }
+    if (data.containsKey('generation')) {
+      context.handle(
+        _generationMeta,
+        generation.isAcceptableOrUnknown(data['generation']!, _generationMeta),
+      );
+    }
     return context;
   }
 
@@ -5521,6 +5545,10 @@ class SyncState extends Table with TableInfo<SyncState, SyncStateRow> {
         DriftSqlType.string,
         data['${effectivePrefix}batch_body'],
       ),
+      generation: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}generation'],
+      )!,
     );
   }
 
@@ -5546,11 +5574,13 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
   final DateTime? cursor;
   final String? batchKey;
   final String? batchBody;
+  final int generation;
   const SyncStateRow({
     required this.slot,
     this.cursor,
     this.batchKey,
     this.batchBody,
+    required this.generation,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5565,6 +5595,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     if (!nullToAbsent || batchBody != null) {
       map['batch_body'] = Variable<String>(batchBody);
     }
+    map['generation'] = Variable<int>(generation);
     return map;
   }
 
@@ -5580,6 +5611,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       batchBody: batchBody == null && nullToAbsent
           ? const Value.absent()
           : Value(batchBody),
+      generation: Value(generation),
     );
   }
 
@@ -5593,6 +5625,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       cursor: serializer.fromJson<DateTime?>(json['cursor']),
       batchKey: serializer.fromJson<String?>(json['batch_key']),
       batchBody: serializer.fromJson<String?>(json['batch_body']),
+      generation: serializer.fromJson<int>(json['generation']),
     );
   }
   @override
@@ -5603,6 +5636,7 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       'cursor': serializer.toJson<DateTime?>(cursor),
       'batch_key': serializer.toJson<String?>(batchKey),
       'batch_body': serializer.toJson<String?>(batchBody),
+      'generation': serializer.toJson<int>(generation),
     };
   }
 
@@ -5611,11 +5645,13 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
     Value<DateTime?> cursor = const Value.absent(),
     Value<String?> batchKey = const Value.absent(),
     Value<String?> batchBody = const Value.absent(),
+    int? generation,
   }) => SyncStateRow(
     slot: slot ?? this.slot,
     cursor: cursor.present ? cursor.value : this.cursor,
     batchKey: batchKey.present ? batchKey.value : this.batchKey,
     batchBody: batchBody.present ? batchBody.value : this.batchBody,
+    generation: generation ?? this.generation,
   );
   SyncStateRow copyWithCompanion(SyncStateCompanion data) {
     return SyncStateRow(
@@ -5623,6 +5659,9 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
       cursor: data.cursor.present ? data.cursor.value : this.cursor,
       batchKey: data.batchKey.present ? data.batchKey.value : this.batchKey,
       batchBody: data.batchBody.present ? data.batchBody.value : this.batchBody,
+      generation: data.generation.present
+          ? data.generation.value
+          : this.generation,
     );
   }
 
@@ -5632,13 +5671,15 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           ..write('slot: $slot, ')
           ..write('cursor: $cursor, ')
           ..write('batchKey: $batchKey, ')
-          ..write('batchBody: $batchBody')
+          ..write('batchBody: $batchBody, ')
+          ..write('generation: $generation')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(slot, cursor, batchKey, batchBody);
+  int get hashCode =>
+      Object.hash(slot, cursor, batchKey, batchBody, generation);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5646,7 +5687,8 @@ class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
           other.slot == this.slot &&
           other.cursor == this.cursor &&
           other.batchKey == this.batchKey &&
-          other.batchBody == this.batchBody);
+          other.batchBody == this.batchBody &&
+          other.generation == this.generation);
 }
 
 class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
@@ -5654,29 +5696,34 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
   final Value<DateTime?> cursor;
   final Value<String?> batchKey;
   final Value<String?> batchBody;
+  final Value<int> generation;
   const SyncStateCompanion({
     this.slot = const Value.absent(),
     this.cursor = const Value.absent(),
     this.batchKey = const Value.absent(),
     this.batchBody = const Value.absent(),
+    this.generation = const Value.absent(),
   });
   SyncStateCompanion.insert({
     this.slot = const Value.absent(),
     this.cursor = const Value.absent(),
     this.batchKey = const Value.absent(),
     this.batchBody = const Value.absent(),
+    this.generation = const Value.absent(),
   });
   static Insertable<SyncStateRow> custom({
     Expression<int>? slot,
     Expression<int>? cursor,
     Expression<String>? batchKey,
     Expression<String>? batchBody,
+    Expression<int>? generation,
   }) {
     return RawValuesInsertable({
       if (slot != null) 'slot': slot,
       if (cursor != null) 'cursor': cursor,
       if (batchKey != null) 'batch_key': batchKey,
       if (batchBody != null) 'batch_body': batchBody,
+      if (generation != null) 'generation': generation,
     });
   }
 
@@ -5685,12 +5732,14 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     Value<DateTime?>? cursor,
     Value<String?>? batchKey,
     Value<String?>? batchBody,
+    Value<int>? generation,
   }) {
     return SyncStateCompanion(
       slot: slot ?? this.slot,
       cursor: cursor ?? this.cursor,
       batchKey: batchKey ?? this.batchKey,
       batchBody: batchBody ?? this.batchBody,
+      generation: generation ?? this.generation,
     );
   }
 
@@ -5711,6 +5760,9 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
     if (batchBody.present) {
       map['batch_body'] = Variable<String>(batchBody.value);
     }
+    if (generation.present) {
+      map['generation'] = Variable<int>(generation.value);
+    }
     return map;
   }
 
@@ -5720,7 +5772,8 @@ class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
           ..write('slot: $slot, ')
           ..write('cursor: $cursor, ')
           ..write('batchKey: $batchKey, ')
-          ..write('batchBody: $batchBody')
+          ..write('batchBody: $batchBody, ')
+          ..write('generation: $generation')
           ..write(')'))
         .toString();
   }

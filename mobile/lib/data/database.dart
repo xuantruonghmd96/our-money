@@ -21,21 +21,26 @@ class UtcMicroseconds extends TypeConverter<DateTime, int> {
 @DriftDatabase(include: {'schema.drift'})
 class MoneyDatabase extends _$MoneyDatabase {
   /// The account ID identifies the private SQLite file for that account.
-  factory MoneyDatabase.forAccount(String accountId, {Directory? directory}) {
+  factory MoneyDatabase.forAccount(
+    String accountId, {
+    Directory? directory,
+    QueryExecutor? executor,
+  }) {
     final id = accountId.toLowerCase();
     if (!isUuidV7(id)) {
       throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
     }
     return MoneyDatabase._(
-      driftDatabase(
-        name: 'our_money_$id',
-        native: directory == null
-            ? null
-            : DriftNativeOptions(
-                databaseDirectory: () async => directory,
-                tempDirectoryPath: () async => directory.path,
-              ),
-      ),
+      executor ??
+          driftDatabase(
+            name: 'our_money_$id',
+            native: directory == null
+                ? null
+                : DriftNativeOptions(
+                    databaseDirectory: () async => directory,
+                    tempDirectoryPath: () async => directory.path,
+                  ),
+          ),
       id,
     );
   }
@@ -53,7 +58,7 @@ class MoneyDatabase extends _$MoneyDatabase {
   static bool isUuidV7(String id) => _accountIdPattern.hasMatch(id);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +76,8 @@ class MoneyDatabase extends _$MoneyDatabase {
         await migrator.createTable(syncState);
         await migrator.createTable(pendingEdits);
         await migrator.createTable(syncRejections);
+      } else if (from == 2) {
+        await migrator.addColumn(syncState, syncState.generation);
       }
     }),
     beforeOpen: (_) async {

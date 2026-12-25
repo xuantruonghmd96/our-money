@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -120,11 +122,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('open, Transactions pull and Settings full resync start sync', (
+  testWidgets('open, resume, pull to refresh and full resync start sync', (
     tester,
   ) async {
     final engine = _SyncEngine();
     addTearDown(engine.store.close);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [syncEngineProvider.overrideWithValue(engine)],
@@ -134,9 +137,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.fullRequests, [false]);
 
-    await tester.drag(find.byType(ListView), const Offset(0, 360));
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
     await tester.pumpAndSettle();
     expect(engine.fullRequests, [false, false]);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 360));
+    await tester.pumpAndSettle();
+    expect(engine.fullRequests, [false, false, false]);
 
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
@@ -144,8 +160,36 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Full resync'));
     await tester.pumpAndSettle();
-    expect(engine.fullRequests, [false, false, true]);
+    expect(engine.fullRequests, [false, false, false, true]);
     expect(find.text('Full resync complete.'), findsOneWidget);
+  });
+
+  testWidgets('a supplied session syncs on open', (tester) async {
+    final database = MoneyDatabase.forAccount(
+      _sessionAccount,
+      executor: NativeDatabase.memory(),
+    );
+    final api = _SessionApi();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          syncSessionProvider.overrideWithValue((
+            database: database,
+            api: api,
+            appVersion: 7,
+          )),
+        ],
+        child: const OurMoneyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.cursors, [null]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    final closed = database.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closed;
   });
 
   testWidgets('rejection notice displays exact money and can be dismissed', (
@@ -182,7 +226,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.store.dismissed, [12]);
     expect(find.text('A change could not be synced'), findsNothing);
+
+    engine.store.rejections.add(
+      const SyncRejection(id: 13, amountMinor: 123, currency: 'USD'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Amount: 1.23 USD'), findsOneWidget);
+
+    engine.store.rejections.add(const SyncRejection(id: 14, amountMinor: 123));
+    await tester.pumpAndSettle();
+    expect(find.text('Amount in minor units: 123'), findsOneWidget);
   });
+}
+
+const _sessionAccount = '01942abe-0000-7000-8000-000000000001';
+
+class _SessionApi extends OurMoneyApi {
+  _SessionApi() : super(Dio());
+
+  final cursors = <String?>[];
+
+  @override
+  Future<SyncSnapshot> pullSync({
+    required int xAppVersion,
+    String? cursor,
+  }) async {
+    expect(xAppVersion, 7);
+    cursors.add(cursor);
+    throw DioException.connectionError(
+      requestOptions: RequestOptions(),
+      reason: 'Offline',
+    );
+  }
 }
 
 class _SyncEngine implements SyncEngine {

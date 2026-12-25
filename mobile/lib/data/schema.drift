@@ -181,6 +181,7 @@ CREATE TABLE sync_state (
   cursor INTEGER MAPPED BY `const UtcMicroseconds()`,
   batch_key TEXT,
   batch_body TEXT,
+  generation INTEGER NOT NULL DEFAULT 0,
   CHECK ((batch_key IS NULL) = (batch_body IS NULL))
 ) AS SyncStateRow;
 

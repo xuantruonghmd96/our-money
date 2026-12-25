@@ -36,8 +36,8 @@ class SyncStore {
     }
   });
 
-  /// Reads confirmed rows with their pending local versions, including tombstones.
-  /// This view is the read path for offline editors and transaction screens.
+  /// Reads visible ledger rows with their pending local versions.
+  /// Deleted wallets and their history remain in storage for sync.
   Stream<List<T>> watchRows<T extends DataClass>(
     TableInfo<Table, T> table,
     String Function(T) rowId,
@@ -53,30 +53,62 @@ class SyncStore {
       'account_preferences' => 'preferences',
       _ => throw ArgumentError('Expected a synced table'),
     };
+    final checksWallets = entity == 'transaction';
     return _db
         .customSelect(
           'SELECT ?',
           variables: [Variable.withString(entity)],
-          readsFrom: {table, _db.pendingEdits},
+          readsFrom: {table, _db.pendingEdits, if (checksWallets) _db.wallets},
         )
         .watch()
         .asyncMap(
           (_) => _db.transaction(() async {
-            final confirmed = await _db.select(table).get();
-            final rows = {for (final row in confirmed) rowId(row): row};
-            final pending = await (_db.select(
-              _db.pendingEdits,
-            )..where((row) => row.entity.equals(entity))).get();
-            for (final edit in pending) {
-              final change = SyncChange.fromJson(
-                jsonDecode(edit.payload) as ApiJson,
-              );
-              rows[edit.recordId] =
-                  change.toLedgerRow(_db.accountId, null) as T;
-            }
-            return rows.values.toList();
+            final rows = await _readRows(table, entity, rowId);
+            final visibleWalletIds = checksWallets
+                ? {
+                    for (final wallet in await _readRows(
+                      _db.wallets,
+                      'wallet',
+                      (wallet) => wallet.id,
+                    ))
+                      if (!wallet.isDeleted) wallet.id,
+                  }
+                : const <String>{};
+            return rows
+                .where(
+                  (row) => switch (row) {
+                    TransactionRow(:final isDeleted, :final walletId) =>
+                      !isDeleted && visibleWalletIds.contains(walletId),
+                    WalletRow(:final isDeleted) ||
+                    CategoryRow(:final isDeleted) ||
+                    CategorySettingRow(:final isDeleted) ||
+                    CategoryWalletRow(:final isDeleted) ||
+                    EventRow(:final isDeleted) ||
+                    ParticipantRow(:final isDeleted) ||
+                    AccountPreferencesRow(:final isDeleted) => !isDeleted,
+                    _ => false,
+                  },
+                )
+                .toList();
           }),
         );
+  }
+
+  Future<Iterable<T>> _readRows<T extends DataClass>(
+    TableInfo<Table, T> table,
+    String entity,
+    String Function(T) rowId,
+  ) async {
+    final confirmed = await _db.select(table).get();
+    final rows = {for (final row in confirmed) rowId(row): row};
+    final pending = await (_db.select(
+      _db.pendingEdits,
+    )..where((row) => row.entity.equals(entity))).get();
+    for (final edit in pending) {
+      final change = SyncChange.fromJson(jsonDecode(edit.payload) as ApiJson);
+      rows[edit.recordId] = change.toLedgerRow(_db.accountId, null) as T;
+    }
+    return rows.values;
   }
 
   Stream<SyncRejection?> watchRejection() =>
@@ -90,6 +122,25 @@ class SyncStore {
 
   Future<DateTime?> readCursor() async =>
       (await _db.select(_db.syncState).getSingleOrNull())?.cursor;
+
+  Future<SyncPullRequest> beginPull({required bool full}) =>
+      _db.transaction(() async {
+        final state = await _db.select(_db.syncState).getSingleOrNull();
+        final generation = (state?.generation ?? 0) + 1;
+        await _db
+            .into(_db.syncState)
+            .insertOnConflictUpdate(
+              SyncStateCompanion(
+                slot: const Value(1),
+                generation: Value(generation),
+              ),
+            );
+        return SyncPullRequest._(
+          cursor: full ? null : state?.cursor,
+          generation: generation,
+          full: full,
+        );
+      });
 
   Future<StoredPush?> nextPush() => _db.transaction(() async {
     final state = await _db.select(_db.syncState).getSingleOrNull();
@@ -136,7 +187,7 @@ class SyncStore {
 
     await _db.transaction(() async {
       final state = await _db.select(_db.syncState).getSingleOrNull();
-      if (state?.batchKey != push.key) return;
+      if (state == null || state.batchKey != push.key) return;
 
       for (final (index, result) in response.results.indexed) {
         final edit = push._edits[index];
@@ -154,16 +205,20 @@ class SyncStore {
       await _db
           .update(_db.syncState)
           .write(
-            const SyncStateCompanion(
-              batchKey: Value(null),
-              batchBody: Value(null),
+            SyncStateCompanion(
+              batchKey: const Value(null),
+              batchBody: const Value(null),
+              generation: Value(state.generation + 1),
             ),
           );
     });
   }
 
-  Future<void> applySnapshot(SyncSnapshot snapshot, {required bool full}) =>
+  Future<bool> applySnapshot(SyncSnapshot snapshot, SyncPullRequest pull) =>
       _db.transaction(() async {
+        final state = await _db.select(_db.syncState).getSingleOrNull();
+        if ((state?.generation ?? 0) != pull.generation) return false;
+
         DateTime? latest;
         final live = <DataClass>[];
         final deleted = <DataClass>[];
@@ -177,8 +232,14 @@ class SyncStore {
           final (_, _, isDeleted) = row.change.identity;
           (isDeleted ? deleted : live).add(localRow);
         }
+        if (pull.cursor == null &&
+            live.whereType<AccountPreferencesRow>().length != 1) {
+          throw const FormatException(
+            'Full snapshot must include account preferences',
+          );
+        }
 
-        if (full) {
+        if (pull.full) {
           await _db.batch((batch) {
             batch.deleteAll(_db.transactions);
             batch.deleteAll(_db.categoryWallets);
@@ -193,7 +254,7 @@ class SyncStore {
 
         await _db.batch((batch) {
           // A snapshot can move a unique transfer reference between rows.
-          if (!full) {
+          if (!pull.full) {
             for (final row in snapshot.rows) {
               if (row.change case SyncTransactionChange(:final id)) {
                 batch.update(
@@ -220,19 +281,23 @@ class SyncStore {
         await (_db.delete(
           _db.pendingEdits,
         )..where((row) => row.awaitingPull.equals(true))).go();
-        if (latest != null || full) {
-          await _db
-              .into(_db.syncState)
-              .insertOnConflictUpdate(
-                SyncStateCompanion(slot: const Value(1), cursor: Value(latest)),
-              );
-        }
+        await _db
+            .into(_db.syncState)
+            .insertOnConflictUpdate(
+              SyncStateCompanion(
+                slot: const Value(1),
+                cursor: Value(latest ?? state?.cursor),
+                generation: Value(pull.generation + 1),
+              ),
+            );
+        return true;
       });
 
   void _checkScope(SyncChange change, String? owner) {
     final (id, timestamp, _) = change.identity;
     final validOwner = switch (change) {
-      SyncPreferencesChange() => owner == null && id == _db.accountId,
+      SyncPreferencesChange(:final isDeleted) =>
+        owner == null && id == _db.accountId && !isDeleted,
       SyncCategoryChange(:final data) when data.systemKey != null =>
         owner == null,
       _ => owner == _db.accountId,
@@ -251,9 +316,11 @@ class SyncStore {
   ) async {
     final transaction = change is SyncTransactionChange ? change.data : null;
     final walletId = result.walletId ?? transaction?.walletId;
-    final wallet = walletId == null
-        ? null
-        : await _findSubmittedWallet(push, walletId);
+    final wallet = switch (change) {
+      SyncWalletChange(:final data) => (data.name, data.currency),
+      _ when walletId != null => await _findSubmittedWallet(push, walletId),
+      _ => null,
+    };
     await _db
         .into(_db.syncRejections)
         .insert(
@@ -277,11 +344,35 @@ class SyncStore {
         return (data.name, data.currency);
       }
     }
+    final pending =
+        await (_db.select(_db.pendingEdits)..where(
+              (row) =>
+                  row.entity.equals('wallet') & row.recordId.equals(walletId),
+            ))
+            .getSingleOrNull();
+    if (pending != null) {
+      final wallet = SyncWalletChange.fromJson(
+        jsonDecode(pending.payload) as ApiJson,
+      );
+      return (wallet.data.name, wallet.data.currency);
+    }
     final wallet = await (_db.select(
       _db.wallets,
     )..where((row) => row.id.equals(walletId))).getSingleOrNull();
     return wallet == null ? null : (wallet.name, wallet.currency);
   }
+}
+
+class SyncPullRequest {
+  const SyncPullRequest._({
+    required this.cursor,
+    required this.generation,
+    required this.full,
+  });
+
+  final DateTime? cursor;
+  final int generation;
+  final bool full;
 }
 
 typedef _SubmittedEdit = ({int revision, SyncChange change});
