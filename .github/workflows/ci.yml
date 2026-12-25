@@ -77,6 +77,18 @@ jobs:
   mobile:
     name: Android
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: mobile
@@ -122,6 +134,21 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore the API and migration tool for live sync tests
+        working-directory: backend
+        run: |
+          dotnet restore --locked-mode
+          dotnet tool restore
+      - run: node tool/test-sync-live.mjs
+        env:
+          PGUSER: postgres
+          PGPASSWORD: ${{ github.run_id }}
       - name: Build debug APK
         shell: bash
         run: |
