@@ -14,6 +14,8 @@ public partial class CoreApiTests
         using var alice = await SignInAsync();
         using var bob = await SignInAsync();
         var shared = await SystemCategoryAsync(alice, "expense.other");
+        var bobRank = (await SystemCategoryAsync(bob, "expense.other")).SortOrder;
+        Assert.True(bobRank > 0);
         var parent = await CreateAsync<CategoryResponse>(alice, Categories, new { type = "expense", name = "Parent" });
         var child = await CreateAsync<CategoryResponse>(alice, Categories, new { type = "expense", name = "Child", parentId = parent.Id });
         var foreign = await CreateAsync<CategoryResponse>(bob, Categories, new { type = "expense", name = "Private" });
@@ -34,9 +36,10 @@ public partial class CoreApiTests
         Assert.Equal(0, rows.Single(row => row.Id == shared.Id).SortOrder);
         Assert.Equal(shared.Id, rows.Single(row => row.Id == parent.Id).ParentId);
         Assert.Null(rows.Single(row => row.Id == child.Id).ParentId);
-        Assert.Null((await alice.GetFromJsonAsync<CategoryResponse[]>($"{Categories}?includeDebt=true"))!
-            .First(row => row.Type == "debt").SortOrder);
-        Assert.Null((await SystemCategoryAsync(bob, "expense.other")).SortOrder);
+        var ranked = (await alice.GetFromJsonAsync<CategoryResponse[]>($"{Categories}?includeDebt=true"))!;
+        Assert.Equal(["debt.lend", "debt.collect", "debt.borrow", "debt.repay"],
+            ranked.Where(row => row.Type == "debt").OrderBy(row => row.SortOrder).Select(row => row.SystemKey));
+        Assert.Equal(bobRank, (await SystemCategoryAsync(bob, "expense.other")).SortOrder);
     }
 
     [Fact]
@@ -46,8 +49,14 @@ public partial class CoreApiTests
         var parent = await SystemCategoryAsync(client, "expense.other");
         var child = await CreateAsync<CategoryResponse>(client, Categories, new { type = "expense", name = "Custom" });
         var snapshot = await client.GetFromJsonAsync<JsonElement>(SyncPull);
-        var account = snapshot.GetProperty("rows").EnumerateArray()
-            .Single(row => row.GetProperty("entity").GetString() == "preferences").GetProperty("id").GetGuid();
+        var preferencesRow = snapshot.GetProperty("rows").EnumerateArray()
+            .Single(row => row.GetProperty("entity").GetString() == "preferences");
+        var account = preferencesRow.GetProperty("id").GetGuid();
+        var initialOrder = preferencesRow.GetProperty("data").GetProperty("categoryOrder").Deserialize<Guid[]>()!;
+        var categories = (await client.GetFromJsonAsync<CategoryResponse[]>($"{Categories}?includeDebt=true"))!;
+        Assert.Equal(categories.Where(row => row.SystemKey is not null).OrderBy(row => row.SortOrder).Select(row => row.Id),
+            initialOrder);
+        Guid[] expectedOrder = [parent.Id, child.Id, .. initialOrder.Where(id => id != parent.Id)];
         var before = api.Clock.Now;
         try
         {
@@ -71,14 +80,14 @@ public partial class CoreApiTests
             Assert.Equal("rejected", Status(Assert.Single(await PushAsync(client, invalid))));
 
             var prefs = (await PullRowAsync(client, account)).GetProperty("data");
-            Assert.Equal(new[] { parent.Id, child.Id }, prefs.GetProperty("categoryOrder").Deserialize<Guid[]>());
+            Assert.Equal(expectedOrder, prefs.GetProperty("categoryOrder").Deserialize<Guid[]>());
             Assert.Equal("VND", prefs.GetProperty("baseCurrency").GetString());
             Assert.Equal(parent.Id, (await PullRowAsync(client, child.Id)).GetProperty("data").GetProperty("parentId").GetGuid());
 
             var olderClient = Change("preferences", account, new { baseCurrency = "USD", weekStartsOn = 0, language = "vi" },
                 time: before.AddSeconds(3));
             Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client, olderClient))));
-            Assert.Equal(new[] { parent.Id, child.Id }, (await PullRowAsync(client, account)).GetProperty("data")
+            Assert.Equal(expectedOrder, (await PullRowAsync(client, account)).GetProperty("data")
                 .GetProperty("categoryOrder").Deserialize<Guid[]>());
         }
         finally

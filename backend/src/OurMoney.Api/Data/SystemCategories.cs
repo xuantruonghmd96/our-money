@@ -18,17 +18,78 @@ internal static class SystemCategories
         }
     }
 
-    // Child keys extend their parent's key. Keep each parent before its children.
+    // This is the default order for new accounts. Keep each parent before its children.
     private static readonly Definition[] Definitions =
     [
-        new("expense.sent_money"),
-        new("expense.withdraw"),
-        new("expense.lost"),
-        new("expense.other"),
-
         new("expense.food_and_drink"),
         new("expense.food_and_drink.meals"),
         new("expense.food_and_drink.snacks"),
+
+        new("expense.entertainment"),
+        new("expense.entertainment.food_and_drink"),
+        new("expense.entertainment.coffee"),
+        new("expense.entertainment.parking"),
+        new("expense.entertainment.accommodation"),
+        new("expense.entertainment.tickets"),
+        new("expense.entertainment.vehicle_rental"),
+        new("expense.entertainment.flights"),
+        new("expense.entertainment.movies"),
+        new("expense.entertainment.games"),
+
+        new("expense.health"),
+        new("expense.health.laundry"),
+        new("expense.health.personal_care"),
+        new("expense.health.sports"),
+        new("expense.health.haircuts"),
+        new("expense.health.medicine"),
+        new("expense.health.medical_care"),
+
+        new("expense.shopping"),
+        new("expense.shopping.home_and_living"),
+        new("expense.shopping.sports_equipment"),
+        new("expense.shopping.clothing"),
+        new("expense.shopping.footwear"),
+        new("expense.shopping.accessories"),
+        new("expense.shopping.electronics"),
+        new("expense.shopping.vehicles_and_accessories"),
+        new("expense.shopping.software"),
+
+        new("expense.gifts_and_donations"),
+        new("expense.gifts_and_donations.gifts"),
+        new("expense.gifts_and_donations.lucky_money"),
+        new("expense.gifts_and_donations.tips"),
+        new("expense.gifts_and_donations.charity"),
+        new("expense.gifts_and_donations.weddings"),
+        new("expense.gifts_and_donations.funerals"),
+
+        new("expense.family"),
+        new("expense.family.home_repairs"),
+        new("expense.family.parents"),
+        new("expense.family.children"),
+        new("expense.family.pets"),
+
+        new("expense.transport"),
+        new("expense.transport.fuel"),
+        new("expense.transport.oil_change"),
+        new("expense.transport.maintenance"),
+        new("expense.transport.vehicle_wash"),
+        new("expense.transport.taxi"),
+        new("expense.transport.traffic_fines"),
+
+        new("expense.bills_and_utilities"),
+        new("expense.bills_and_utilities.house_rental"),
+        new("expense.bills_and_utilities.electricity"),
+        new("expense.bills_and_utilities.water"),
+        new("expense.bills_and_utilities.internet"),
+        new("expense.bills_and_utilities.gas"),
+        new("expense.bills_and_utilities.monthly_parking"),
+        new("expense.bills_and_utilities.phone"),
+        new("expense.bills_and_utilities.tv"),
+
+        new("expense.education"),
+        new("expense.education.courses"),
+        new("expense.education.books"),
+        new("expense.education.school_supplies"),
 
         new("expense.insurance"),
         new("expense.insurance.health_insurance"),
@@ -36,81 +97,20 @@ internal static class SystemCategories
         new("expense.investment"),
         new("expense.investment.lottery_tickets"),
 
-        new("expense.transport"),
-        new("expense.transport.maintenance"),
-        new("expense.transport.vehicle_wash"),
-        new("expense.transport.taxi"),
-        new("expense.transport.oil_change"),
-        new("expense.transport.traffic_fines"),
-        new("expense.transport.fuel"),
+        new("expense.sent_money"),
+        new("expense.withdraw"),
+        new("expense.lost"),
+        new("expense.other"),
 
-        new("expense.family"),
-        new("expense.family.parents"),
-        new("expense.family.children"),
-        new("expense.family.home_repairs"),
-        new("expense.family.pets"),
-
-        new("expense.entertainment"),
-        new("expense.entertainment.food_and_drink"),
-        new("expense.entertainment.coffee"),
-        new("expense.entertainment.parking"),
-        new("expense.entertainment.tickets"),
-        new("expense.entertainment.movies"),
-        new("expense.entertainment.accommodation"),
-        new("expense.entertainment.vehicle_rental"),
-        new("expense.entertainment.games"),
-        new("expense.entertainment.flights"),
-
-        new("expense.education"),
-        new("expense.education.school_supplies"),
-        new("expense.education.courses"),
-        new("expense.education.books"),
-
-        new("expense.bills_and_utilities"),
-        new("expense.bills_and_utilities.monthly_parking"),
-        new("expense.bills_and_utilities.electricity"),
-        new("expense.bills_and_utilities.phone"),
-        new("expense.bills_and_utilities.gas"),
-        new("expense.bills_and_utilities.internet"),
-        new("expense.bills_and_utilities.water"),
-        new("expense.bills_and_utilities.tv"),
-        new("expense.bills_and_utilities.house_rental"),
-
-        new("expense.shopping"),
-        new("expense.shopping.sports_equipment"),
-        new("expense.shopping.footwear"),
-        new("expense.shopping.home_and_living"),
-        new("expense.shopping.software"),
-        new("expense.shopping.accessories"),
-        new("expense.shopping.clothing"),
-        new("expense.shopping.electronics"),
-        new("expense.shopping.vehicles_and_accessories"),
-
-        new("expense.gifts_and_donations"),
-        new("expense.gifts_and_donations.weddings"),
-        new("expense.gifts_and_donations.lucky_money"),
-        new("expense.gifts_and_donations.gifts"),
-        new("expense.gifts_and_donations.funerals"),
-        new("expense.gifts_and_donations.tips"),
-        new("expense.gifts_and_donations.charity"),
-
-        new("expense.health"),
-        new("expense.health.haircuts"),
-        new("expense.health.personal_care"),
-        new("expense.health.laundry"),
-        new("expense.health.medical_care"),
-        new("expense.health.sports"),
-        new("expense.health.medicine"),
-
+        new("income.salary"),
+        new("income.side_work"),
+        new("income.bonus"),
+        new("income.gifts_received"),
+        new("income.sales"),
         new("income.received_money"),
         new("income.deposit"),
         new("income.profit"),
         new("income.other"),
-        new("income.sales"),
-        new("income.gifts_received"),
-        new("income.side_work"),
-        new("income.salary"),
-        new("income.bonus"),
 
         new("debt.lend", "outflow"),
         new("debt.collect", "inflow"),
@@ -123,6 +123,13 @@ internal static class SystemCategories
             definition.Key == category.SystemKey && definition.Type == category.Type
             && definition.DebtDirection == category.DebtDirection
             && (definition.ParentKey is null) == (category.ParentId is null));
+
+    public static async Task<Guid[]> DefaultOrderAsync(MoneyDbContext db, CancellationToken ct)
+    {
+        var idsByKey = await ExistingCategories(db).ToDictionaryAsync(c => c.SystemKey, c => c.Id, ct);
+        return Definitions.Where(definition => idsByKey.ContainsKey(definition.Key))
+            .Select(definition => idsByKey[definition.Key]).ToArray();
+    }
 
     // EF also invokes these hooks when targeting an older migration. That schema
     // cannot accept inserts from the current category model.

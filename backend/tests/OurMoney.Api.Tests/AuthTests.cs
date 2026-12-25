@@ -234,7 +234,7 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RegistrationCreatesOneLeatherWalletAndSigningInKeepsIt(bool viaGoogle)
+    public async Task RegistrationCreatesOneLeatherWalletAndDefaultCategoryOrder(bool viaGoogle)
     {
         var account = Credentials();
         await using var host = GoogleHost(account.Email);
@@ -255,9 +255,25 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.False(wallet.IsArchived);
         Assert.Empty(await db.Transactions.ToListAsync());
 
+        var shared = await db.Categories.Where(row => row.OwnerId == null)
+            .ToDictionaryAsync(row => row.Id, row => row.SystemKey!);
+        var order = (await db.Users.AsNoTracking().SingleAsync(row => row.Id == session.UserId)).CategoryOrder!;
+        Assert.Equal(shared.Count, order.Distinct().Count());
+        var keys = order.Select(id => shared[id]).ToArray();
+        Assert.Equal(
+            ["expense.entertainment.food_and_drink", "expense.entertainment.coffee", "expense.entertainment.parking",
+             "expense.entertainment.accommodation", "expense.entertainment.tickets", "expense.entertainment.vehicle_rental",
+             "expense.entertainment.flights", "expense.entertainment.movies", "expense.entertainment.games"],
+            keys.Where(key => key.StartsWith("expense.entertainment.", StringComparison.Ordinal)));
+        Assert.Equal(
+            ["income.salary", "income.side_work", "income.bonus", "income.gifts_received", "income.sales",
+             "income.received_money", "income.deposit", "income.profit", "income.other"],
+            keys.Where(key => key.StartsWith("income.", StringComparison.Ordinal)));
+
         if (!viaGoogle) await Post(client, "login", account, HttpStatusCode.OK);
         await Post(client, "google", token, HttpStatusCode.OK);
         Assert.Equal(wallet.Id, (await db.Wallets.SingleAsync()).Id);
+        Assert.Equal(order, (await db.Users.AsNoTracking().SingleAsync(row => row.Id == session.UserId)).CategoryOrder);
     }
 
     [Fact]
