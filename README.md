@@ -151,6 +151,14 @@ Angular proxies `/api` requests to port 5080. To use another local API, set `OUR
 
 The browser keeps the access JWT in memory and renews it on reload or an authenticated 401 using a rotating 30-day refresh cookie. Sign out under **Account**.
 
+### Sign in on Android
+
+The Android app uses `https://om.ap.vn` by default. For a test deployment with a trusted TLS certificate, pass `--dart-define=OUR_MONEY_API_URL=https://your-test-host` to `flutter run` or `flutter build apk`. Configure `Auth__GoogleClientId` on that API with the Google web OAuth client ID.
+
+For a sideload test, run `./gradlew :app:signingReport` in `mobile/android/`. In the same Google Cloud project as the web client, create an **Android** OAuth client for the APK’s `applicationId` and signing certificate SHA-1. The current debug application ID is `com.example.our_money`. Use the fingerprint of the APK you actually install. Debug and release signing certificates require separate registrations. [Google Android client authentication](https://developers.google.com/android/guides/client-auth)
+
+Install on a device or emulator with Google Play services. Sign in while online, let the first sync complete, and reopen the app in airplane mode. The ledger remains available locally and new changes queue for sync. If the server requires a fresh sign-in, use the same Google account from **Account**. A third-party email confirmation opens the web sign-in page. Finish it there and then try Android sign-in again. **Sign out** warns about unsynced changes and removes the local ledger and credentials, including while offline. [Google Sign-In for Flutter on Android](https://pub.dev/packages/google_sign_in_android)
+
 ### Run the browser tests
 
 `npm --prefix web run test:e2e` runs Chromium against Angular on port 4202 with API responses mocked in Playwright. It covers form submissions, navigation, touch gestures, layout, error handling and the simulated Google widget.
@@ -169,6 +177,7 @@ In Development, open [Swagger UI](http://localhost:5080/swagger) to browse the s
 - POST `verify-email/preview` with the fragment's `token` to display the email address. POST `verify-email` with `token` and `password` to create the verified account and receive a session. Once confirmed, every outstanding signup link for that address becomes invalid.
 - POST `resend-verification` or `forgot-password` with `email`. POST `reset-password` with `userId`, `token` and the new `password`. Reset revokes all previous refresh sessions.
 - POST `login` with email and password or `google` with a Google `idToken`. A 428 response requests additional mailbox verification. Repeat Google sign-in with the emailed `emailProof`. Successful login returns the user ID, email, bearer token and expiry, and sets the refresh cookie.
+- POST `google/reauth` with a Google `idToken` and `expectedUserId` to renew the session for an existing Google link. A `409` response means the Google account does not match the specified Our Money account.
 - POST `refresh` to rotate the cookie and receive another access token. POST `logout` to revoke the session and clear the cookie.
 
 The controllers validate JSON request models automatically. Invalid requests return HTTP 400 with `application/problem+json` and an `errors` object keyed by field or JSON path. See the [OpenAPI contract](shared/openapi/our-money.yaml) for response formats and error statuses.

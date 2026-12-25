@@ -21,6 +21,8 @@ class SyncEngine {
   Completer<SyncFailure?>? _current;
   Completer<SyncFailure?>? _next;
   bool _nextFull = false;
+  bool _paused = false;
+  bool _stopped = false;
 
   Future<SyncFailure?> sync({bool full = false}) => _request(full: full);
 
@@ -33,35 +35,63 @@ class SyncEngine {
 
   void scheduleSyncAfterEdit() => unawaited(_request(afterEdit: true));
 
+  void pause() {
+    _paused = true;
+    store.pauseWrites();
+  }
+
+  void resume() {
+    if (!_paused || _stopped) return;
+    _paused = false;
+    store.resumeWrites();
+    scheduleSyncAfterEdit();
+  }
+
+  Future<void> stop() async {
+    _stopped = true;
+    pause();
+    _next?.complete();
+    _next = null;
+    await _current?.future;
+  }
+
   Future<SyncFailure?> _request({bool full = false, bool afterEdit = false}) {
+    if (_stopped) return Future.value();
+    if (_paused) return Future.value(SyncFailure.busy);
     if (_current case final running?) {
       if (!full && !afterEdit) return running.future;
       _nextFull |= full;
       return (_next ??= Completer()).future;
     }
-    final first = _current = Completer();
-    unawaited(_drain(full));
+    final first = _current = _next ?? Completer();
+    final startFull = full || _nextFull;
+    _next = null;
+    _nextFull = false;
+    unawaited(_drain(startFull));
     return first.future;
   }
 
   Future<void> _drain(bool full) async {
     for (var running = _current; running != null; running = _current) {
       final failure = await _run(full);
-      _current = _next;
-      full = _nextFull;
-      _next = null;
-      _nextFull = false;
+      if (_paused) {
+        _current = null;
+        if (!_stopped && failure != null) _nextFull |= full;
+      } else {
+        _current = _next;
+        full = _nextFull;
+        _next = null;
+        _nextFull = false;
+      }
       running.complete(failure);
     }
   }
 
   Future<SyncFailure?> _run(bool full) async {
     try {
-      for (
-        var push = await store.nextPush();
-        push != null;
-        push = await store.nextPush()
-      ) {
+      while (!_paused) {
+        final push = await store.nextPush();
+        if (push == null || _paused) break;
         final result = await _api.pushSync(
           xAppVersion: _appVersion,
           idempotencyKey: push.key,
@@ -70,7 +100,9 @@ class SyncEngine {
         await store.completePush(push, result);
       }
 
+      if (_paused) return _stopped ? null : SyncFailure.busy;
       final pull = await store.beginPull(full: full);
+      if (_paused) return _stopped ? null : SyncFailure.busy;
       final snapshot = await _api.pullSync(
         xAppVersion: _appVersion,
         cursor: pull.cursor?.toIso8601String(),
@@ -78,6 +110,7 @@ class SyncEngine {
       final applied = await store.applySnapshot(snapshot, pull);
       return applied ? null : SyncFailure.busy;
     } on DioException catch (error) {
+      if (_paused) return _stopped ? null : SyncFailure.busy;
       final body = error.response?.data;
       final code = body is Map ? body['code'] : null;
       return switch (code) {

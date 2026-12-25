@@ -76,3 +76,10 @@ public sealed class GoogleRequest
     [MaxLength(2048)]
     public string? EmailProof { get; init; }
 }
+
+public sealed class GoogleReauthRequest
+{
+    [Required, MaxLength(8192)]
+    public string IdToken { get; init; } = string.Empty;
+    public required Guid ExpectedUserId { get; init; }
+}

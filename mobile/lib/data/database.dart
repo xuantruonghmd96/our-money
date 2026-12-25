@@ -26,14 +26,11 @@ class MoneyDatabase extends _$MoneyDatabase {
     Directory? directory,
     QueryExecutor? executor,
   }) {
-    final id = accountId.toLowerCase();
-    if (!isUuidV7(id)) {
-      throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
-    }
+    final id = _normalizedAccountId(accountId);
     return MoneyDatabase._(
       executor ??
           driftDatabase(
-            name: 'our_money_$id',
+            name: _fileName(id),
             native: directory == null
                 ? null
                 : DriftNativeOptions(
@@ -43,6 +40,29 @@ class MoneyDatabase extends _$MoneyDatabase {
           ),
       id,
     );
+  }
+
+  static String _normalizedAccountId(String accountId) {
+    final id = accountId.toLowerCase();
+    if (!isUuidV7(id)) {
+      throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
+    }
+    return id;
+  }
+
+  static String _fileName(String id) => 'our_money_$id';
+
+  /// Delete an account file and any SQLite sidecars after closing its database.
+  static Future<void> deleteAccountFiles(
+    String accountId,
+    Directory directory,
+  ) async {
+    final id = _normalizedAccountId(accountId);
+    final path = '${directory.path}/${_fileName(id)}.sqlite';
+    for (final suffix in ['-wal', '-shm', '-journal', '']) {
+      final file = File('$path$suffix');
+      if (await file.exists()) await file.delete();
+    }
   }
 
   MoneyDatabase._(super.executor, this._accountId);

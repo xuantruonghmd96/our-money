@@ -203,9 +203,14 @@ void showInvalid(BuildContext context) =>
         .showSnackBar(SnackBar(content: Text(context.copy.invalidFields)));
 
 class LedgerSection extends StatelessWidget {
-  const LedgerSection({super.key, required this.children});
+  const LedgerSection({
+    super.key,
+    required this.children,
+    this.dividerInset = 20,
+  });
 
   final List<Widget> children;
+  final double dividerInset;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -215,7 +220,12 @@ class LedgerSection extends StatelessWidget {
       children: [
         for (var index = 0; index < children.length; index++) ...[
           if (index > 0)
-            const Divider(height: 1, thickness: 1, indent: 20, endIndent: 20),
+            Divider(
+              height: 1,
+              thickness: 1,
+              indent: dividerInset,
+              endIndent: dividerInset,
+            ),
           children[index],
         ],
       ],
@@ -234,6 +244,9 @@ class LedgerRow extends StatelessWidget {
     this.focusNode,
     this.highlight = false,
     this.height = 56,
+    this.leadingGap = 12,
+    this.titleWeight = FontWeight.w500,
+    this.showChevron = true,
   });
 
   final String title;
@@ -244,6 +257,9 @@ class LedgerRow extends StatelessWidget {
   final FocusNode? focusNode;
   final bool highlight;
   final double height;
+  final double leadingGap;
+  final FontWeight titleWeight;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) => InkWell(
@@ -255,7 +271,7 @@ class LedgerRow extends StatelessWidget {
         constraints: BoxConstraints(minHeight: height),
         child: Row(
           children: [
-            if (leading != null) ...[leading!, const SizedBox(width: 12)],
+            if (leading != null) ...[leading!, SizedBox(width: leadingGap)],
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -267,7 +283,7 @@ class LedgerRow extends StatelessWidget {
                       title,
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: titleWeight,
                         color: highlight
                             ? context.tokens.accent
                             : context.tokens.text,
@@ -286,7 +302,7 @@ class LedgerRow extends StatelessWidget {
               ),
             ),
             if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-            if (onTap != null && trailing == null)
+            if (showChevron && onTap != null && trailing == null)
               const Icon(Icons.chevron_right, size: 18),
           ],
         ),

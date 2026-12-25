@@ -3,7 +3,7 @@
 - FX rate provider (must cover VND; check limits and price).
 - Crash and error reporting tool (scrub amounts, notes and names; no analytics).
 - Neon Object Storage: confirm presigned URLs work with the .NET S3 client (fallback: API streams images after a permission check).
-- Flutter 3.50 vs 3.47: package 2.2 uses 3.50.0 for Drift and the Flutter foundation. Compatibility for secure storage, Google sign-in and image picking remains open until those packages are introduced.
+- Flutter 3.50 vs 3.47: Android uses 3.50.0 for Drift, Google sign-in and secure storage. Image picking compatibility remains open until that package is introduced.
 - Google sign-in on a sideloaded APK (package name and signing fingerprint). Create the release keystore early and back it up.
 - Calendar of seasonal effects (which dates trigger snow, coins, blossom) and whether the server provides it.
 - Backup and restore plan for Neon.
@@ -208,3 +208,12 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 - Category merges validate the affected wallets as one local edit. The server saves versioned row snapshots in bounded chunks. A concurrent conflict or changed wallet assignment is resolved for each affected row under the existing sync rules.
 - All three clients use the ledger precision in `shared/currency-minor-units.json`. Android validates grouping before converting text to minor units. Report axes format major units using integer arithmetic.
 - Transactions store nullable generated-note metadata. Android can localize new automatic notes while preserving the original note text and leaving legacy notes verbatim. This adds one nullable column to PostgreSQL and Drift v5. The existing sync endpoints carry the optional field.
+
+## M2 package 2.5 — Android account and session
+
+- Android uses the existing Google sign-in, refresh and logout endpoints. It uses the configured Google web client ID as the ID token audience. For third-party mailbox verification, finish the existing email link flow on the web, then retry on Android with the same Google account.
+- Keep the access JWT in memory and store the rotating refresh cookie and local account identity using Keystore-backed storage. Send the refresh cookie only to the issuing HTTPS origin for renewal or logout. Android opens the account’s existing Drift file before trying to renew, and a rejected refresh requires the same account to resume sync. [Flutter secure storage](https://pub.dev/packages/flutter_secure_storage)
+- Sign-out writes a cleanup marker before clearing the account, stops sync, deletes the local ledger and credentials, and resumes an interrupted wipe on startup. Revocation is attempted when the credential belongs to the configured origin. Cloud backup and device transfer exclude Android app data. [Android backup rules](https://developer.android.com/identity/data/autobackup)
+- Local builds use the existing debug ID `com.example.our_money`. Google OAuth registration uses the fingerprint of the certificate that signed the tested APK. The release application ID and signing key remain open. [Google Android client authentication](https://developers.google.com/android/guides/client-auth)
+- `POST /api/v1/auth/google/reauth` verifies the Google subject already linked to the expected live account. A mismatch leaves accounts, wallets and Google links intact. After an authenticated request returns `401` again following refresh, Android requires reauthentication and keeps the ledger available offline.
+- Android pauses ledger writes and new sync runs before reading the sign-out warning. The warning includes the confirmed and pending wallets of a moved transaction. Cancelling sign-out resumes edits and sync.

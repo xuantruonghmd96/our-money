@@ -332,6 +332,42 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Empty(await owned.Wallets.ToListAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GoogleReauthenticationCannotCreateOrLinkAnotherAccount(bool existingAddress)
+    {
+        var account = Credentials();
+        var other = Credentials();
+        await using var accountHost = GoogleHost(account.Email);
+        await using var otherHost = GoogleHost(other.Email);
+        using var client = accountHost.CreateClient(Options);
+        using var otherClient = otherHost.CreateClient(Options);
+        var subject = Guid.NewGuid().ToString();
+        var created = await Post(client, "google", new { idToken = subject }, HttpStatusCode.OK);
+        var original = (await created.Content.ReadFromJsonAsync<SessionResponse>())!;
+        if (existingAddress) await Register(otherClient, other);
+
+        var otherSubject = Guid.NewGuid().ToString();
+        var refused = await Post(otherClient, "google/reauth",
+            new { idToken = otherSubject, expectedUserId = original.UserId }, HttpStatusCode.Conflict);
+        Assert.False(refused.Headers.Contains("Set-Cookie"));
+        await using var db = api.OpenDatabase();
+        Assert.Equal(existingAddress, await db.Users.AnyAsync(user => user.Email == other.Email));
+        Assert.False(await db.UserLogins.IgnoreQueryFilters().AnyAsync(login => login.ProviderKey == otherSubject));
+
+        var restored = await Post(client, "google/reauth",
+            new { idToken = subject, expectedUserId = original.UserId }, HttpStatusCode.OK);
+        Assert.Equal(original.UserId, (await restored.Content.ReadFromJsonAsync<SessionResponse>())!.UserId);
+        Assert.NotEqual(Cookie(created), Cookie(restored));
+        await Post(client, "google/reauth",
+            new { idToken = "unverified", expectedUserId = original.UserId }, HttpStatusCode.Unauthorized);
+        await Post(client, "google/reauth",
+            new { idToken = subject, expectedUserId = Guid.CreateVersion7() }, HttpStatusCode.Conflict);
+        await Post(client, "google/reauth",
+            new { idToken = subject, expectedUserId = Guid.NewGuid() }, HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task SignupLinkCannotSetAPasswordAfterGoogleCreatesAnAccount()
     {

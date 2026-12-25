@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -148,16 +149,35 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
         return true;
     }
 
+    private async Task<GoogleJsonWebSignature.Payload?> VerifiedGoogleIdentityAsync(string token)
+    {
+        var claim = await google.VerifyAsync(token);
+        return claim is { EmailVerified: true }
+            && !string.IsNullOrWhiteSpace(claim.Subject)
+            && !string.IsNullOrWhiteSpace(claim.Email) && claim.Email.Length <= 254
+            ? claim : null;
+    }
+
+    private IQueryable<IdentityUserLogin<Guid>> GoogleLinks =>
+        db.UserLogins.IgnoreQueryFilters().Where(l => l.LoginProvider == "Google");
+
+    public async Task<(User? User, int Status)> ReauthenticateGoogleAsync(GoogleReauthRequest request, CancellationToken ct)
+    {
+        var claim = await VerifiedGoogleIdentityAsync(request.IdToken);
+        if (claim is null) return (null, StatusCodes.Status401Unauthorized);
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == request.ExpectedUserId && u.EmailConfirmed
+            && GoogleLinks.Any(l => l.UserId == u.Id && l.ProviderKey == claim.Subject), ct);
+        return user is null ? (null, StatusCodes.Status409Conflict) : (user, StatusCodes.Status200OK);
+    }
+
     public async Task<(User? User, int Status)> GoogleAsync(GoogleRequest request, CancellationToken ct)
     {
-        var claim = await google.VerifyAsync(request.IdToken);
-        if (claim is not { EmailVerified: true } || string.IsNullOrWhiteSpace(claim.Subject)
-            || string.IsNullOrWhiteSpace(claim.Email) || claim.Email.Length > 254)
-            return (null, StatusCodes.Status401Unauthorized);
+        var claim = await VerifiedGoogleIdentityAsync(request.IdToken);
+        if (claim is null) return (null, StatusCodes.Status401Unauthorized);
 
         // Anonymous sign-in can look up only the verified provider key. Keep the Live filter on users.
-        var logins = db.UserLogins.IgnoreQueryFilters().Where(l => l.LoginProvider == "Google");
-        var linked = await logins.SingleOrDefaultAsync(l => l.ProviderKey == claim.Subject, ct);
+        var linked = await GoogleLinks.SingleOrDefaultAsync(l => l.ProviderKey == claim.Subject, ct);
         if (linked is not null)
         {
             var existing = await users.FindByIdAsync(linked.UserId.ToString());
@@ -166,7 +186,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
 
         var user = await users.FindByEmailAsync(claim.Email);
         if (user is null && !RegistrationEnabled) return (null, 403);
-        if (user is not null && (!user.EmailConfirmed || await logins.AnyAsync(l => l.UserId == user.Id, ct)))
+        if (user is not null && (!user.EmailConfirmed || await GoogleLinks.AnyAsync(l => l.UserId == user.Id, ct)))
             return (null, 409);
 
         // Google cannot attest to continued ownership of third-party mailboxes.

@@ -75,6 +75,18 @@ public sealed class AuthController(AuthService auth, SessionService sessions) : 
         return user is null ? StatusCode(status) : Ok(await sessions.StartAsync(user, ct));
     }
 
+    [HttpPost("google/reauth")]
+    public async Task<IActionResult> ReauthenticateGoogle(GoogleReauthRequest request, CancellationToken ct)
+    {
+        if (request.ExpectedUserId.Version != 7)
+        {
+            ModelState.AddModelError(nameof(request.ExpectedUserId), "Expected a UUIDv7 account ID.");
+            return ValidationProblem(ModelState);
+        }
+        var (user, status) = await auth.ReauthenticateGoogleAsync(request, ct);
+        return user is null ? StatusCode(status) : Ok(await sessions.StartAsync(user, ct));
+    }
+
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh(CancellationToken ct) =>
         await sessions.RefreshAsync(ct) is { } session ? Ok(session) : Unauthorized();

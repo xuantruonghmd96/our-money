@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/client.g.dart';
+import '../auth/session_controller.dart';
 import '../data/currency_minor_units.g.dart';
 import '../data/database.dart';
 import '../data/sync_engine.dart';
@@ -16,6 +17,10 @@ final syncSessionProvider =
     );
 
 final syncEngineProvider = Provider<SyncEngine?>((ref) {
+  final account = ref.watch(
+    sessionControllerProvider.select((controller) => controller?.engine),
+  );
+  if (account != null) return account;
   final session = ref.watch(syncSessionProvider);
   return session == null
       ? null

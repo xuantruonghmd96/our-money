@@ -166,6 +166,23 @@ paths:
         '428': { description: Follow the emailed link to confirm a third-party Google address. }
         '503': { description: Authentication provider unavailable. }
         '429': { description: Too many attempts. }
+  /api/v1/auth/google/reauth:
+    post:
+      security: []
+      operationId: reauthenticateGoogle
+      summary: Renew a session using the Google identity already linked to the expected account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoogleReauthRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Authenticated' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { description: Google credential rejected. }
+        '409': { description: This Google identity is not linked to the expected live account. }
+        '429': { description: Too many attempts. }
+        '503': { description: Authentication provider unavailable. }
   /api/v1/auth/refresh:
     post:
       security: [{ refreshCookie: [] }]
@@ -1403,6 +1420,15 @@ components:
       properties:
         idToken: { type: string, maxLength: 8192 }
         emailProof: { type: string, maxLength: 2048 }
+    GoogleReauthRequest:
+      type: object
+      required: [idToken, expectedUserId]
+      properties:
+        idToken: { type: string, maxLength: 8192 }
+        expectedUserId:
+          type: string
+          format: uuid
+          description: UUIDv7 of the account whose session is being renewed.
     VerificationToken:
       type: object
       required: [token]

@@ -2100,6 +2100,26 @@ final class GoogleRequest {
   };
 }
 
+final class GoogleReauthRequest {
+  const GoogleReauthRequest({
+    required this.idToken,
+    required this.expectedUserId,
+  });
+
+  final String idToken;
+  final String expectedUserId;
+
+  factory GoogleReauthRequest.fromJson(ApiJson json) => GoogleReauthRequest(
+    idToken: json['idToken'] as String,
+    expectedUserId: json['expectedUserId'] as String,
+  );
+
+  ApiJson toJson({bool forRequest = false}) => {
+    'idToken': idToken,
+    'expectedUserId': expectedUserId,
+  };
+}
+
 final class VerificationToken {
   const VerificationToken({required this.token});
 
@@ -2326,6 +2346,18 @@ class OurMoneyApi {
   Future<Session> google({required GoogleRequest body}) async {
     final response = await _dio.request<Object?>(
       '/api/v1/auth/google',
+      data: body.toJson(forRequest: true),
+
+      options: Options(method: 'POST'),
+    );
+    return Session.fromJson(response.data as ApiJson);
+  }
+
+  Future<Session> reauthenticateGoogle({
+    required GoogleReauthRequest body,
+  }) async {
+    final response = await _dio.request<Object?>(
+      '/api/v1/auth/google/reauth',
       data: body.toJson(forRequest: true),
 
       options: Options(method: 'POST'),

@@ -316,6 +316,15 @@ class _SessionApi extends OurMoneyApi {
 
 class _SyncEngine implements SyncEngine {
   @override
+  void pause() {}
+
+  @override
+  void resume() {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
   void scheduleSyncAfterEdit() {}
 
   @override

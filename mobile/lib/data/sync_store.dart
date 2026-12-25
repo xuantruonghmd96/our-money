@@ -83,12 +83,57 @@ class LedgerSnapshot {
   );
 }
 
+typedef PendingSummary = ({int count, List<String?> walletNames});
+
 class SyncStore {
   SyncStore(this._db);
 
   final MoneyDatabase _db;
+  bool _writable = true;
 
   String get accountId => _db.accountId;
+
+  void pauseWrites() => _writable = false;
+
+  void resumeWrites() => _writable = true;
+
+  Future<PendingSummary> pendingSummary() => _db.transaction(() async {
+    final pending = await (_db.select(
+      _db.pendingEdits,
+    )..where((row) => row.awaitingPull.equals(false))).get();
+    if (pending.isEmpty) return (count: 0, walletNames: <String?>[]);
+    final walletIds = <String>{};
+    for (final edit in pending) {
+      final change = SyncChange.fromJson(jsonDecode(edit.payload) as ApiJson);
+      final walletId = switch (change) {
+        SyncWalletChange(:final id) => id,
+        SyncCategoryWalletChange(:final data) => data.walletId,
+        SyncTransactionChange(:final data) => data.walletId,
+        _ => null,
+      };
+      if (walletId != null) walletIds.add(walletId);
+    }
+    if (pending.any((edit) => edit.entity == 'transaction')) {
+      final sources = _db.selectOnly(_db.transactions).join([
+        innerJoin(
+          _db.pendingEdits,
+          _db.pendingEdits.recordId.equalsExp(_db.transactions.id) &
+              _db.pendingEdits.entity.equals('transaction') &
+              _db.pendingEdits.awaitingPull.equals(false),
+          useColumns: false,
+        ),
+      ])..addColumns([_db.transactions.walletId]);
+      for (final row in await sources.get()) {
+        walletIds.add(row.read(_db.transactions.walletId)!);
+      }
+    }
+    final wallets = await _readRows(_db.wallets, 'wallet', (row) => row.id);
+    final names = {for (final wallet in wallets) wallet.id: wallet.name};
+    return (
+      count: pending.length,
+      walletNames: [for (final id in walletIds) names[id]],
+    );
+  });
 
   Stream<LedgerSnapshot> watchLedger() => _db
       .customSelect(
@@ -265,6 +310,7 @@ class SyncStore {
   });
 
   Future<void> saveEdits(List<SyncChange> changes) => _db.transaction(() async {
+    if (!_writable) throw Exception('Ledger edits are paused.');
     for (final change in changes) {
       final (id, _, _) = change.identity;
       _checkScope(

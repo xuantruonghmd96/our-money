@@ -364,6 +364,10 @@ export type GoogleRequest = {
   idToken: string;
   emailProof?: string;
 };
+export type GoogleReauthRequest = {
+  idToken: string;
+  expectedUserId: string;
+};
 export type VerificationToken = {
   token: string;
 };
@@ -432,6 +436,10 @@ export class ApiClient {
 
   google(body: GoogleRequest) {
     return this.transport.request<Session>('POST', `/api/v1/auth/google`, { body });
+  }
+
+  reauthenticateGoogle(body: GoogleReauthRequest) {
+    return this.transport.request<Session>('POST', `/api/v1/auth/google/reauth`, { body });
   }
 
   refresh() {
