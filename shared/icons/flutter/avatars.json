@@ -1,0 +1,509 @@
+{
+  "cell": 128,
+  "coordinates": {
+    "app-window.svg": [
+      0,
+      0
+    ],
+    "arrow-down-left.svg": [
+      128,
+      0
+    ],
+    "arrow-down-to-line.svg": [
+      256,
+      0
+    ],
+    "arrow-up-from-line.svg": [
+      384,
+      0
+    ],
+    "arrow-up-right.svg": [
+      512,
+      0
+    ],
+    "baby.svg": [
+      640,
+      0
+    ],
+    "badge-cent.svg": [
+      768,
+      0
+    ],
+    "badge-dollar-sign.svg": [
+      896,
+      0
+    ],
+    "baggage-claim.svg": [
+      1024,
+      0
+    ],
+    "banh-chung-tet.svg": [
+      1152,
+      0
+    ],
+    "banknote-arrow-down.svg": [
+      1280,
+      0
+    ],
+    "banknote-arrow-up.svg": [
+      1408,
+      0
+    ],
+    "banknote.svg": [
+      1536,
+      0
+    ],
+    "bao-li-xi.svg": [
+      1664,
+      0
+    ],
+    "bed.svg": [
+      1792,
+      0
+    ],
+    "bike.svg": [
+      1920,
+      0
+    ],
+    "bitcoin.svg": [
+      0,
+      128
+    ],
+    "bolt.svg": [
+      128,
+      128
+    ],
+    "book-open.svg": [
+      256,
+      128
+    ],
+    "book.svg": [
+      384,
+      128
+    ],
+    "briefcase-business.svg": [
+      512,
+      128
+    ],
+    "briefcase.svg": [
+      640,
+      128
+    ],
+    "bubbles.svg": [
+      768,
+      128
+    ],
+    "building-2.svg": [
+      896,
+      128
+    ],
+    "cake.svg": [
+      1024,
+      128
+    ],
+    "calculator.svg": [
+      1152,
+      128
+    ],
+    "calendar.svg": [
+      1280,
+      128
+    ],
+    "camera.svg": [
+      1408,
+      128
+    ],
+    "candy.svg": [
+      1536,
+      128
+    ],
+    "canh-dao-tet.svg": [
+      1664,
+      128
+    ],
+    "car-taxi-front.svg": [
+      1792,
+      128
+    ],
+    "car.svg": [
+      1920,
+      128
+    ],
+    "cay-quat-tet.svg": [
+      0,
+      256
+    ],
+    "chart-candlestick.svg": [
+      128,
+      256
+    ],
+    "chart-no-axes-combined.svg": [
+      256,
+      256
+    ],
+    "church.svg": [
+      384,
+      256
+    ],
+    "circle-ellipsis.svg": [
+      512,
+      256
+    ],
+    "coffee.svg": [
+      640,
+      256
+    ],
+    "contact.svg": [
+      768,
+      256
+    ],
+    "cookie.svg": [
+      896,
+      256
+    ],
+    "credit-card.svg": [
+      1024,
+      256
+    ],
+    "debt-borrow.svg": [
+      1152,
+      256
+    ],
+    "debt-lend.svg": [
+      1280,
+      256
+    ],
+    "den-long-hoi-an.svg": [
+      1408,
+      256
+    ],
+    "drama.svg": [
+      1536,
+      256
+    ],
+    "droplet.svg": [
+      1664,
+      256
+    ],
+    "dumbbell.svg": [
+      1792,
+      256
+    ],
+    "ellipsis.svg": [
+      1920,
+      256
+    ],
+    "film.svg": [
+      0,
+      384
+    ],
+    "flag.svg": [
+      128,
+      384
+    ],
+    "flame.svg": [
+      256,
+      384
+    ],
+    "flower.svg": [
+      384,
+      384
+    ],
+    "footprints.svg": [
+      512,
+      384
+    ],
+    "fuel.svg": [
+      640,
+      384
+    ],
+    "gamepad-2.svg": [
+      768,
+      384
+    ],
+    "gem.svg": [
+      896,
+      384
+    ],
+    "gift.svg": [
+      1024,
+      384
+    ],
+    "graduation-cap.svg": [
+      1152,
+      384
+    ],
+    "guitar.svg": [
+      1280,
+      384
+    ],
+    "hammer.svg": [
+      1408,
+      384
+    ],
+    "hand-coins.svg": [
+      1536,
+      384
+    ],
+    "headset.svg": [
+      1664,
+      384
+    ],
+    "heart-handshake.svg": [
+      1792,
+      384
+    ],
+    "heart-pulse.svg": [
+      1920,
+      384
+    ],
+    "heart.svg": [
+      0,
+      512
+    ],
+    "hotel.svg": [
+      128,
+      512
+    ],
+    "house.svg": [
+      256,
+      512
+    ],
+    "key-round.svg": [
+      384,
+      512
+    ],
+    "khay-mut-tet.svg": [
+      512,
+      512
+    ],
+    "landmark.svg": [
+      640,
+      512
+    ],
+    "laptop.svg": [
+      768,
+      512
+    ],
+    "luggage.svg": [
+      896,
+      512
+    ],
+    "mai-vang-tet.svg": [
+      1024,
+      512
+    ],
+    "map.svg": [
+      1152,
+      512
+    ],
+    "moon-star.svg": [
+      1280,
+      512
+    ],
+    "mountain.svg": [
+      1408,
+      512
+    ],
+    "music.svg": [
+      1536,
+      512
+    ],
+    "package-open.svg": [
+      1664,
+      512
+    ],
+    "palette.svg": [
+      1792,
+      512
+    ],
+    "parking-meter.svg": [
+      1920,
+      512
+    ],
+    "party-popper.svg": [
+      0,
+      640
+    ],
+    "paw-print.svg": [
+      128,
+      640
+    ],
+    "pencil-ruler.svg": [
+      256,
+      640
+    ],
+    "piggy-bank.svg": [
+      384,
+      640
+    ],
+    "pill.svg": [
+      512,
+      640
+    ],
+    "pizza.svg": [
+      640,
+      640
+    ],
+    "plane-takeoff.svg": [
+      768,
+      640
+    ],
+    "plane.svg": [
+      896,
+      640
+    ],
+    "presentation.svg": [
+      1024,
+      640
+    ],
+    "receipt-text.svg": [
+      1152,
+      640
+    ],
+    "sailboat.svg": [
+      1280,
+      640
+    ],
+    "scale.svg": [
+      1408,
+      640
+    ],
+    "scissors.svg": [
+      1536,
+      640
+    ],
+    "shield-check.svg": [
+      1664,
+      640
+    ],
+    "shield-plus.svg": [
+      1792,
+      640
+    ],
+    "shirt.svg": [
+      1920,
+      640
+    ],
+    "shopping-bag.svg": [
+      0,
+      768
+    ],
+    "smartphone.svg": [
+      128,
+      768
+    ],
+    "sofa.svg": [
+      256,
+      768
+    ],
+    "soup.svg": [
+      384,
+      768
+    ],
+    "sparkles.svg": [
+      512,
+      768
+    ],
+    "spray-can.svg": [
+      640,
+      768
+    ],
+    "square-parking.svg": [
+      768,
+      768
+    ],
+    "star.svg": [
+      896,
+      768
+    ],
+    "stethoscope.svg": [
+      1024,
+      768
+    ],
+    "store.svg": [
+      1152,
+      768
+    ],
+    "tent.svg": [
+      1280,
+      768
+    ],
+    "ticket-check.svg": [
+      1408,
+      768
+    ],
+    "ticket.svg": [
+      1536,
+      768
+    ],
+    "traffic-cone.svg": [
+      1664,
+      768
+    ],
+    "train-front.svg": [
+      1792,
+      768
+    ],
+    "tree-palm.svg": [
+      1920,
+      768
+    ],
+    "trending-down.svg": [
+      0,
+      896
+    ],
+    "trending-up.svg": [
+      128,
+      896
+    ],
+    "trophy.svg": [
+      256,
+      896
+    ],
+    "tv.svg": [
+      384,
+      896
+    ],
+    "users-round.svg": [
+      512,
+      896
+    ],
+    "utensils.svg": [
+      640,
+      896
+    ],
+    "vault.svg": [
+      768,
+      896
+    ],
+    "volleyball.svg": [
+      896,
+      896
+    ],
+    "wallet.svg": [
+      1024,
+      896
+    ],
+    "washing-machine.svg": [
+      1152,
+      896
+    ],
+    "watch.svg": [
+      1280,
+      896
+    ],
+    "wifi.svg": [
+      1408,
+      896
+    ],
+    "wine.svg": [
+      1536,
+      896
+    ],
+    "wrench.svg": [
+      1664,
+      896
+    ]
+  }
+}

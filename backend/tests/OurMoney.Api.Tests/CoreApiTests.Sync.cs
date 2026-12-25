@@ -269,6 +269,240 @@ public partial class CoreApiTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SyncMergesTransferHistoryWithoutChangingItsLinksOrFlag(bool createOffline)
+    {
+        using var client = await SyncClientAsync();
+        var from = Guid.CreateVersion7();
+        var to = Guid.CreateVersion7();
+        var sent = (await SystemCategoryAsync(client, "expense.sent_money")).Id;
+        var received = (await SystemCategoryAsync(client, "income.received_money")).Id;
+        var target = Guid.CreateVersion7();
+        var source = Guid.CreateVersion7();
+        var destination = Guid.CreateVersion7();
+        await PushAsync(client, Change("wallet", from, WalletData("Cash")),
+            Change("wallet", to, WalletData("Bank")), Change("category", target, CategoryData("Movement")));
+        var receive = Change("transaction", destination, TransactionData(to, received, amountMinor: 100));
+        if (!createOffline)
+        {
+            await PushAsync(client, receive,
+                Change("transaction", source, TransactionData(from, sent, destination, amountMinor: 100)));
+        }
+
+        var merged = new
+        {
+            walletId = from,
+            categoryId = target,
+            categoryMergeFromId = sent,
+            transferDestinationId = destination,
+            amountMinor = 100,
+            occurredAt = Past.UtcDateTime,
+            localDate = "2026-01-02",
+            includeInReports = false,
+            reportFlagOverridden = false
+        };
+        var push = Change("transaction", source, merged, time: Past.AddSeconds(1));
+        var results = createOffline ? await PushAsync(client, push, receive) : await PushAsync(client, push);
+        Assert.All(results, result => Assert.Equal("accepted", Status(result)));
+        var row = (await PullRowAsync(client, source)).GetProperty("data");
+        Assert.Equal(target, row.GetProperty("categoryId").GetGuid());
+        Assert.Equal(destination, row.GetProperty("transferDestinationId").GetGuid());
+        Assert.False(row.GetProperty("includeInReports").GetBoolean());
+        Assert.False(row.GetProperty("reportFlagOverridden").GetBoolean());
+        Assert.False((await PullRowAsync(client, sent)).GetProperty("isDeleted").GetBoolean());
+
+        var lastTarget = Guid.CreateVersion7();
+        await PushAsync(client, Change("category", lastTarget, CategoryData("Wallet movements")));
+        // A device can queue another merge before the result of the first reaches its local snapshot.
+        var followUp = new
+        {
+            merged.walletId,
+            categoryId = lastTarget,
+            merged.categoryMergeFromId,
+            merged.transferDestinationId,
+            merged.amountMinor,
+            merged.occurredAt,
+            merged.localDate,
+            merged.includeInReports,
+            merged.reportFlagOverridden
+        };
+        Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client,
+            Change("transaction", source, followUp, time: Past.AddSeconds(2))))));
+        Assert.Equal(lastTarget, (await PullRowAsync(client, source)).GetProperty("data").GetProperty("categoryId").GetGuid());
+    }
+
+    [Fact]
+    public async Task SyncEditsAnAutomaticEntryAfterItsFirstPushWasCommitted()
+    {
+        using var client = await SyncClientAsync();
+        var wallet = Guid.CreateVersion7();
+        var id = Guid.CreateVersion7();
+        var category = (await SystemCategoryAsync(client, "income.other")).Id;
+        object Entry(long amountMinor) => new
+        {
+            walletId = wallet,
+            categoryId = category,
+            amountMinor,
+            occurredAt = Past.UtcDateTime,
+            localDate = "2026-01-02",
+            includeInReports = false,
+            reportFlagOverridden = false,
+            origin = "openingBalance"
+        };
+        await PushAsync(client, Change("wallet", wallet, WalletData("Cash")),
+            Change("transaction", id, Entry(100)));
+
+        Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client,
+            Change("transaction", id, Entry(200), time: Past.AddSeconds(1))))));
+        var updated = (await PullRowAsync(client, id)).GetProperty("data");
+        Assert.Equal(200, updated.GetProperty("amountMinor").GetInt64());
+        Assert.False(updated.GetProperty("includeInReports").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task SyncReappliesReportDefaultWhenTheSurvivingTransferSideChangesCategory(bool firstPush, bool samePush)
+    {
+        using var client = await SyncClientAsync();
+        var from = Guid.CreateVersion7();
+        var to = Guid.CreateVersion7();
+        var source = Guid.CreateVersion7();
+        var destination = Guid.CreateVersion7();
+        var sent = (await SystemCategoryAsync(client, "expense.sent_money")).Id;
+        var received = (await SystemCategoryAsync(client, "income.received_money")).Id;
+        var other = (await SystemCategoryAsync(client, "expense.other")).Id;
+        await PushAsync(client, Change("wallet", from, WalletData("Cash")),
+            Change("wallet", to, WalletData("Bank")));
+        if (!firstPush)
+        {
+            await PushAsync(client,
+                Change("transaction", source, TransactionData(from, sent, destination, amountMinor: 100)),
+                Change("transaction", destination, TransactionData(to, received, amountMinor: 100)));
+        }
+        var deleted = Change("transaction", destination, TransactionData(to, received, amountMinor: 100),
+            deleted: true, time: Past.AddSeconds(1));
+        var changed = Change("transaction", source, TransactionData(from, other, destination, amountMinor: 100),
+            time: Past.AddSeconds(2));
+        if (samePush)
+        {
+            Assert.All(await PushAsync(client, changed, deleted), result => Assert.Equal("accepted", Status(result)));
+        }
+        else
+        {
+            await PushAsync(client, deleted);
+            Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client, changed))));
+        }
+        var updated = (await PullRowAsync(client, source)).GetProperty("data");
+        Assert.True(updated.GetProperty("includeInReports").GetBoolean());
+        Assert.False(updated.GetProperty("reportFlagOverridden").GetBoolean());
+    }
+
+    [Fact]
+    public void TransferRatesUseTheSameRsdMinorUnitsAsTheClients()
+    {
+        Assert.Equal(0.5m, OurMoney.Api.Core.TransferRate.Calculate("RSD", 200, "USD", 100));
+    }
+
+    [Fact]
+    public async Task APageOfALargeMergeCommitsBeforeAnInterruptedLaterPage()
+    {
+        var email = $"{Guid.NewGuid():N}@example.com";
+        using var client = await SignInAsync(email);
+        client.DefaultRequestHeaders.Add(AppVersionHeader, "1");
+        var wallet = Guid.CreateVersion7();
+        var source = (await SystemCategoryAsync(client, "expense.withdraw")).Id;
+        var target = (await SystemCategoryAsync(client, "expense.other")).Id;
+        var ids = Enumerable.Range(0, 16).Select(_ => Guid.CreateVersion7()).ToArray();
+        await PushAsync(client, new[] { Change("wallet", wallet, WalletData("Cash")) }
+            .Concat(ids.Select(id => Change("transaction", id, TransactionData(wallet, source, amountMinor: 100)))).ToArray());
+
+        var moves = ids.Select((id, index) => Change("transaction", id, new
+        {
+            walletId = wallet,
+            categoryId = target,
+            categoryMergeFromId = source,
+            amountMinor = 100,
+            occurredAt = Past.UtcDateTime,
+            localDate = "2026-01-02",
+            includeInReports = true,
+            reportFlagOverridden = false,
+            note = index == 14 ? "interrupt later page" : null
+        }, time: Past.AddSeconds(1))).ToArray();
+        using var failing = api.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddDbContext<Data.MoneyDbContext>(options => options.AddInterceptors(new FailMergeWrite()))));
+        using var interrupted = await SignInAsync(email, login: true, factory: failing);
+        interrupted.DefaultRequestHeaders.Add(AppVersionHeader, "1");
+        var key = Guid.CreateVersion7();
+        await Assert.ThrowsAsync<DbUpdateException>(() => PushWithKeyAsync(interrupted, key, moves));
+        Assert.Equal(target, (await PullRowAsync(client, ids[0])).GetProperty("data").GetProperty("categoryId").GetGuid());
+        Assert.Equal(source, (await PullRowAsync(client, ids[14])).GetProperty("data").GetProperty("categoryId").GetGuid());
+        Assert.All(await PushWithKeyAsync(client, key, moves), result => Assert.Equal("accepted", Status(result)));
+    }
+
+    private sealed class FailMergeWrite : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("UPDATE transactions", StringComparison.Ordinal)
+                && command.Parameters.Cast<DbParameter>().Any(parameter => Equals(parameter.Value, "interrupt later page")))
+                throw new InvalidOperationException("Simulated interruption during a category merge.");
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task FirstPushKeepsAmountsEditedOnOnlyOneSideOfASameCurrencyTransfer()
+    {
+        using var client = await SyncClientAsync();
+        var from = Guid.CreateVersion7();
+        var to = Guid.CreateVersion7();
+        var source = Guid.CreateVersion7();
+        var destination = Guid.CreateVersion7();
+        var sent = (await SystemCategoryAsync(client, "expense.sent_money")).Id;
+        var received = (await SystemCategoryAsync(client, "income.received_money")).Id;
+        var results = await PushAsync(client,
+            Change("wallet", from, WalletData("Cash")),
+            Change("wallet", to, WalletData("Bank")),
+            Change("transaction", source, TransactionData(from, sent, destination, amountMinor: 200)),
+            Change("transaction", destination, TransactionData(to, received, amountMinor: 150)));
+        Assert.All(results, result => Assert.Equal("accepted", Status(result)));
+        Assert.Equal("0.7500000000000000", (await PullRowAsync(client, source))
+            .GetProperty("data").GetProperty("transferRate").GetString());
+    }
+
+    [Fact]
+    public async Task FirstPushKeepsAnEntryMergedOutOfAnOfflineDeletedCategory()
+    {
+        using var client = await SyncClientAsync();
+        var wallet = Guid.CreateVersion7();
+        var from = Guid.CreateVersion7();
+        var transaction = Guid.CreateVersion7();
+        var target = (await SystemCategoryAsync(client, "expense.other")).Id;
+        var change = new
+        {
+            walletId = wallet,
+            categoryId = target,
+            categoryMergeFromId = from,
+            amountMinor = 100,
+            occurredAt = Past.UtcDateTime,
+            localDate = "2026-01-02",
+            includeInReports = true,
+            reportFlagOverridden = false
+        };
+        var results = await PushAsync(client,
+            Change("wallet", wallet, WalletData("Cash")),
+            Change("transaction", transaction, change, time: Past.AddSeconds(1)),
+            Change("category", from, CategoryData("Offline category"), deleted: true, time: Past.AddSeconds(2)));
+        Assert.All(results, result => Assert.Equal("accepted", Status(result)));
+        Assert.Equal(target, (await PullRowAsync(client, transaction)).GetProperty("data").GetProperty("categoryId").GetGuid());
+        Assert.True((await PullRowAsync(client, from)).GetProperty("isDeleted").GetBoolean());
+    }
+
+    [Theory]
     [InlineData("source")]
     [InlineData("destination")]
     [InlineData("fee")]

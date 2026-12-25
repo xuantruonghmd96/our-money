@@ -253,7 +253,7 @@ void main() {
     const rate = '123456789012.1234567890123456';
 
     try {
-      expect(original.schemaVersion, 4);
+      expect(original.schemaVersion, 5);
       await original.transaction(() async {
         // Deferred references allow the pulled rows to arrive in a different order.
         await original
@@ -364,6 +364,9 @@ void main() {
       await original.customStatement(
         'ALTER TABLE account_preferences DROP COLUMN category_arrangement_json',
       );
+      await original.customStatement(
+        'ALTER TABLE transactions DROP COLUMN generated_note',
+      );
       await original.customStatement('PRAGMA user_version = 3');
     } finally {
       await original.close();
@@ -373,7 +376,7 @@ void main() {
     addTearDown(reopened.close);
     expect(
       (await reopened.customSelect('PRAGMA user_version').getSingle()).data,
-      {'user_version': 4},
+      {'user_version': 5},
     );
     expect(
       reopened.allTables.map((table) => table.actualTableName),

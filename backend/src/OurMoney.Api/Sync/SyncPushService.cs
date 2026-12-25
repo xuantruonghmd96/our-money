@@ -10,7 +10,7 @@ namespace OurMoney.Api.Sync;
 
 public sealed class SyncPushService(MoneyDbContext db, TimeProvider clock, SyncMutations mutations)
 {
-    private const int UnitsPerCommit = 12;
+    private const int RecordsPerCommit = 12;
     private const int ConcurrencyAttempts = 3;
 
     private sealed record PushPlan(int[][] Units, int[][] RequiredUnits, int CycleCount);
@@ -69,7 +69,12 @@ public sealed class SyncPushService(MoneyDbContext db, TimeProvider clock, SyncM
                 if (!await db.Users.AnyAsync(u => u.Id == db.OwnerId, ct)) return null;
                 if (push.NextUnit == plan.Units.Length) return push.NextUnit;
 
-                var end = Math.Min(plan.Units.Length, push.NextUnit + UnitsPerCommit);
+                var end = push.NextUnit + 1;
+                // Category scope and transfer records stay atomic. An indivisible
+                // unit larger than the record budget gets its own transaction.
+                var count = plan.Units[push.NextUnit].Length;
+                while (end < plan.Units.Length && count + plan.Units[end].Length <= RecordsPerCommit)
+                    count += plan.Units[end++].Length;
                 var dependencyIndexes = plan.RequiredUnits[push.NextUnit..end].SelectMany(ids => ids).Distinct().ToArray();
                 var priorFailures = await db.SyncPushResults.Where(r => r.Key == push.Key && r.Status == "rejected"
                         && dependencyIndexes.Contains(r.InputIndex)).Select(r => r.InputIndex).ToListAsync(ct);

@@ -3884,6 +3884,17 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _generatedNoteMeta = const VerificationMeta(
+    'generatedNote',
+  );
+  late final GeneratedColumn<String> generatedNote = GeneratedColumn<String>(
+    'generated_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   static const VerificationMeta _includeInReportsMeta = const VerificationMeta(
     'includeInReports',
   );
@@ -4014,6 +4025,7 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     occurredAt,
     localDate,
     note,
+    generatedNote,
     includeInReports,
     reportFlagOverridden,
     eventId,
@@ -4095,6 +4107,15 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
       context.handle(
         _noteMeta,
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('generated_note')) {
+      context.handle(
+        _generatedNoteMeta,
+        generatedNote.isAcceptableOrUnknown(
+          data['generated_note']!,
+          _generatedNoteMeta,
+        ),
       );
     }
     if (data.containsKey('include_in_reports')) {
@@ -4244,6 +4265,10 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      generatedNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}generated_note'],
+      ),
       includeInReports: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}include_in_reports'],
@@ -4320,6 +4345,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final DateTime occurredAt;
   final String localDate;
   final String? note;
+  final String? generatedNote;
   final bool includeInReports;
   final bool reportFlagOverridden;
   final String? eventId;
@@ -4344,6 +4370,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     required this.occurredAt,
     required this.localDate,
     this.note,
+    this.generatedNote,
     required this.includeInReports,
     required this.reportFlagOverridden,
     this.eventId,
@@ -4382,6 +4409,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     map['local_date'] = Variable<String>(localDate);
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
+    }
+    if (!nullToAbsent || generatedNote != null) {
+      map['generated_note'] = Variable<String>(generatedNote);
     }
     map['include_in_reports'] = Variable<bool>(includeInReports);
     map['report_flag_overridden'] = Variable<bool>(reportFlagOverridden);
@@ -4424,6 +4454,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       occurredAt: Value(occurredAt),
       localDate: Value(localDate),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      generatedNote: generatedNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(generatedNote),
       includeInReports: Value(includeInReports),
       reportFlagOverridden: Value(reportFlagOverridden),
       eventId: eventId == null && nullToAbsent
@@ -4467,6 +4500,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       occurredAt: serializer.fromJson<DateTime>(json['occurred_at']),
       localDate: serializer.fromJson<String>(json['local_date']),
       note: serializer.fromJson<String?>(json['note']),
+      generatedNote: serializer.fromJson<String?>(json['generated_note']),
       includeInReports: serializer.fromJson<bool>(json['include_in_reports']),
       reportFlagOverridden: serializer.fromJson<bool>(
         json['report_flag_overridden'],
@@ -4500,6 +4534,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'occurred_at': serializer.toJson<DateTime>(occurredAt),
       'local_date': serializer.toJson<String>(localDate),
       'note': serializer.toJson<String?>(note),
+      'generated_note': serializer.toJson<String?>(generatedNote),
       'include_in_reports': serializer.toJson<bool>(includeInReports),
       'report_flag_overridden': serializer.toJson<bool>(reportFlagOverridden),
       'event_id': serializer.toJson<String?>(eventId),
@@ -4529,6 +4564,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     DateTime? occurredAt,
     String? localDate,
     Value<String?> note = const Value.absent(),
+    Value<String?> generatedNote = const Value.absent(),
     bool? includeInReports,
     bool? reportFlagOverridden,
     Value<String?> eventId = const Value.absent(),
@@ -4551,6 +4587,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     occurredAt: occurredAt ?? this.occurredAt,
     localDate: localDate ?? this.localDate,
     note: note.present ? note.value : this.note,
+    generatedNote: generatedNote.present
+        ? generatedNote.value
+        : this.generatedNote,
     includeInReports: includeInReports ?? this.includeInReports,
     reportFlagOverridden: reportFlagOverridden ?? this.reportFlagOverridden,
     eventId: eventId.present ? eventId.value : this.eventId,
@@ -4584,6 +4623,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('occurredAt: $occurredAt, ')
           ..write('localDate: $localDate, ')
           ..write('note: $note, ')
+          ..write('generatedNote: $generatedNote, ')
           ..write('includeInReports: $includeInReports, ')
           ..write('reportFlagOverridden: $reportFlagOverridden, ')
           ..write('eventId: $eventId, ')
@@ -4611,6 +4651,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     occurredAt,
     localDate,
     note,
+    generatedNote,
     includeInReports,
     reportFlagOverridden,
     eventId,
@@ -4637,6 +4678,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.occurredAt == this.occurredAt &&
           other.localDate == this.localDate &&
           other.note == this.note &&
+          other.generatedNote == this.generatedNote &&
           other.includeInReports == this.includeInReports &&
           other.reportFlagOverridden == this.reportFlagOverridden &&
           other.eventId == this.eventId &&
@@ -4661,6 +4703,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
   final Value<DateTime> occurredAt;
   final Value<String> localDate;
   final Value<String?> note;
+  final Value<String?> generatedNote;
   final Value<bool> includeInReports;
   final Value<bool> reportFlagOverridden;
   final Value<String?> eventId;
@@ -4683,6 +4726,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     this.occurredAt = const Value.absent(),
     this.localDate = const Value.absent(),
     this.note = const Value.absent(),
+    this.generatedNote = const Value.absent(),
     this.includeInReports = const Value.absent(),
     this.reportFlagOverridden = const Value.absent(),
     this.eventId = const Value.absent(),
@@ -4706,6 +4750,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     required DateTime occurredAt,
     required String localDate,
     this.note = const Value.absent(),
+    this.generatedNote = const Value.absent(),
     required bool includeInReports,
     required bool reportFlagOverridden,
     this.eventId = const Value.absent(),
@@ -4738,6 +4783,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Expression<int>? occurredAt,
     Expression<String>? localDate,
     Expression<String>? note,
+    Expression<String>? generatedNote,
     Expression<bool>? includeInReports,
     Expression<bool>? reportFlagOverridden,
     Expression<String>? eventId,
@@ -4761,6 +4807,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       if (occurredAt != null) 'occurred_at': occurredAt,
       if (localDate != null) 'local_date': localDate,
       if (note != null) 'note': note,
+      if (generatedNote != null) 'generated_note': generatedNote,
       if (includeInReports != null) 'include_in_reports': includeInReports,
       if (reportFlagOverridden != null)
         'report_flag_overridden': reportFlagOverridden,
@@ -4788,6 +4835,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     Value<DateTime>? occurredAt,
     Value<String>? localDate,
     Value<String?>? note,
+    Value<String?>? generatedNote,
     Value<bool>? includeInReports,
     Value<bool>? reportFlagOverridden,
     Value<String?>? eventId,
@@ -4811,6 +4859,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
       occurredAt: occurredAt ?? this.occurredAt,
       localDate: localDate ?? this.localDate,
       note: note ?? this.note,
+      generatedNote: generatedNote ?? this.generatedNote,
       includeInReports: includeInReports ?? this.includeInReports,
       reportFlagOverridden: reportFlagOverridden ?? this.reportFlagOverridden,
       eventId: eventId ?? this.eventId,
@@ -4867,6 +4916,9 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (generatedNote.present) {
+      map['generated_note'] = Variable<String>(generatedNote.value);
+    }
     if (includeInReports.present) {
       map['include_in_reports'] = Variable<bool>(includeInReports.value);
     }
@@ -4918,6 +4970,7 @@ class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
           ..write('occurredAt: $occurredAt, ')
           ..write('localDate: $localDate, ')
           ..write('note: $note, ')
+          ..write('generatedNote: $generatedNote, ')
           ..write('includeInReports: $includeInReports, ')
           ..write('reportFlagOverridden: $reportFlagOverridden, ')
           ..write('eventId: $eventId, ')

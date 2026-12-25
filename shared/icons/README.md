@@ -14,3 +14,9 @@ Every account can use `basic`, `system`, `banks` and `ewallets` without a grant 
 - [ShopeePay Vietnam](https://shopeepay.vn/wallet_icon.jpg) supplies the wallet mark. VNPAY uses the brand tile from vnlogos 0.10.0.
 
 Bank and payment marks identify the selected institution. They retain their original colors. Brand rights remain with the respective owners. The [vnlogos MIT license](vnlogos-LICENSE.txt) excludes brand marks. See the [upstream trademark notice](vnlogos-TRADEMARKS.md). Confirm applicable permissions before distributing the app commercially, even though these packs are free.
+
+Android reads the shared catalog and uses a raster atlas for SVG illustrations
+whose outline filters are unavailable in Flutter’s SVG renderer. From the
+repository root, run `node web/tools/generate-android-avatar-atlas.mjs` with
+Playwright’s bundled Chromium installed after editing those SVGs. The atlas
+and its coordinate manifest are in `shared/icons/flutter/`.

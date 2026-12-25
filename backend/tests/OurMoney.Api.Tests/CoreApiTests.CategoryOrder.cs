@@ -84,6 +84,19 @@ public partial class CoreApiTests
             Assert.Equal("VND", prefs.GetProperty("baseCurrency").GetString());
             Assert.Equal(parent.Id, (await PullRowAsync(client, child.Id)).GetProperty("data").GetProperty("parentId").GetGuid());
 
+            var combined = Change("preferences", account, new
+            {
+                baseCurrency = "USD",
+                weekStartsOn = 0,
+                language = "vi",
+                applyReportingSettings = true,
+                categoryArrangement = new CategoryArrangementRequest([parent.Id, child.Id], [])
+            }, time: before.AddSeconds(2));
+            Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client, combined))));
+            var combinedPreferences = (await PullRowAsync(client, account)).GetProperty("data");
+            Assert.Equal("USD", combinedPreferences.GetProperty("baseCurrency").GetString());
+            Assert.Equal(0, combinedPreferences.GetProperty("weekStartsOn").GetInt32());
+
             var olderClient = Change("preferences", account, new { baseCurrency = "USD", weekStartsOn = 0, language = "vi" },
                 time: before.AddSeconds(3));
             Assert.Equal("accepted", Status(Assert.Single(await PushAsync(client, olderClient))));

@@ -28,8 +28,10 @@ class SyncEngine {
   Future<void> saveEdits(List<SyncChange> changes) async {
     if (changes.isEmpty) return;
     await store.saveEdits(changes);
-    unawaited(_request(afterEdit: true));
+    scheduleSyncAfterEdit();
   }
+
+  void scheduleSyncAfterEdit() => unawaited(_request(afterEdit: true));
 
   Future<SyncFailure?> _request({bool full = false, bool afterEdit = false}) {
     if (_current case final running?) {

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/client.g.dart';
+import '../data/currency_minor_units.g.dart';
 import '../data/database.dart';
 import '../data/sync_engine.dart';
 import '../data/sync_store.dart';
@@ -142,9 +143,7 @@ String _reason(AppLocalizations copy, String? code) {
 /// Group the integer digits without converting a minor-unit amount to a double.
 String _formatAmount(int minor, String? currency, String locale) {
   final format = NumberFormat.decimalPattern(locale);
-  final minorDigits = currency == null
-      ? 0
-      : NumberFormat.currency(locale: locale, name: currency).decimalDigits!;
+  final minorDigits = currency == null ? 0 : currencyDigits(currency);
   final raw = minor
       .toString()
       .replaceFirst('-', '')

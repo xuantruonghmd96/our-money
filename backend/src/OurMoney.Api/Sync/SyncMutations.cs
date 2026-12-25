@@ -189,18 +189,16 @@ public sealed partial class SyncMutations(MoneyDbContext db, IconPackService ico
         if (input.Key.Id != db.OwnerId || input.IsDeleted) return ("rejected", "invalid_preferences");
         var user = await db.Users.SingleAsync(u => u.Id == db.OwnerId, ct);
         if (time <= user.ClientUpdatedAt) return ("unchanged", null);
+        var applySettings = data.CategoryArrangement is null || data.ApplyReportingSettings == true;
+        if (applySettings && (!Valid(new ReportSettingsRequest { BaseCurrency = data.BaseCurrency, WeekStartsOn = data.WeekStartsOn })
+            || data.Language is not ("en" or "vi"))) return ("rejected", "invalid_preferences");
         if (data.CategoryArrangement is { } arrangement)
         {
             var invalid = await categories.StageArrangementAsync(user, arrangement, time, ct, fromSync: true);
-            return invalid switch
-            {
-                null => ("accepted", null),
-                "parentId" => ("rejected", "invalid_category_parent"),
-                _ => ("rejected", "category_unavailable")
-            };
+            if (invalid is not null)
+                return ("rejected", invalid == "parentId" ? "invalid_category_parent" : "category_unavailable");
+            if (!applySettings) return ("accepted", null);
         }
-        if (!Valid(new ReportSettingsRequest { BaseCurrency = data.BaseCurrency, WeekStartsOn = data.WeekStartsOn })
-            || data.Language is not ("en" or "vi")) return ("rejected", "invalid_preferences");
         ReportService.ApplySettings(user, data.BaseCurrency, data.WeekStartsOn, time);
         user.Language = data.Language;
         return ("accepted", null);

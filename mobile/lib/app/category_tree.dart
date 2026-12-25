@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../l10n/app_localizations.dart';
 import 'category_names.dart';
 import 'design_tokens.g.dart';
+import 'ledger_ui.dart';
 
 class CategoryTree extends StatefulWidget {
   const CategoryTree({
@@ -484,38 +485,8 @@ class _CategoryAvatar extends StatelessWidget {
   final bool small;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<MoneyTokens>()!;
-    final key = (row.systemKey ?? row.icon ?? '').split('.');
-    final icon = switch (key.length > 1 ? key[1] : '') {
-      'food_and_drink' => Icons.restaurant,
-      'transport' => Icons.directions_car_outlined,
-      'family' => Icons.people_outline,
-      'entertainment' => Icons.local_activity_outlined,
-      'education' => Icons.school_outlined,
-      'shopping' => Icons.shopping_bag_outlined,
-      'health' => Icons.favorite_border,
-      'salary' ||
-      'wallet' ||
-      'deposit' => Icons.account_balance_wallet_outlined,
-      _ => Icons.label_outline,
-    };
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: small ? 32 : 40,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              colors.accent.withValues(alpha: .12),
-              colors.surface,
-            ),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 20, color: colors.accent),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      LedgerAvatar(asset: row.icon ?? row.systemKey, size: small ? 32 : 40);
 }
 
 class _Connector extends CustomPainter {

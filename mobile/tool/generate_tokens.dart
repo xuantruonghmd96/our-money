@@ -85,6 +85,17 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
     final px = RegExp(r'^(\d+)px$').firstMatch(light[entry.value]!)![1];
     out.writeln('const double ${entry.key} = $px;');
   }
+  final palette = {
+    for (final entry in RegExp(
+      r'--((?:cat|participant|logo)-[\w-]+):\s*([^;}]+)',
+    ).allMatches(css))
+      entry[1]!: entry[2]!.trim(),
+  };
+  out.writeln('\nconst iconPalette = <String, Color>{');
+  for (final entry in palette.entries) {
+    out.writeln("  '${entry.key}': Color(0x${color(entry.value, palette)}),");
+  }
+  out.writeln('};');
   File('lib/app/design_tokens.g.dart').writeAsStringSync(out.toString());
 }
 
@@ -101,6 +112,8 @@ String color(String value, Map<String, String> tokens) {
       for (final index in [1, 2, 3]) hex(int.parse(rgb[index]!)),
     ].join();
   }
+  final alias = RegExp(r'^var\(--([\w-]+)\)$').firstMatch(value);
+  if (alias != null) return color(tokens[alias[1]]!, tokens);
   final mix = RegExp(
     r'^color-mix\(in srgb,var\(--([\w-]+)\) (\d+)%,transparent\)$',
   ).firstMatch(value);

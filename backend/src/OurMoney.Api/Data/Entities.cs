@@ -100,6 +100,7 @@ public sealed class Transaction : OwnedRow
     public required DateTime OccurredAt { get; set; }
     public required DateOnly LocalDate { get; set; }
     public string? Note { get; set; }
+    public string? GeneratedNote { get; set; }
     public bool IncludeInReports { get; set; } = true;
     public bool ReportFlagOverridden { get; set; }
     public Guid? EventId { get; set; }

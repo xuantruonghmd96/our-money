@@ -12,6 +12,13 @@ describe('currency minor units', () => {
     expect(money(0n, 'VND', true)).toBe('0 ₫');
   });
 
+  it('uses shared ledger precision for currencies also supported on Android', () => {
+    expect(toMinor('12.34', 'RSD')).toBe(1234n);
+    expect(money(1234n, 'RSD')).toBe('12.34');
+    expect(toMinor('12.34', 'VND')).toBeNull();
+    expect(toMinor('12.345', 'KWD')).toBe(12345n);
+  });
+
   it('rejects non-positive, malformed, fractional and out-of-range amounts', () => {
     for (const value of ['', '-1', '0', '01,20', '1.1', '1e2', '9223372036854775808']) {
       expect(toMinor(value, 'VND')).toBeNull();

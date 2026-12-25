@@ -111,6 +111,9 @@ void main() {
       await db.customStatement(
         'ALTER TABLE account_preferences DROP COLUMN category_arrangement_json',
       );
+      await db.customStatement(
+        'ALTER TABLE transactions DROP COLUMN generated_note',
+      );
       await db.customStatement('PRAGMA user_version = 1');
       await db.close();
       openDatabase();
@@ -123,7 +126,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        4,
+        5,
       );
     },
   );
@@ -141,6 +144,9 @@ void main() {
     );
     await db.customStatement(
       'ALTER TABLE account_preferences DROP COLUMN category_arrangement_json',
+    );
+    await db.customStatement(
+      'ALTER TABLE transactions DROP COLUMN generated_note',
     );
     await db.customStatement('PRAGMA user_version = 2');
     await db.close();

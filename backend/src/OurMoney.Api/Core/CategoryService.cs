@@ -177,6 +177,9 @@ public sealed partial class CategoryService(MoneyDbContext db, TimeProvider cloc
         category.ClientUpdatedAt = timestamp;
     }
 
+    internal static bool CanMerge(Guid sourceId, string sourceType, CategoryResponse destination) =>
+        sourceId != destination.Id && sourceType is "income" or "expense" && sourceType == destination.Type;
+
     public async Task<CategoryWrite> MergeAsync(Guid id, Guid destinationId, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -186,7 +189,7 @@ public sealed partial class CategoryService(MoneyDbContext db, TimeProvider cloc
         var destination = await GetAsync(destinationId, ct);
         if (destination is null) return new(Missing: true);
         var entries = References(id);
-        if (id == destinationId || source.Type != destination.Type ||
+        if (!CanMerge(id, source.Type, destination) ||
             (destination.WalletIds is { } wallets && await entries.AnyAsync(t => !wallets.Contains(t.WalletId), ct)))
             return new(InvalidField: "destinationId");
 

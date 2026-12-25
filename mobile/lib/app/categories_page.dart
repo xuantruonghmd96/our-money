@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/category_layout.dart';
 import '../data/database.dart';
 import '../l10n/app_localizations.dart';
+import 'category_editor.dart';
 import 'category_names.dart';
+import 'ledger_ui.dart';
 import 'category_tree.dart';
 import 'design_tokens.g.dart';
 import 'sync_controls.dart';
@@ -45,6 +47,14 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
       appBar: AppBar(
         title: Text(copy.categories),
         backgroundColor: colors.surface,
+        actions: [
+          if (_type != 'debt' && data != null && _draft == null)
+            HeaderAdd(
+              tooltip: copy.addCategory,
+              action: () =>
+                  openPage<void>(context, CategoryEditor(type: _type)),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -179,6 +189,12 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
                       layout: layout,
                       type: _type,
                       hidden: data?.hidden,
+                      onPick: _draft == null
+                          ? (row) => openPage<void>(
+                              context,
+                              CategoryEditor(category: row),
+                            )
+                          : null,
                       onMove: _draft == null || _saving
                           ? null
                           : (move) =>
@@ -232,6 +248,8 @@ Future<CategoryRow?> showTransactionCategoryPicker(
   required String type,
   required String walletId,
   String? selectedId,
+  bool editing = false,
+  List<String> recent = const [],
 }) => showModalBottomSheet<CategoryRow>(
   context: context,
   isScrollControlled: true,
@@ -242,6 +260,8 @@ Future<CategoryRow?> showTransactionCategoryPicker(
       type: type,
       walletId: walletId,
       selectedId: selectedId,
+      editing: editing,
+      recent: recent,
     ),
   ),
 );
@@ -251,12 +271,16 @@ class TransactionCategoryPicker extends ConsumerWidget {
     required this.type,
     required this.walletId,
     this.selectedId,
+    this.editing = false,
+    this.recent = const [],
     super.key,
   });
 
   final String type;
   final String walletId;
   final String? selectedId;
+  final bool editing;
+  final List<String> recent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -264,6 +288,12 @@ class TransactionCategoryPicker extends ConsumerWidget {
     final colors = Theme.of(context).extension<MoneyTokens>()!;
     final catalog = ref.watch(categoryCatalogProvider);
     final data = catalog.asData?.value;
+    final recentRows = <CategoryRow>[
+      if (!editing && data != null)
+        for (final id in recent)
+          if (data.layout.byId[id] case final row?)
+            if (row.type == type && data.available(row, walletId)) row,
+    ];
     return SafeArea(
       top: false,
       child: Column(
@@ -294,6 +324,37 @@ class TransactionCategoryPicker extends ConsumerWidget {
             ),
           ),
           Divider(height: 1, thickness: 1, color: colors.divider),
+          if (recentRows.isNotEmpty)
+            Material(
+              color: colors.surface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      copy.recentCategories,
+                      style: TextStyle(fontSize: 13, color: colors.muted),
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final row in recentRows)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: ActionChip(
+                                label: Text(categoryName(copy, row)),
+                                onPressed: () => Navigator.of(context).pop(row),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: data == null
                 ? Center(
@@ -309,10 +370,21 @@ class TransactionCategoryPicker extends ConsumerWidget {
                     layout: data.layout,
                     type: type,
                     selectedId: selectedId,
-                    eligible: (category) => data.available(category, walletId),
+                    eligible: (category) =>
+                        category.id == selectedId ||
+                        (editing
+                            ? data.coversWallet(category, walletId)
+                            : data.available(category, walletId)),
                     onPick: (category) => Navigator.of(context).pop(category),
                   ),
           ),
+          if (data != null && type != 'debt')
+            LedgerRow(
+              title: copy.addCategory,
+              highlight: true,
+              leading: const Icon(Icons.add),
+              onTap: () => openPage<void>(context, CategoryEditor(type: type)),
+            ),
         ],
       ),
     );

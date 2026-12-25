@@ -3,7 +3,7 @@
 - FX rate provider (must cover VND; check limits and price).
 - Crash and error reporting tool (scrub amounts, notes and names; no analytics).
 - Neon Object Storage: confirm presigned URLs work with the .NET S3 client (fallback: API streams images after a permission check).
-- Flutter 3.50 vs 3.47: package 2.2 uses 3.50.0 for Drift and the Flutter foundation. Compatibility for secure storage, Google sign-in, image picking and contacts remains open until those packages are introduced.
+- Flutter 3.50 vs 3.47: package 2.2 uses 3.50.0 for Drift and the Flutter foundation. Compatibility for secure storage, Google sign-in and image picking remains open until those packages are introduced.
 - Google sign-in on a sideloaded APK (package name and signing fingerprint). Create the release keystore early and back it up.
 - Calendar of seasonal effects (which dates trigger snow, coins, blossom) and whether the server provides it.
 - Backup and restore plan for Neon.
@@ -158,7 +158,7 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 
 - Both sync endpoints require the Android build number in `X-App-Version`. `Sync__MinimumAppVersion` defaults to `1`. An older build receives `403` with `app_update_required` and the required build.
 - Push takes typed row snapshots with client-generated IDs. The server assigns owner and audit fields. Each input gets an `accepted`, `unchanged`, or `rejected` result in input order. Rejected transactions include the submitted amount, local date and wallet ID when present. The server clamps timestamps to its clock at PostgreSQL microsecond precision. Equal and older timestamps keep the current row. A newer tombstone keeps the row’s stored fields.
-- Process dependencies before consumers. Category scope, settings and assignments submitted together commit as a unit, as do submitted transfer sides and fees. Push commits up to twelve units at a time. A failed unit rolls back its writes. If a request is interrupted, a repeat push compares each already committed row again using its client timestamp.
+- Process dependencies before consumers. Category scope, settings and assignments submitted together commit as a unit, as do submitted transfer sides and fees. Push commits up to twelve input records at a time. An indivisible category-scope or transfer unit that exceeds the limit gets its own commit. A failed unit rolls back its writes. If a request is interrupted, a repeat push compares each already committed row again using its client timestamp.
 - A push can include transaction history recorded before a wallet was archived or before a wallet, event or participant was deleted in the same offline batch. The stored IDs survive, and the ordinary read filters govern how those entries appear online.
 - Pull includes shared categories, full tombstones, history hidden by a deleted wallet, and the signed-in account’s preferences. It uses the existing owner filter and a repeatable-read snapshot. Brief table locks prevent the snapshot from skipping a row whose trigger timestamp predates a late commit. If a write stays in progress, pull returns `409` and the client can use the same cursor again. The inclusive overlap is set by `Sync__PullOverlapSeconds` and defaults to `5`. Successful pull responses support gzip. [PostgreSQL locking and savepoints](https://www.postgresql.org/docs/18/explicit-locking.html)
 - Push requires an account-scoped UUIDv7 `Idempotency-Key`. The client retains the key and ordered change list until it receives a complete response. A new batch gets a new key. The server stores a fingerprint, the initial server time and dependency order, and each committed result. A retry keeps the original timestamp limit, resumes unfinished units and returns the original results by input index. Reusing a key for a different change list returns `409` with `idempotency_key_conflict`.
@@ -192,3 +192,19 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 - PostgreSQL stores the account’s ranked category IDs on its preferences row. The clients apply the ranks within each sibling group and keep the existing order for unranked categories. The versioned category endpoint saves rank and custom parent changes in one transaction. Android queues the same operation in the existing preferences sync record. Ordinary preferences edits retain the category order.
 - New accounts start with the order in `SystemCategories.Definitions`, resolved to the shared category IDs in their database at sign-up. Reordering the definitions applies to future accounts.
 - Android adds Categories under Account and keeps the wallet-filtered transaction picker ready for the later Android transaction editor. The picker reads the same local categories and pending order as management.
+
+## M2 package 2.4 — Android core screens
+
+- Keep Flutter 3.50.0. Android requests `READ_CONTACTS` from the participant picker and reads display names through a platform channel. Only a selected name becomes a ledger row. Denying permission leaves the typed-name and existing-participant flows available.
+- Use the approved screen mockups and the existing form and feedback treatments for states without mockups. Use theme tokens on every screen. Image theme setup remains in M4.
+- The core screens read from the account’s SQLite file and write through the pending edits queue. Widget tests can supply a seeded session through the existing provider. Production session setup remains in package 2.5.
+- Reports use local calendar dates, include all wallet movement in balances, and apply report inclusion to income and expense breakdowns. Other currencies remain separate until FX arrives in M3.
+- Android uses the shared icon catalog. An atlas rendered from the shared SVGs preserves outline filters on illustrated icons. Bank and e-wallet logos use the shared originals. The offline picker offers the packs available to every account because pack grants are outside the sync snapshot.
+- Android sends category-merge intent with the affected transaction snapshots. The server checks that both categories have the same income or expense type and that the destination covers the entry’s wallet. Transfer links and report flags survive the merge. The first push can include a one-sided transfer edit or a merge from a custom category created and deleted offline. A reporting setting queued with a category order change is applied only when the request explicitly includes it.
+
+## M2 package 2.4 — Review fixes
+
+- The outgoing rate is derived from both legs in the local view and by the server. An edit to a single leg queues only that leg. A wallet tombstone hides its transfer history and leaves the fee until both transaction sides are deleted.
+- Category merges validate the affected wallets as one local edit. The server saves versioned row snapshots in bounded chunks. A concurrent conflict or changed wallet assignment is resolved for each affected row under the existing sync rules.
+- All three clients use the ledger precision in `shared/currency-minor-units.json`. Android validates grouping before converting text to minor units. Report axes format major units using integer arithmetic.
+- Transactions store nullable generated-note metadata. Android can localize new automatic notes while preserving the original note text and leaving legacy notes verbatim. This adds one nullable column to PostgreSQL and Drift v5. The existing sync endpoints carry the optional field.

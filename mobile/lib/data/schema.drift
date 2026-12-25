@@ -137,6 +137,7 @@ CREATE TABLE transactions (
   occurred_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   local_date TEXT NOT NULL,
   note TEXT,
+  generated_note TEXT,
   include_in_reports BOOLEAN NOT NULL,
   report_flag_overridden BOOLEAN NOT NULL,
   event_id TEXT REFERENCES events (id) DEFERRABLE INITIALLY DEFERRED,

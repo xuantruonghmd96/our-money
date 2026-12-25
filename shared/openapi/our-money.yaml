@@ -958,6 +958,11 @@ components:
         occurredAt: { type: string, format: date-time, description: UTC instant ending in Z. }
         localDate: { type: string, format: date }
         note: { type: string, nullable: true }
+        generatedNote:
+          type: string
+          enum: [openingBalance, balanceAdjustment, transferTo, transferFrom, transferFee]
+          nullable: true
+          description: Kind of an automatic note. Omitted for notes written by the user.
         includeInReports: { type: boolean, description: On push this value is a manual choice when reportFlagOverridden is true. }
         reportFlagOverridden: { type: boolean }
         eventId: { type: string, format: uuid, nullable: true }
@@ -967,7 +972,8 @@ components:
         transferRate: { type: string, nullable: true, readOnly: true, description: Calculated by the server. }
         createdBy: { type: string, format: uuid, readOnly: true }
         lastEditedBy: { type: string, format: uuid, readOnly: true }
-        origin: { type: string, enum: [openingBalance, balanceAdjustment], nullable: true, writeOnly: true, description: For new automatic entries in system Other. }
+        origin: { type: string, enum: [openingBalance, balanceAdjustment], nullable: true, writeOnly: true, description: For automatic entries in system Other, including an edit queued while its creation is in flight. }
+        categoryMergeFromId: { type: string, format: uuid, nullable: true, writeOnly: true, description: Source category when a local income or expense merge moved this entry. }
     SyncPreferences:
       type: object
       required: [baseCurrency, weekStartsOn, language]
@@ -982,6 +988,10 @@ components:
         categoryArrangement:
           allOf: [{ $ref: '#/components/schemas/CategoryArrangementRequest' }]
           writeOnly: true
+        applyReportingSettings:
+          type: boolean
+          writeOnly: true
+          description: Include reporting settings when the same pending edit also carries a category arrangement.
     SyncPush:
       type: object
       additionalProperties: false

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../api/client.g.dart';
 import 'database.dart';
 import 'ledger_rows.dart';
+import 'transfer_rate.dart';
 
 typedef CategorySnapshot = ({
   List<CategoryRow> categories,
@@ -14,10 +15,170 @@ typedef CategorySnapshot = ({
   AccountPreferencesRow? preferences,
 });
 
+class LedgerSnapshot {
+  LedgerSnapshot({
+    required this.categories,
+    required this.settings,
+    required this.assignments,
+    required this.wallets,
+    required Map<String, TransactionRow> transactions,
+    required this.events,
+    required this.participants,
+    required this.preferences,
+  }) : transactions = {
+         for (final row in transactions.values)
+           row.id: _withLocalRate(row, transactions, wallets),
+       };
+
+  static TransactionRow _withLocalRate(
+    TransactionRow source,
+    Map<String, TransactionRow> transactions,
+    Map<String, WalletRow> wallets,
+  ) {
+    final destination = transactions[source.transferDestinationId];
+    final from = wallets[source.walletId];
+    final to = wallets[destination?.walletId];
+    if (source.isDeleted ||
+        destination == null ||
+        destination.isDeleted ||
+        from == null ||
+        to == null) {
+      return source;
+    }
+    final rate = transferRate(
+      from,
+      source.amountMinor,
+      to,
+      destination.amountMinor,
+    );
+    return rate == null || rate == source.transferRate
+        ? source
+        : source.copyWith(transferRate: Value(rate));
+  }
+
+  final Map<String, CategoryRow> categories;
+  final List<CategorySettingRow> settings;
+  final List<CategoryWalletRow> assignments;
+  final Map<String, WalletRow> wallets;
+  final Map<String, TransactionRow> transactions;
+  final Map<String, EventRow> events;
+  final Map<String, ParticipantRow> participants;
+  final AccountPreferencesRow? preferences;
+
+  String get baseCurrency => preferences?.baseCurrency ?? 'VND';
+  int get weekStartsOn => preferences?.weekStartsOn ?? 1;
+
+  Iterable<TransactionRow> get visibleTransactions => transactions.values.where(
+    (row) => !row.isDeleted && wallets[row.walletId]?.isDeleted == false,
+  );
+
+  String? liveParticipantId(String? id) =>
+      participants[id]?.isDeleted == false ? id : null;
+
+  CategorySnapshot get categorySnapshot => (
+    categories: categories.values.where((row) => !row.isDeleted).toList(),
+    settings: settings.where((row) => !row.isDeleted).toList(),
+    assignments: assignments.where((row) => !row.isDeleted).toList(),
+    preferences: preferences,
+  );
+}
+
 class SyncStore {
   SyncStore(this._db);
 
   final MoneyDatabase _db;
+
+  String get accountId => _db.accountId;
+
+  Stream<LedgerSnapshot> watchLedger() => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {
+          _db.wallets,
+          _db.categories,
+          _db.userCategorySettings,
+          _db.categoryWallets,
+          _db.transactions,
+          _db.events,
+          _db.participants,
+          _db.accountPreferences,
+          _db.pendingEdits,
+        },
+      )
+      .watch()
+      .asyncMap((_) => _db.transaction(_readLedger));
+
+  Future<LedgerSnapshot> _readLedger() async => LedgerSnapshot(
+    categories: {
+      for (final row in await _readRows(
+        _db.categories,
+        'category',
+        (row) => row.id,
+      ))
+        row.id: row,
+    },
+    settings: (await _readRows(
+      _db.userCategorySettings,
+      'categorySetting',
+      (row) => row.id,
+    )).toList(),
+    assignments: (await _readRows(
+      _db.categoryWallets,
+      'categoryWallet',
+      (row) => row.id,
+    )).toList(),
+    wallets: {
+      for (final row in await _readRows(_db.wallets, 'wallet', (row) => row.id))
+        row.id: row,
+    },
+    transactions: {
+      for (final row in await _readRows(
+        _db.transactions,
+        'transaction',
+        (row) => row.id,
+      ))
+        row.id: row,
+    },
+    events: {
+      for (final row in await _readRows(_db.events, 'event', (row) => row.id))
+        row.id: row,
+    },
+    participants: {
+      for (final row in await _readRows(
+        _db.participants,
+        'participant',
+        (row) => row.id,
+      ))
+        row.id: row,
+    },
+    preferences: (await _readRows(
+      _db.accountPreferences,
+      'preferences',
+      (row) => row.id,
+    )).singleOrNull,
+  );
+
+  Future<PendingEditRow?> _pending(String entity, String id) =>
+      (_db.select(_db.pendingEdits)..where(
+            (table) => table.entity.equals(entity) & table.recordId.equals(id),
+          ))
+          .getSingleOrNull();
+
+  Future<SyncTransaction?> pendingTransaction(String id) async {
+    final row = await _pending('transaction', id);
+    if (row == null || row.awaitingPull) return null;
+    return (SyncChange.fromJson(
+      jsonDecode(row.payload) as ApiJson,
+    ) as SyncTransactionChange).data;
+  }
+
+  Future<T> writeLedger<T>(
+    Future<(T, List<SyncChange>)> Function(LedgerSnapshot) prepare,
+  ) => _db.transaction(() async {
+    final (result, changes) = await prepare(await _readLedger());
+    await saveEdits(changes);
+    return result;
+  });
 
   Stream<CategorySnapshot> watchCategories() => _db
       .customSelect(
@@ -58,44 +219,50 @@ class SyncStore {
         ),
       );
 
-  Future<void> saveCategoryArrangement(CategoryArrangementRequest request) =>
-      _db.transaction(() async {
-        final preferences = (await _readRows(
-          _db.accountPreferences,
-          'preferences',
-          (row) => row.id,
-        )).single;
-        final confirmed = await _db.select(_db.accountPreferences).getSingle();
-        final previous = preferences.categoryArrangement;
-        final ids = {...request.orderedIds, ...?previous?.orderedIds};
-        final moves = {
-          for (final move
-              in previous?.parentChanges ?? <CategoryParentChange>[])
-            move.categoryId: move,
-          for (final move in request.parentChanges) move.categoryId: move,
-        };
-        final now = DateTime.now().toUtc();
-        final time = now.isAfter(preferences.clientUpdatedAt)
-            ? now
-            : preferences.clientUpdatedAt.add(const Duration(microseconds: 1));
-        await saveEdits([
-          SyncPreferencesChange(
-            id: _db.accountId,
-            clientUpdatedAt: time.toIso8601String(),
-            isDeleted: false,
-            data: SyncPreferences(
-              baseCurrency: preferences.baseCurrency,
-              weekStartsOn: preferences.weekStartsOn,
-              language: SyncPreferencesLanguage.fromJson(preferences.language),
-              categoryOrder: confirmed.categoryOrder,
-              categoryArrangement: CategoryArrangementRequest(
-                orderedIds: ids.toList(),
-                parentChanges: moves.values.toList(),
-              ),
-            ),
+  Future<void> saveCategoryArrangement(
+    CategoryArrangementRequest request,
+  ) => _db.transaction(() async {
+    final preferences = (await _readRows(
+      _db.accountPreferences,
+      'preferences',
+      (row) => row.id,
+    )).single;
+    final confirmed = await _db.select(_db.accountPreferences).getSingle();
+    final pending = await _pending('preferences', _db.accountId);
+    final pendingData = pending == null
+        ? null
+        : SyncPreferencesChange.fromJson(jsonDecode(pending.payload) as ApiJson)
+              .data;
+    final previous = preferences.categoryArrangement;
+    final ids = {...request.orderedIds, ...?previous?.orderedIds};
+    final moves = {
+      for (final move in previous?.parentChanges ?? <CategoryParentChange>[])
+        move.categoryId: move,
+      for (final move in request.parentChanges) move.categoryId: move,
+    };
+    final now = DateTime.now().toUtc();
+    final time = now.isAfter(preferences.clientUpdatedAt)
+        ? now
+        : preferences.clientUpdatedAt.add(const Duration(microseconds: 1));
+    await saveEdits([
+      SyncPreferencesChange(
+        id: _db.accountId,
+        clientUpdatedAt: time.toIso8601String(),
+        isDeleted: false,
+        data: SyncPreferences(
+          baseCurrency: preferences.baseCurrency,
+          weekStartsOn: preferences.weekStartsOn,
+          language: SyncPreferencesLanguage.fromJson(preferences.language),
+          categoryOrder: confirmed.categoryOrder,
+          applyReportingSettings: pendingData?.applyReportingSettings,
+          categoryArrangement: CategoryArrangementRequest(
+            orderedIds: ids.toList(),
+            parentChanges: moves.values.toList(),
           ),
-        ]);
-      });
+        ),
+      ),
+    ]);
+  });
 
   Future<void> saveEdits(List<SyncChange> changes) => _db.transaction(() async {
     for (final change in changes) {

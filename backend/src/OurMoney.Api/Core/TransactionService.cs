@@ -148,7 +148,11 @@ public sealed partial class TransactionService(MoneyDbContext db, TimeProvider c
             item.AmountMinor = request.AmountMinor;
             item.OccurredAt = request.OccurredAt!.Value;
             item.LocalDate = request.LocalDate!.Value;
-            if (request.HasNote) item.Note = request.Note;
+            if (request.HasNote && item.Note != request.Note)
+            {
+                item.Note = request.Note;
+                item.GeneratedNote = null;
+            }
         }
         if (request.HasEvent) item.EventId = request.EventId;
         if (request.HasParticipant) item.ParticipantId = request.ParticipantId;

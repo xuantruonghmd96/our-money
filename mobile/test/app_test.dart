@@ -316,6 +316,9 @@ class _SessionApi extends OurMoneyApi {
 
 class _SyncEngine implements SyncEngine {
   @override
+  void scheduleSyncAfterEdit() {}
+
+  @override
   final _NoticeStore store = _NoticeStore();
 
   final fullRequests = <bool>[];
@@ -334,6 +337,9 @@ class _SyncEngine implements SyncEngine {
 class _NoticeStore implements SyncStore {
   final rejections = StreamController<SyncRejection?>.broadcast();
   final dismissed = <int>[];
+
+  @override
+  Stream<LedgerSnapshot> watchLedger() => const Stream.empty();
 
   @override
   Stream<SyncRejection?> watchRejection() => rejections.stream;
