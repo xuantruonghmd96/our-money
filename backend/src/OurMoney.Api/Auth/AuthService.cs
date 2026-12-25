@@ -15,7 +15,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
     public bool RegistrationEnabled => config.GetValue("Auth:RegistrationEnabled", true);
     public string? GoogleClientId => config["Auth:GoogleClientId"];
 
-    private User NewUserWithWallet(string address)
+    private async Task<User> NewUserWithWalletAsync(string address, CancellationToken ct)
     {
         var user = new User
         {
@@ -23,7 +23,8 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
             ClientUpdatedAt = clock.GetUtcNow().UtcDateTime,
             Email = address,
             EmailConfirmed = true,
-            UserName = address
+            UserName = address,
+            CategoryOrder = await SystemCategories.DefaultOrderAsync(db, ct)
         };
         // Identity saves both rows together through the same scoped database context.
         db.Wallets.Add(new Wallet
@@ -93,7 +94,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
         }
 
         if (!RegistrationEnabled) return null;
-        var user = NewUserWithWallet(address);
+        var user = await NewUserWithWalletAsync(address, ct);
         try
         {
             var result = await users.CreateAsync(user, request.Password);
@@ -190,7 +191,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
         {
             if (user is null)
             {
-                user = NewUserWithWallet(claim.Email);
+                user = await NewUserWithWalletAsync(claim.Email, ct);
                 if (!(await users.CreateAsync(user)).Succeeded) return (null, 409);
             }
             var result = await users.AddLoginAsync(user, new UserLoginInfo("Google", claim.Subject, "Google"));

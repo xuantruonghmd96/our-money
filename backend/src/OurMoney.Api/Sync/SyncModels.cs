@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OurMoney.Api.Core;
 
 namespace OurMoney.Api.Sync;
 
@@ -35,7 +36,9 @@ internal sealed record TransactionData(Guid WalletId, Guid CategoryId, long Amou
     Guid? TransferDestinationId = null, Guid? TransferFeeId = null, string? TransferRate = null,
     Guid? CreatedBy = null, Guid? LastEditedBy = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Origin = null);
-internal sealed record PreferencesData(string BaseCurrency, int WeekStartsOn, string Language);
+internal sealed record PreferencesData(string BaseCurrency, int WeekStartsOn, string Language,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid[]? CategoryOrder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CategoryArrangementRequest? CategoryArrangement = null);
 
 internal readonly record struct SyncKey(string Entity, Guid Id);
 internal sealed record SyncInput(int Index, SyncKey Key, DateTimeOffset ClientUpdatedAt, bool IsDeleted, object? Data, JsonElement RawData)

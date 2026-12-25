@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'categories_page.dart';
 import 'design_tokens.g.dart';
 import 'settings_page.dart';
 import 'sync_controls.dart';
@@ -58,6 +59,18 @@ class _AppShellState extends ConsumerState<AppShell> {
     final content = switch (_tab) {
       _Tab.account => ListView(
         children: [
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              leading: const Icon(Icons.category_outlined),
+              title: Text(copy.categories),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const CategoriesPage()),
+              ),
+            ),
+          ),
           Material(
             color: Theme.of(context).colorScheme.surface,
             child: ListTile(

@@ -279,6 +279,19 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '400': { $ref: '#/components/responses/InvalidRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/categories/order:
+    put:
+      operationId: arrangeCategories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryArrangementRequest' }
+      responses:
+        '204': { description: Order and parent changes saved. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/categories/{id}:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -962,6 +975,13 @@ components:
         baseCurrency: { $ref: '#/components/schemas/Currency' }
         weekStartsOn: { type: integer, minimum: 0, maximum: 6 }
         language: { type: string, enum: [en, vi] }
+        categoryOrder:
+          type: array
+          readOnly: true
+          items: { type: string, format: uuid }
+        categoryArrangement:
+          allOf: [{ $ref: '#/components/schemas/CategoryArrangementRequest' }]
+          writeOnly: true
     SyncPush:
       type: object
       additionalProperties: false
@@ -1096,6 +1116,7 @@ components:
         systemKey: { type: string, nullable: true, description: Translation key for a locked system category. }
         icon: { type: string, nullable: true }
         hiddenFromCreation: { type: boolean, description: Omit from this account’s new transaction picker. }
+        sortOrder: { type: integer, minimum: 0, description: Account-specific rank when the category has been ordered. }
         parentId: { type: string, format: uuid, nullable: true, description: Same-type root or null for no parent. }
         walletIds:
           type: array
@@ -1104,6 +1125,26 @@ components:
           minItems: 1
           uniqueItems: true
           description: Selected wallets, or null for all wallets.
+    CategoryArrangementRequest:
+      type: object
+      additionalProperties: false
+      required: [orderedIds, parentChanges]
+      properties:
+        orderedIds:
+          type: array
+          items: { type: string, format: uuid }
+          minItems: 1
+          uniqueItems: true
+        parentChanges:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryParentChange' }
+    CategoryParentChange:
+      type: object
+      additionalProperties: false
+      required: [categoryId, parentId]
+      properties:
+        categoryId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, nullable: true }
     MergeCategoryRequest:
       type: object
       additionalProperties: false

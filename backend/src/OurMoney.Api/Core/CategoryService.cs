@@ -1,15 +1,17 @@
 using System.Data;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using OurMoney.Api.Data;
 
 namespace OurMoney.Api.Core;
 
 public sealed record CategoryResponse(Guid Id, string Type, string? Name, string? SystemKey,
-    string? Icon, Guid? ParentId, Guid[]? WalletIds, bool HiddenFromCreation);
+    string? Icon, Guid? ParentId, Guid[]? WalletIds, bool HiddenFromCreation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SortOrder = null);
 public sealed record CategoryImpact(int TransactionCount, int ChildCount, Guid[] WalletIds);
 public sealed record CategoryWrite(CategoryResponse? Category = null, string? InvalidField = null, bool Locked = false, bool Missing = false);
 
-public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconPackService icons)
+public sealed partial class CategoryService(MoneyDbContext db, TimeProvider clock, IconPackService icons)
 {
     private IQueryable<CategoryResponse> Details(IQueryable<Category> categories) =>
         categories.Select(c => new CategoryResponse(c.Id, c.Type, c.Name, c.SystemKey, c.Icon, c.ParentId,
@@ -18,9 +20,18 @@ public sealed class CategoryService(MoneyDbContext db, TimeProvider clock, IconP
                     .OrderBy(a => a.WalletId).Select(a => a.WalletId).ToArray(),
             db.UserCategorySettings.Any(s => s.CategoryId == c.Id && s.HiddenFromCreation)));
 
-    public Task<List<CategoryResponse>> ListAsync(bool includeDebt, CancellationToken ct) =>
-        Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories())
+    public async Task<List<CategoryResponse>> ListAsync(bool includeDebt, CancellationToken ct)
+    {
+        await using var snapshot = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var orderedIds = await Account.Select(u => u.CategoryOrder).SingleOrDefaultAsync(ct);
+        var rows = await Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories())
             .OrderBy(c => c.Type).ThenBy(c => c.SystemKey).ThenBy(c => c.Name).ThenBy(c => c.Id)).ToListAsync(ct);
+        await snapshot.CommitAsync(ct);
+        if (orderedIds is not { Length: > 0 }) return rows;
+
+        var rank = orderedIds.Select((id, index) => (id, index)).ToDictionary(row => row.id, row => row.index);
+        return rows.Select(row => rank.TryGetValue(row.Id, out var index) ? row with { SortOrder = index } : row).ToList();
+    }
 
     public Task<CategoryResponse?> GetAsync(Guid id, CancellationToken ct, bool includeDebt = false) =>
         Details((includeDebt ? db.Categories : db.IncomeAndExpenseCategories()).Where(c => c.Id == id)).SingleOrDefaultAsync(ct);

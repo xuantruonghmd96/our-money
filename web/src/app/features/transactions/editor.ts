@@ -16,12 +16,13 @@ import { money, toMinor, walletMinor } from '../../shared/money';
 import { eventDates } from '../events/event-dates';
 import { ParticipantPicker } from '../participants/participant-picker';
 import { CategoryForm } from '../categories/category-form';
-import { appliesTo, categoryTree } from '../categories/tree';
+import { CategoryTree } from '../categories/category-tree';
+import { appliesTo, categoryBranches } from '../categories/tree';
 import { Sheet } from '../../shared/sheet';
 
 @Component({
   selector: 'app-editor',
-  imports: [ParticipantPicker, CategoryForm, CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
+  imports: [ParticipantPicker, CategoryForm, CategoryTree, CatalogIcon, Avatar, Icon, RouterLink, ReactiveFormsModule, Sheet],
   templateUrl: './editor.html',
   styleUrl: './editor.css',
 })
@@ -32,6 +33,7 @@ export class Editor {
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly categorySheet = viewChild.required<Sheet>('categorySheet');
+  private readonly categoryTree = viewChild(CategoryTree);
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly confirm = viewChild.required<Sheet>('confirm');
   readonly id = this.route.paramMap.get('id');
@@ -64,11 +66,15 @@ export class Editor {
   readonly direction = signal<Category['type']>(this.original?.type ?? 'expense');
   readonly selected = signal(this.ledger.view().categoryById.get(this.original?.categoryId ?? ''));
   readonly created = signal<Category[]>([]);
-  readonly choices = computed(() =>
-    categoryTree([...this.created(), ...this.ledger.view().categories], this.direction()).flat()
-      .filter(c => this.original || !c.hiddenFromCreation)
-      .filter(c => appliesTo(c, this.walletId()) ||
+  readonly categoryOptions = computed(() => {
+    const created = this.created();
+    const rows = [...created, ...this.ledger.view().categories.filter(c => !created.some(row => row.id === c.id))];
+    return categoryBranches(rows, this.direction(), c =>
+      (!!this.original || !c.hiddenFromCreation) && (appliesTo(c, this.walletId()) ||
         (this.original?.categoryId === c.id && this.original.walletId === this.walletId())));
+  });
+  readonly choices = computed(() => this.categoryOptions()
+    .flatMap(({ parent, selectable, children }) => selectable ? [parent, ...children] : children));
   readonly busy = signal(false);
   readonly error = signal('');
   readonly submitted = signal(false);
@@ -191,8 +197,13 @@ export class Editor {
       this.defaultFlag(category.type, category.id);
       this.selected.set(category);
     } else {
-      this.categorySheet().open();
+      this.openCategoryPicker();
     }
+  }
+
+  openCategoryPicker() {
+    this.categoryTree()?.reset();
+    this.categorySheet().open();
   }
 
   select(category: Category) {

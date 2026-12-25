@@ -105,6 +105,12 @@ void main() {
       await db.customStatement('DROP TABLE sync_rejections');
       await db.customStatement('DROP TABLE pending_edits');
       await db.customStatement('DROP TABLE sync_state');
+      await db.customStatement(
+        'ALTER TABLE account_preferences DROP COLUMN category_order_json',
+      );
+      await db.customStatement(
+        'ALTER TABLE account_preferences DROP COLUMN category_arrangement_json',
+      );
       await db.customStatement('PRAGMA user_version = 1');
       await db.close();
       openDatabase();
@@ -117,7 +123,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        3,
+        4,
       );
     },
   );
@@ -130,6 +136,12 @@ void main() {
     await store.saveEdits([_walletChange('Pending')]);
     final original = (await store.nextPush())!;
     await db.customStatement('ALTER TABLE sync_state DROP COLUMN generation');
+    await db.customStatement(
+      'ALTER TABLE account_preferences DROP COLUMN category_order_json',
+    );
+    await db.customStatement(
+      'ALTER TABLE account_preferences DROP COLUMN category_arrangement_json',
+    );
     await db.customStatement('PRAGMA user_version = 2');
     await db.close();
     openDatabase();

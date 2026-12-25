@@ -104,6 +104,8 @@ export type SyncPreferences = {
   baseCurrency: Currency;
   weekStartsOn: number;
   language: "en" | "vi";
+  categoryOrder?: Array<string>;
+  categoryArrangement?: CategoryArrangementRequest;
 };
 export type SyncPush = {
   changes: Array<SyncChange>;
@@ -181,8 +183,17 @@ export type Category = {
   systemKey: string | null;
   icon: string | null;
   hiddenFromCreation: boolean;
+  sortOrder?: number;
   parentId: string | null;
   walletIds: Array<string> | null;
+};
+export type CategoryArrangementRequest = {
+  orderedIds: Array<string>;
+  parentChanges: Array<CategoryParentChange>;
+};
+export type CategoryParentChange = {
+  categoryId: string;
+  parentId: string | null;
 };
 export type MergeCategoryRequest = {
   destinationId: string;
@@ -458,6 +469,10 @@ export class ApiClient {
 
   createCategory(body: CreateCategoryRequest) {
     return this.transport.request<Category>('POST', `/api/v1/categories`, { body });
+  }
+
+  arrangeCategories(body: CategoryArrangementRequest) {
+    return this.transport.request<void>('PUT', `/api/v1/categories/order`, { body });
   }
 
   getCategory(id: string) {

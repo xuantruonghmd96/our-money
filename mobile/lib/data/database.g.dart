@@ -5011,6 +5011,29 @@ class AccountPreferences extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL CHECK (language IN (\'en\', \'vi\'))',
   );
+  static const VerificationMeta _categoryOrderJsonMeta = const VerificationMeta(
+    'categoryOrderJson',
+  );
+  late final GeneratedColumn<String> categoryOrderJson =
+      GeneratedColumn<String>(
+        'category_order_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
+  static const VerificationMeta _categoryArrangementJsonMeta =
+      const VerificationMeta('categoryArrangementJson');
+  late final GeneratedColumn<String> categoryArrangementJson =
+      GeneratedColumn<String>(
+        'category_arrangement_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5020,6 +5043,8 @@ class AccountPreferences extends Table
     baseCurrency,
     weekStartsOn,
     language,
+    categoryOrderJson,
+    categoryArrangementJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5074,6 +5099,24 @@ class AccountPreferences extends Table
     } else if (isInserting) {
       context.missing(_languageMeta);
     }
+    if (data.containsKey('category_order_json')) {
+      context.handle(
+        _categoryOrderJsonMeta,
+        categoryOrderJson.isAcceptableOrUnknown(
+          data['category_order_json']!,
+          _categoryOrderJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('category_arrangement_json')) {
+      context.handle(
+        _categoryArrangementJsonMeta,
+        categoryArrangementJson.isAcceptableOrUnknown(
+          data['category_arrangement_json']!,
+          _categoryArrangementJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5115,6 +5158,14 @@ class AccountPreferences extends Table
         DriftSqlType.string,
         data['${effectivePrefix}language'],
       )!,
+      categoryOrderJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_order_json'],
+      ),
+      categoryArrangementJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_arrangement_json'],
+      ),
     );
   }
 
@@ -5142,6 +5193,8 @@ class AccountPreferencesRow extends DataClass
   final String baseCurrency;
   final int weekStartsOn;
   final String language;
+  final String? categoryOrderJson;
+  final String? categoryArrangementJson;
   const AccountPreferencesRow({
     required this.id,
     required this.clientUpdatedAt,
@@ -5150,6 +5203,8 @@ class AccountPreferencesRow extends DataClass
     required this.baseCurrency,
     required this.weekStartsOn,
     required this.language,
+    this.categoryOrderJson,
+    this.categoryArrangementJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5169,6 +5224,14 @@ class AccountPreferencesRow extends DataClass
     map['base_currency'] = Variable<String>(baseCurrency);
     map['week_starts_on'] = Variable<int>(weekStartsOn);
     map['language'] = Variable<String>(language);
+    if (!nullToAbsent || categoryOrderJson != null) {
+      map['category_order_json'] = Variable<String>(categoryOrderJson);
+    }
+    if (!nullToAbsent || categoryArrangementJson != null) {
+      map['category_arrangement_json'] = Variable<String>(
+        categoryArrangementJson,
+      );
+    }
     return map;
   }
 
@@ -5183,6 +5246,12 @@ class AccountPreferencesRow extends DataClass
       baseCurrency: Value(baseCurrency),
       weekStartsOn: Value(weekStartsOn),
       language: Value(language),
+      categoryOrderJson: categoryOrderJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryOrderJson),
+      categoryArrangementJson: categoryArrangementJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryArrangementJson),
     );
   }
 
@@ -5199,6 +5268,12 @@ class AccountPreferencesRow extends DataClass
       baseCurrency: serializer.fromJson<String>(json['base_currency']),
       weekStartsOn: serializer.fromJson<int>(json['week_starts_on']),
       language: serializer.fromJson<String>(json['language']),
+      categoryOrderJson: serializer.fromJson<String?>(
+        json['category_order_json'],
+      ),
+      categoryArrangementJson: serializer.fromJson<String?>(
+        json['category_arrangement_json'],
+      ),
     );
   }
   @override
@@ -5212,6 +5287,10 @@ class AccountPreferencesRow extends DataClass
       'base_currency': serializer.toJson<String>(baseCurrency),
       'week_starts_on': serializer.toJson<int>(weekStartsOn),
       'language': serializer.toJson<String>(language),
+      'category_order_json': serializer.toJson<String?>(categoryOrderJson),
+      'category_arrangement_json': serializer.toJson<String?>(
+        categoryArrangementJson,
+      ),
     };
   }
 
@@ -5223,6 +5302,8 @@ class AccountPreferencesRow extends DataClass
     String? baseCurrency,
     int? weekStartsOn,
     String? language,
+    Value<String?> categoryOrderJson = const Value.absent(),
+    Value<String?> categoryArrangementJson = const Value.absent(),
   }) => AccountPreferencesRow(
     id: id ?? this.id,
     clientUpdatedAt: clientUpdatedAt ?? this.clientUpdatedAt,
@@ -5231,6 +5312,12 @@ class AccountPreferencesRow extends DataClass
     baseCurrency: baseCurrency ?? this.baseCurrency,
     weekStartsOn: weekStartsOn ?? this.weekStartsOn,
     language: language ?? this.language,
+    categoryOrderJson: categoryOrderJson.present
+        ? categoryOrderJson.value
+        : this.categoryOrderJson,
+    categoryArrangementJson: categoryArrangementJson.present
+        ? categoryArrangementJson.value
+        : this.categoryArrangementJson,
   );
   AccountPreferencesRow copyWithCompanion(AccountPreferencesCompanion data) {
     return AccountPreferencesRow(
@@ -5247,6 +5334,12 @@ class AccountPreferencesRow extends DataClass
           ? data.weekStartsOn.value
           : this.weekStartsOn,
       language: data.language.present ? data.language.value : this.language,
+      categoryOrderJson: data.categoryOrderJson.present
+          ? data.categoryOrderJson.value
+          : this.categoryOrderJson,
+      categoryArrangementJson: data.categoryArrangementJson.present
+          ? data.categoryArrangementJson.value
+          : this.categoryArrangementJson,
     );
   }
 
@@ -5259,7 +5352,9 @@ class AccountPreferencesRow extends DataClass
           ..write('isDeleted: $isDeleted, ')
           ..write('baseCurrency: $baseCurrency, ')
           ..write('weekStartsOn: $weekStartsOn, ')
-          ..write('language: $language')
+          ..write('language: $language, ')
+          ..write('categoryOrderJson: $categoryOrderJson, ')
+          ..write('categoryArrangementJson: $categoryArrangementJson')
           ..write(')'))
         .toString();
   }
@@ -5273,6 +5368,8 @@ class AccountPreferencesRow extends DataClass
     baseCurrency,
     weekStartsOn,
     language,
+    categoryOrderJson,
+    categoryArrangementJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -5284,7 +5381,9 @@ class AccountPreferencesRow extends DataClass
           other.isDeleted == this.isDeleted &&
           other.baseCurrency == this.baseCurrency &&
           other.weekStartsOn == this.weekStartsOn &&
-          other.language == this.language);
+          other.language == this.language &&
+          other.categoryOrderJson == this.categoryOrderJson &&
+          other.categoryArrangementJson == this.categoryArrangementJson);
 }
 
 class AccountPreferencesCompanion
@@ -5296,6 +5395,8 @@ class AccountPreferencesCompanion
   final Value<String> baseCurrency;
   final Value<int> weekStartsOn;
   final Value<String> language;
+  final Value<String?> categoryOrderJson;
+  final Value<String?> categoryArrangementJson;
   final Value<int> rowid;
   const AccountPreferencesCompanion({
     this.id = const Value.absent(),
@@ -5305,6 +5406,8 @@ class AccountPreferencesCompanion
     this.baseCurrency = const Value.absent(),
     this.weekStartsOn = const Value.absent(),
     this.language = const Value.absent(),
+    this.categoryOrderJson = const Value.absent(),
+    this.categoryArrangementJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountPreferencesCompanion.insert({
@@ -5315,6 +5418,8 @@ class AccountPreferencesCompanion
     required String baseCurrency,
     required int weekStartsOn,
     required String language,
+    this.categoryOrderJson = const Value.absent(),
+    this.categoryArrangementJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        clientUpdatedAt = Value(clientUpdatedAt),
@@ -5329,6 +5434,8 @@ class AccountPreferencesCompanion
     Expression<String>? baseCurrency,
     Expression<int>? weekStartsOn,
     Expression<String>? language,
+    Expression<String>? categoryOrderJson,
+    Expression<String>? categoryArrangementJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5339,6 +5446,9 @@ class AccountPreferencesCompanion
       if (baseCurrency != null) 'base_currency': baseCurrency,
       if (weekStartsOn != null) 'week_starts_on': weekStartsOn,
       if (language != null) 'language': language,
+      if (categoryOrderJson != null) 'category_order_json': categoryOrderJson,
+      if (categoryArrangementJson != null)
+        'category_arrangement_json': categoryArrangementJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5351,6 +5461,8 @@ class AccountPreferencesCompanion
     Value<String>? baseCurrency,
     Value<int>? weekStartsOn,
     Value<String>? language,
+    Value<String?>? categoryOrderJson,
+    Value<String?>? categoryArrangementJson,
     Value<int>? rowid,
   }) {
     return AccountPreferencesCompanion(
@@ -5361,6 +5473,9 @@ class AccountPreferencesCompanion
       baseCurrency: baseCurrency ?? this.baseCurrency,
       weekStartsOn: weekStartsOn ?? this.weekStartsOn,
       language: language ?? this.language,
+      categoryOrderJson: categoryOrderJson ?? this.categoryOrderJson,
+      categoryArrangementJson:
+          categoryArrangementJson ?? this.categoryArrangementJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5395,6 +5510,14 @@ class AccountPreferencesCompanion
     if (language.present) {
       map['language'] = Variable<String>(language.value);
     }
+    if (categoryOrderJson.present) {
+      map['category_order_json'] = Variable<String>(categoryOrderJson.value);
+    }
+    if (categoryArrangementJson.present) {
+      map['category_arrangement_json'] = Variable<String>(
+        categoryArrangementJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5411,6 +5534,8 @@ class AccountPreferencesCompanion
           ..write('baseCurrency: $baseCurrency, ')
           ..write('weekStartsOn: $weekStartsOn, ')
           ..write('language: $language, ')
+          ..write('categoryOrderJson: $categoryOrderJson, ')
+          ..write('categoryArrangementJson: $categoryArrangementJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

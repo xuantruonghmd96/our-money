@@ -47,6 +47,8 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 | Wallets | design/screens/WalletsList.html | M1 |
 | Add wallet | design/screens/WalletForm.html | M1 |
 | Categories | design/screens/CategoriesList.html | M1 |
+| Categories · reorder preview | design/screens/CategoriesList.html?reorder | M1 |
+| Transaction category picker preview | design/screens/AddTransaction.html?picker | M1 |
 | Add category | design/screens/CategoryForm.html | M1 |
 | Account · prototype | design/screens/AccountM0.html | M0 |
 | Account | design/screens/Account.html | M1 |
@@ -76,4 +78,4 @@ Mobile-first and responsive; modern, minimal, functional; simple and intuitive n
 | Report · image | design/screens/ReportImage.html | M4 |
 
 ## Not designed yet
-Sign up and login, email verification and reset, base currency picker, week-start choice, category and wallet pickers, budget category picker, edit versions of events, rename/delete participant, dark and image versions of most screens (only Transactions month and Report have them), disabled Effects state, empty/error/offline states, Vietnamese long-label pass. Ask before inventing these; follow the closest existing screen.
+Sign up and login, email verification and reset, base currency picker, week-start choice, wallet picker, budget category picker, edit versions of events, rename/delete participant, dark and image versions of most screens, disabled Effects state, empty/error/offline states, Vietnamese long-label pass. Ask before inventing these; follow the closest existing screen.

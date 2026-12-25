@@ -38,7 +38,8 @@ public sealed class SyncPullService(MoneyDbContext db, IOptions<SyncOptions> opt
             u.UpdatedAt,
             u.BaseCurrency,
             u.WeekStartsOn,
-            u.Language
+            u.Language,
+            u.CategoryOrder
         }).SingleOrDefaultAsync(ct);
         // Release the write-blocking locks. The transaction keeps its MVCC snapshot.
         await snapshot.RollbackToSavepointAsync("open_sync_snapshot", ct);
@@ -53,7 +54,7 @@ public sealed class SyncPullService(MoneyDbContext db, IOptions<SyncOptions> opt
         var rows = new List<SyncRow>();
         if (cutoff is null || account.UpdatedAt >= cutoff)
             rows.Add(new("preferences", account.Id, null, account.ClientUpdatedAt, account.UpdatedAt, false,
-                new PreferencesData(account.BaseCurrency, (int)account.WeekStartsOn, account.Language)));
+                new PreferencesData(account.BaseCurrency, (int)account.WeekStartsOn, account.Language, account.CategoryOrder)));
 
         await ReadAsync(db.Wallets, "wallet", w => new WalletData(w.Name, w.Type, w.Currency, w.IsArchived,
             w.ExcludeFromTotal, w.CreditLimitMinor, w.Icon));
