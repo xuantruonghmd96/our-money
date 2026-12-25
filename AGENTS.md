@@ -1,6 +1,14 @@
 # AGENTS.md — Our Money (family expense manager)
 
-Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.md and the screens in design/screens/ (open design/index.html for a gallery). If this file and PLAN.md disagree, ask before choosing. Record choices the docs do not cover in docs/DECISIONS.md.
+## Task context
+
+Read this file first, then open the sections and files relevant to the task.
+
+- For milestone or package work, start at the relevant section of [PLAN.md](docs/PLAN.md). Read related sections when checking dependencies or exit criteria.
+- For UI work, use the screen table in [DESIGN.md](docs/DESIGN.md) to find the relevant mockups and read the design rules that apply. Use the [gallery](design/index.html) when you need to compare screens.
+- To locate code and tests, use focused Graphify queries when `graphify-out/graph.json` is available and current. Use `rg` when the graph is unavailable, stale, or missing the relevant code. Verify findings in the source and tests.
+
+If this file and `PLAN.md` disagree, ask before choosing. Check [DECISIONS.md](docs/DECISIONS.md) for decisions relevant to the task. Ask about open items and record agreed decisions there.
 
 ## Scope
 - Current target is **V1**: every personal feature, an offline-first Android app with sync, and the web app.
@@ -58,7 +66,7 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 - Backend: unit tests for rules and integration tests on real PostgreSQL (Testcontainers). Shared report fixtures in /shared run against server, mobile and web. Sync tests simulate offline, conflicts, tombstones, clock skew and interrupted pushes. Every bug in balances, sync or permissions gets a regression test first.
 - Before finishing a task, run lint, build, and tests for Backend, Web, and Android using the commands below, even when the change touches only one project. Fix failures caused by the change and rerun the affected checks. If a check is blocked, report the exact check and blocker in the final handoff.
 - Use the pinned SDKs and Playwright's bundled Chromium for the completion run. Run both web E2E suites. Use real PostgreSQL with a disposable database for backend integration and live browser tests, and build the Android debug APK.
-- Report local results and GitHub Actions results separately. Verify a hosted run for the same revision before reporting that CI passed. If CI fails after local checks pass, inspect the failing job and reproduce its environment where practical.
+- The user runs and reviews GitHub Actions. Report local check results in the task handoff.
 - Keep changes small.
 - Only the user may stage or commit changes on any branch. Never run `git add`, `git commit`, or equivalent operations. Leave the staging area untouched.
 - Never commit secrets (Neon connection strings, keys). Use environment variables and a git-ignored .env; Google client IDs are not secrets.

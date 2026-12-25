@@ -15,7 +15,7 @@ Done when: I can sign up, create a wallet, add five transactions across categori
 Not in M0: Google sign-in, email verification and reset, credit wallets, transfers, debt, parent categories, events, participants, photos, budgets, other periods, dark or image themes, Vietnamese, offline, sync.
 
 ## 2. Next milestones (template)
-Read AGENTS.md and docs/PLAN.md section <N>. Implement package <X.Y> only. Use design/screens/<files> as the visual spec. First write a short plan (files, schema changes, endpoints, tests), wait for approval, then implement with tests. Update docs/DECISIONS.md if you hit an open item.
+Read AGENTS.md and docs/PLAN.md section <N>. Implement package <X.Y> only. First write a short plan (files, schema changes, endpoints, tests), wait for approval, then implement with tests. 
 Milestones: M1 personal domain on API and web (packages 1.1 to 1.9), M2 Android offline app and sync, M3 budgets, photos, exchange rates, M4 polish, Vietnamese, distribution and V1 release.
 
 ## 3. Review prompt (run after each task)
