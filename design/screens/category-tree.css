@@ -130,7 +130,6 @@
   justify-content: flex-start;
   font-size: 14px;
 }
-.category-disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
 .category-handle {
   display: grid;
   flex: none;

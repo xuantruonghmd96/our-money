@@ -16,7 +16,6 @@ const labels = {
   choose: ['Choose category', 'Chọn danh mục'],
   add: ['Add category', 'Thêm danh mục'],
   more: ['Show more...', 'Xem thêm...'],
-  less: ['Show less', 'Thu gọn'],
   hidden: ['Hidden from new transactions', 'Ẩn khỏi giao dịch mới'],
   system: ['System category', 'Danh mục hệ thống'],
   move: ['Move', 'Di chuyển'],
@@ -136,17 +135,15 @@ function row(item) {
 function branch(parent) {
   const children = groupItems(parent.id);
   if (!children.length) return '';
-  const hasMore = children.length > previewLimit;
-  const open = reordering || expanded.has(parent.id);
-  const disclosure = hasMore && !reordering ? `<li data-last-visible>
+  const showDisclosure = children.length > previewLimit && !reordering && !expanded.has(parent.id);
+  const disclosure = showDisclosure ? `<li data-last-visible>
     <button class="category-action category-disclosure" type="button" data-disclose="${parent.id}"
-      aria-expanded="${open}" aria-controls="branch-${parent.id}" aria-label="${t(open ? 'less' : 'more')} ${parent.name}">
-      ${t(open ? 'less' : 'more')}${symbol('down', 16)}
+      aria-expanded="false" aria-controls="branch-${parent.id}" aria-label="${t('more')} ${parent.name}">
+      ${t('more')}${symbol('down', 16)}
     </button></li>` : '';
   const rows = children.map((item, index) => `<li data-item="${item.id}"
-    ${index >= previewLimit && disclosure ? 'data-extra' : ''}
-    ${index >= previewLimit && !open ? 'hidden' : ''}
-    ${!disclosure && index === children.length - 1 ? 'data-last-visible' : ''}>${row(item)}</li>`);
+    ${index >= previewLimit && showDisclosure ? 'hidden' : ''}
+    ${!showDisclosure && index === children.length - 1 ? 'data-last-visible' : ''}>${row(item)}</li>`);
   return `<ul class="category-children" id="branch-${parent.id}" role="list" data-group="${parent.id}">${rows.join('')}${disclosure}</ul>`;
 }
 
@@ -212,14 +209,10 @@ tree.addEventListener('click', (event) => {
   const disclosure = event.target.closest('[data-disclose]');
   if (disclosure) {
     const id = disclosure.dataset.disclose;
-    const open = !expanded.delete(id);
-    if (open) expanded.add(id);
-    disclosure.setAttribute('aria-expanded', String(open));
-    disclosure.setAttribute('aria-label', `${t(open ? 'less' : 'more')} ${categoryById(id).name}`);
-    disclosure.firstChild.textContent = t(open ? 'less' : 'more');
-    const branchList = document.getElementById(disclosure.getAttribute('aria-controls'));
-    for (const extra of branchList.querySelectorAll('[data-extra]')) extra.hidden = !open;
-    if (open) branchList.querySelector('[data-extra] .category-row').focus();
+    expanded.add(id);
+    render();
+    document.getElementById(`branch-${id}`).querySelector(`li:nth-child(${previewLimit + 1}) .category-row`).focus();
+    return;
   }
   const choice = event.target.closest('[data-choose]');
   if (choice) {

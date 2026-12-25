@@ -210,6 +210,11 @@ void main() {
       expect(find.text('Show more...'), findsOneWidget);
       expect(find.text('Parking'), findsOneWidget);
       expect(find.text('Snacks'), findsNothing);
+      await tester.tap(find.text('Show more...'));
+      await tester.pumpAndSettle();
+      expect(find.text('Snacks'), findsOneWidget);
+      expect(find.text('Show more...'), findsNothing);
+      expect(find.text('Show less'), findsNothing);
 
       await tester.tap(find.text('Reorder categories'));
       await tester.pumpAndSettle();
@@ -245,6 +250,9 @@ void main() {
       expect(find.text('Takeout'), findsNothing);
       await tester.tap(find.text('Show more...'));
       await tester.pumpAndSettle();
+      expect(find.text('Takeout'), findsOneWidget);
+      expect(find.text('Show more...'), findsNothing);
+      expect(find.text('Show less'), findsNothing);
       await tester.tap(find.text('Takeout'));
       await tester.pumpAndSettle();
       expect((await selection)?.id, takeout);

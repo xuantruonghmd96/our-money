@@ -7,24 +7,23 @@
       <ng-container [ngTemplateOutlet]="row"
         [ngTemplateOutletContext]="{category: parent, selectable: branch.selectable}" />
       @if (branch.children.length) {
-        @let hasMore = branch.children.length > previewLimit && !reordering();
-        @let expanded = open().has(parent.id);
+        @let showDisclosure = branch.children.length > previewLimit && !reordering() && !open().has(parent.id);
         <ul class="children" role="list" [id]="'branch-' + parent.id">
           @for (child of branch.children; track child.id; let i = $index, last = $last) {
             <li [attr.data-category]="child.id" [attr.data-drop]="dropPosition(child.id)"
-                [class.moving]="moving(child.id)" [class.last]="last && !hasMore"
-                [hidden]="hasMore && !expanded && i >= previewLimit">
+                [class.moving]="moving(child.id)" [class.last]="last && !showDisclosure"
+                [hidden]="showDisclosure && i >= previewLimit">
               <ng-container [ngTemplateOutlet]="row"
                 [ngTemplateOutletContext]="{category: child, selectable: true}" />
             </li>
           }
-          @if (hasMore) {
+          @if (showDisclosure) {
             <li class="last">
-              <button type="button" class="row link disclosure" [attr.aria-expanded]="expanded"
-                [attr.aria-label]="t.categoryDisclosure(expanded, name(parent))" [attr.aria-controls]="'branch-' + parent.id"
-                (click)="toggle(parent.id, $event)">
-                {{ expanded ? t.showFewerCategories : t.showMoreCategories }}
-                <app-icon name="down" [size]="16" [class.flipped]="expanded" />
+              <button type="button" class="row link disclosure" aria-expanded="false"
+                [attr.aria-label]="t.categoryExpand(name(parent))" [attr.aria-controls]="'branch-' + parent.id"
+                (click)="expand(parent.id, $event)">
+                {{ t.showMoreCategories }}
+                <app-icon name="down" [size]="16" />
               </button>
             </li>
           }

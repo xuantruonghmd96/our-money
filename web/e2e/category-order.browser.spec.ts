@@ -29,6 +29,10 @@ test('saves a drag into another parent and applies the three-child limit after p
   await expect(button('Show more... Food')).toBeVisible();
   await expect(button('Snacks')).toBeVisible();
   await expect(button('Takeout')).toBeHidden();
+  await button('Show more... Food').click();
+  await expect(button('Takeout')).toBeFocused();
+  await expect(button('Show more... Food')).toHaveCount(0);
+  await expect(button('Show less Food')).toHaveCount(0);
   await button('Reorder categories').click();
   const from = (await button('Move Groceries').boundingBox())!;
   const to = (await page.locator('[data-category="travel"] > .category-entry').boundingBox())!;
@@ -50,6 +54,8 @@ test('saves a drag into another parent and applies the three-child limit after p
   await expect(button('Taxi')).toHaveCount(0);
   await button('Show more... Travel').click();
   await expect(button('Groceries')).toBeFocused();
+  await expect(button('Show more... Travel')).toHaveCount(0);
+  await expect(button('Show less Travel')).toHaveCount(0);
   await button('Groceries').click();
   await expect(button('Category')).toHaveText('Groceries');
   await expect(button('Wallet')).toContainText(cash.name);

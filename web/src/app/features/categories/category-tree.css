@@ -8,7 +8,6 @@ li { position: relative; }
 .children .category-label, .children .disclosure { padding-inline-start: 60px; }
 .children .category-label { min-height: 52px; }
 .children .disclosure { min-height: 48px; font-size: 14px; }
-.children .flipped { transform: rotate(180deg); }
 .has-children > .category-entry::after, .children > li::before, .children > li::after {
   content: '';
   position: absolute;

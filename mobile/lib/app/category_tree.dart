@@ -99,9 +99,11 @@ class _CategoryTreeState extends State<CategoryTree> {
     bool reordering,
     MoneyTokens colors,
   ) {
-    final hasMore = !reordering && branch.children.length > _previewLimit;
-    final expanded = _open.contains(branch.parent.id);
-    final visible = hasMore && !expanded
+    final showDisclosure =
+        !reordering &&
+        branch.children.length > _previewLimit &&
+        !_open.contains(branch.parent.id);
+    final visible = showDisclosure
         ? branch.children.take(_previewLimit).toList()
         : branch.children;
     return [
@@ -109,9 +111,9 @@ class _CategoryTreeState extends State<CategoryTree> {
         _entry(
           child,
           selectable: true,
-          lastChild: !hasMore && index == visible.length - 1,
+          lastChild: !showDisclosure && index == visible.length - 1,
         ),
-      if (hasMore)
+      if (showDisclosure)
         CustomPaint(
           painter: _Connector(
             colors.muted.withValues(alpha: .8),
@@ -119,17 +121,11 @@ class _CategoryTreeState extends State<CategoryTree> {
             last: true,
           ),
           child: Semantics(
-            expanded: expanded,
+            expanded: false,
             button: true,
-            label: expanded
-                ? copy.categoryCollapse(categoryName(copy, branch.parent))
-                : copy.categoryExpand(categoryName(copy, branch.parent)),
+            label: copy.categoryExpand(categoryName(copy, branch.parent)),
             child: InkWell(
-              onTap: () => setState(() {
-                if (!_open.remove(branch.parent.id)) {
-                  _open.add(branch.parent.id);
-                }
-              }),
+              onTap: () => setState(() => _open.add(branch.parent.id)),
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 60),
                 child: SizedBox(
@@ -138,9 +134,7 @@ class _CategoryTreeState extends State<CategoryTree> {
                     children: [
                       ExcludeSemantics(
                         child: Text(
-                          expanded
-                              ? copy.categoryShowLess
-                              : copy.categoryShowMore,
+                          copy.categoryShowMore,
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: colors.accent,
@@ -148,11 +142,7 @@ class _CategoryTreeState extends State<CategoryTree> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(
-                        expanded ? Icons.expand_less : Icons.expand_more,
-                        size: 16,
-                        color: colors.accent,
-                      ),
+                      Icon(Icons.expand_more, size: 16, color: colors.accent),
                     ],
                   ),
                 ),

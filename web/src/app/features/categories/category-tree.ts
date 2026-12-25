@@ -38,16 +38,11 @@ export class CategoryTree {
     inject(DestroyRef).onDestroy(() => this.cancelPointer());
   }
 
-  toggle(id: string, event: Event) {
-    const open = new Set(this.open());
-    const expanded = !open.delete(id);
-    if (expanded) open.add(id);
-    this.open.set(open);
-    if (expanded) {
-      const list = (event.currentTarget as HTMLElement).closest('.children');
-      afterNextRender(() => list?.querySelector<HTMLButtonElement>(`li:nth-child(${this.previewLimit + 1}) button`)?.focus(),
-        { injector: this.injector });
-    }
+  expand(id: string, event: Event) {
+    this.open.update(open => new Set(open).add(id));
+    const list = (event.currentTarget as HTMLElement).closest('.children');
+    afterNextRender(() => list?.querySelector<HTMLButtonElement>(`li:nth-child(${this.previewLimit + 1}) button`)?.focus(),
+      { injector: this.injector });
   }
 
   reset() {

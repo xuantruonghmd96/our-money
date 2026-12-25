@@ -97,17 +97,8 @@
   "categoryParentHelp": "Drop a custom category onto its new parent.",
   "categoryNewParent": "New parent",
   "categoryShowMore": "Show more...",
-  "categoryShowLess": "Show less",
   "categoryExpand": "Show more in {name}",
   "@categoryExpand": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "categoryCollapse": "Show less in {name}",
-  "@categoryCollapse": {
     "placeholders": {
       "name": {
         "type": "String"
