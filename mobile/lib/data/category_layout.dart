@@ -29,10 +29,12 @@ class CategoryCatalog {
   bool hidden(CategoryRow row) => settings[row.id]?.hiddenFromCreation ?? false;
 
   bool available(CategoryRow row, String walletId) =>
-      !hidden(row) &&
-      ((row.appliesToAllWallets &&
-              settings[row.id]?.restrictSystemWallets != true) ||
-          (wallets[row.id]?.contains(walletId) ?? false));
+      !hidden(row) && coversWallet(row, walletId);
+
+  bool coversWallet(CategoryRow row, String walletId) =>
+      (row.appliesToAllWallets &&
+          settings[row.id]?.restrictSystemWallets != true) ||
+      (wallets[row.id]?.contains(walletId) ?? false);
 
   static Map<String, Set<String>> _groupWallets(List<CategoryWalletRow> rows) {
     final grouped = <String, Set<String>>{};

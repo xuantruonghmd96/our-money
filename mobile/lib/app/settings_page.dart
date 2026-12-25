@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'device_settings.dart';
+import 'ledger_ui.dart';
 import 'sync_controls.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -13,6 +15,8 @@ class SettingsPage extends ConsumerWidget {
     final copy = AppLocalizations.of(context)!;
     final preferences = ref.watch(deviceSettingsProvider);
     final settings = ref.read(deviceSettingsProvider.notifier);
+    final account = ref.watch(ledgerProvider).asData?.value?.preferences;
+    final ledger = ref.watch(ledgerServiceProvider);
     return Scaffold(
       appBar: AppBar(leadingWidth: 52, title: Text(copy.settings)),
       body: ListView(
@@ -49,6 +53,52 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
+          if (account != null && ledger != null) ...[
+            Material(
+              color: context.tokens.surface,
+              child: Column(
+                children: [
+                  _SettingRow(
+                    icon: Icons.payments_outlined,
+                    label: copy.baseCurrency,
+                    value: account.baseCurrency,
+                    options: {
+                      for (final code in {
+                        ...commonCurrencies,
+                        account.baseCurrency,
+                      })
+                        code: code,
+                    },
+                    onSelected: (code) async {
+                      await performEdit(
+                        context,
+                        () => ledger.saveReportingPreferences(currency: code),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1, thickness: 1),
+                  _SettingRow(
+                    icon: Icons.calendar_today_outlined,
+                    label: copy.weekStartsOn,
+                    value: account.weekStartsOn,
+                    options: {
+                      for (var day = 0; day < 7; day++)
+                        day: DateFormat.EEEE(context.languageTag)
+                            .format(DateTime(2026, 1, 4 + day)),
+                    },
+                    onSelected: (day) async {
+                      await performEdit(
+                        context,
+                        () =>
+                            ledger.saveReportingPreferences(weekStartsOn: day),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           const _FullResyncRow(),
         ],
       ),

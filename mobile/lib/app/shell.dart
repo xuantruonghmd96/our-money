@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import 'categories_page.dart';
+import 'account_page.dart';
+import 'activity_page.dart';
+import 'debt_page.dart';
+import 'ledger_ui.dart';
+import 'transaction_editor.dart';
 import 'design_tokens.g.dart';
-import 'settings_page.dart';
 import 'sync_controls.dart';
 
 enum _Tab { transactions, debt, account }
@@ -20,6 +23,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   _Tab _tab = _Tab.transactions;
+  final _view = LedgerView();
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -50,47 +54,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context)!;
-    final engine = ref.watch(syncEngineProvider);
+    final hasLedger = ref.watch(ledgerServiceProvider) != null;
     final title = switch (_tab) {
       _Tab.transactions => copy.transactions,
       _Tab.debt => copy.debt,
       _Tab.account => copy.account,
     };
     final content = switch (_tab) {
-      _Tab.account => ListView(
-        children: [
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              leading: const Icon(Icons.category_outlined),
-              title: Text(copy.categories),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const CategoriesPage()),
-              ),
-            ),
-          ),
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-              leading: const Icon(Icons.settings_outlined),
-              title: Text(copy.settings),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const SettingsPage()),
-              ),
-            ),
-          ),
-        ],
-      ),
-      _Tab.transactions when engine != null => RefreshIndicator(
-        semanticsLabel: copy.syncRefresh,
-        onRefresh: () => runSync(context, engine),
-        child: ListView(physics: const AlwaysScrollableScrollPhysics()),
-      ),
-      _ => const SizedBox.expand(),
+      _Tab.account => const AccountPage(),
+      _Tab.transactions => ActivityPage(view: _view),
+      _Tab.debt => const DebtPage(),
     };
     return Scaffold(
       body: SafeArea(
@@ -107,16 +80,27 @@ class _AppShellState extends ConsumerState<AppShell> {
       bottomNavigationBar: _MainNavigation(
         tab: _tab,
         onSelect: (tab) => setState(() => _tab = tab),
+        onAdd: hasLedger
+            ? () => openPage<void>(
+                context,
+                TransactionEditor(walletId: _view.selection?.walletId),
+              )
+            : null,
       ),
     );
   }
 }
 
 class _MainNavigation extends StatelessWidget {
-  const _MainNavigation({required this.tab, required this.onSelect});
+  const _MainNavigation({
+    required this.tab,
+    required this.onSelect,
+    this.onAdd,
+  });
 
   final _Tab tab;
   final ValueChanged<_Tab> onSelect;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -145,26 +129,30 @@ class _MainNavigation extends StatelessWidget {
                 child: Semantics(
                   label: copy.addTransaction,
                   button: true,
-                  enabled: false,
+                  enabled: onAdd != null,
+                  onTap: onAdd,
                   child: ExcludeSemantics(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.accent,
-                        boxShadow: [
-                          BoxShadow(
-                            color: colors.navAddShadow,
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: SizedBox.square(
-                        dimension: navAddSize,
-                        child: Center(
-                          child: CustomPaint(
-                            size: const Size.square(32),
-                            painter: _NavIcon(_NavGlyph.add, colors.onAccent),
+                    child: GestureDetector(
+                      onTap: onAdd,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.accent,
+                          boxShadow: [
+                            BoxShadow(
+                              color: colors.navAddShadow,
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: SizedBox.square(
+                          dimension: navAddSize,
+                          child: Center(
+                            child: CustomPaint(
+                              size: const Size.square(32),
+                              painter: _NavIcon(_NavGlyph.add, colors.onAccent),
+                            ),
                           ),
                         ),
                       ),

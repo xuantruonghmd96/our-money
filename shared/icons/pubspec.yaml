@@ -1,0 +1,20 @@
+name: our_money_icons
+description: Shared Our Money icon catalog and artwork
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: 3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  assets:
+    - catalog.json
+    - Fluent-Emoji-LICENSE.txt
+    - vnlogos-LICENSE.txt
+    - vnlogos-TRADEMARKS.md
+    - assets/
+    - flutter/

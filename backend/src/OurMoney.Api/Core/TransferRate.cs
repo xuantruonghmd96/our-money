@@ -2,15 +2,11 @@ namespace OurMoney.Api.Core;
 
 public static class TransferRate
 {
-    // Match the web wallet picker's Intl currency precision. The rate is in major units.
-    private static decimal Scale(string currency) => currency switch
+    private static decimal Scale(string currency) => CurrencyMinorUnits.Digits(currency) switch
     {
-        "AFN" or "ALL" or "BIF" or "CLP" or "COP" or "DJF" or "GNF" or "HUF" or "IDR" or "IQD"
-            or "IRR" or "ISK" or "JPY" or "KMF" or "KPW" or "KRW" or "LAK" or "LBP" or "MGA"
-            or "MMK" or "PKR" or "PYG" or "RWF" or "SLL" or "SOS" or "SYP" or "UGX" or "VND"
-            or "VUV" or "XAF" or "XOF" or "XPF" or "YER" => 1m,
-        "BHD" or "JOD" or "KWD" or "LYD" or "OMR" or "TND" => 1000m,
-        "CLF" or "UYW" => 10000m,
+        0 => 1m,
+        3 => 1000m,
+        4 => 10000m,
         _ => 100m
     };
 

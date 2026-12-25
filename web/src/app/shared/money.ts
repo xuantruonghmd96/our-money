@@ -1,12 +1,9 @@
+import minorUnits from '../../../../shared/currency-minor-units.json';
 import type { CategoryTotal, Transaction, Wallet } from '../core/api/client';
 
-const digits = new Map<string, number>();
+const digits: Readonly<Record<string, number>> = minorUnits;
 export function precision(currency: string): number {
-  if (!digits.has(currency)) {
-    const format = new Intl.NumberFormat('en', { style: 'currency', currency });
-    digits.set(currency, format.resolvedOptions().maximumFractionDigits ?? 2);
-  }
-  return digits.get(currency)!;
+  return digits[currency] ?? minorUnits.DEFAULT;
 }
 
 function parseMinor(input: string, currency: string): bigint | null {

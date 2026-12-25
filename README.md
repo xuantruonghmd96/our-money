@@ -283,13 +283,14 @@ flutter build apk --debug --no-pub
 
 The APK is written to `mobile/build/app/outputs/flutter-apk/app-debug.apk`. Flutter analysis and widget tests also work without the Android SDK.
 
-Regenerate the Android sources after changing the API contract, design tokens, or Drift schema.
+Regenerate the Android sources after changing the API contract, design tokens, shared currency precision, or Drift schema.
 
 ```sh
 cd mobile
 dart run tool/generate_api.dart
 dart run tool/generate_tokens.dart
-dart format lib/api/client.g.dart lib/app/design_tokens.g.dart
+dart run tool/generate_currency_minor_units.dart
+dart format lib/api/client.g.dart lib/app/design_tokens.g.dart lib/data/currency_minor_units.g.dart
 dart run build_runner build
 ```
 

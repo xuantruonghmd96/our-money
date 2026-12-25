@@ -68,6 +68,7 @@ public sealed class WalletService(MoneyDbContext db, TimeProvider clock, IconPac
                 CategoryId = categoryId,
                 AmountMinor = Math.Abs(request.OpeningBalanceMinor),
                 Note = "Opening balance",
+                GeneratedNote = "openingBalance",
                 IncludeInReports = false,
                 LocalDate = request.LocalDate!.Value,
                 OccurredAt = now,

@@ -67,7 +67,7 @@ public sealed class SyncPullService(MoneyDbContext db, IOptions<SyncOptions> opt
         await ReadAsync(db.Participants, "participant", p => new ParticipantData(p.Name, p.Avatar));
         await ReadAsync(db.Transactions, "transaction", t => new TransactionData(t.WalletId, t.CategoryId, t.AmountMinor,
             t.OccurredAt, t.LocalDate, t.IncludeInReports, t.ReportFlagOverridden, t.Note, t.EventId, t.ParticipantId,
-            t.TransferDestinationId, t.TransferFeeId, t.TransferRate?.ToString(CultureInfo.InvariantCulture), t.CreatedBy, t.LastEditedBy),
+            t.TransferDestinationId, t.TransferFeeId, t.TransferRate?.ToString(CultureInfo.InvariantCulture), t.CreatedBy, t.LastEditedBy, GeneratedNote: t.GeneratedNote),
             ["Live", "VisibleWallet"]);
 
         await snapshot.CommitAsync(ct);

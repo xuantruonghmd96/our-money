@@ -89,6 +89,7 @@ export type SyncTransaction = {
   occurredAt: string;
   localDate: string;
   note?: string | null;
+  generatedNote?: "openingBalance" | "balanceAdjustment" | "transferTo" | "transferFrom" | "transferFee" | null;
   includeInReports: boolean;
   reportFlagOverridden: boolean;
   eventId?: string | null;
@@ -99,6 +100,7 @@ export type SyncTransaction = {
   createdBy?: string;
   lastEditedBy?: string;
   origin?: "openingBalance" | "balanceAdjustment" | null;
+  categoryMergeFromId?: string | null;
 };
 export type SyncPreferences = {
   baseCurrency: Currency;
@@ -106,6 +108,7 @@ export type SyncPreferences = {
   language: "en" | "vi";
   categoryOrder?: Array<string>;
   categoryArrangement?: CategoryArrangementRequest;
+  applyReportingSettings?: boolean;
 };
 export type SyncPush = {
   changes: Array<SyncChange>;

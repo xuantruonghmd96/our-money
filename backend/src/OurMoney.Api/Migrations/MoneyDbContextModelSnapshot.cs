@@ -473,6 +473,10 @@ namespace OurMoney.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<string>("GeneratedNote")
+                        .HasColumnType("text")
+                        .HasColumnName("generated_note");
+
                     b.Property<bool>("IncludeInReports")
                         .HasColumnType("boolean")
                         .HasColumnName("include_in_reports");

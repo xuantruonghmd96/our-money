@@ -44,6 +44,20 @@ enum SyncCategoryDebtDirection {
       values.firstWhere((member) => member.wireValue == value);
 }
 
+enum SyncTransactionGeneratedNote {
+  openingBalance('openingBalance'),
+  balanceAdjustment('balanceAdjustment'),
+  transferTo('transferTo'),
+  transferFrom('transferFrom'),
+  transferFee('transferFee');
+
+  const SyncTransactionGeneratedNote(this.wireValue);
+  final String wireValue;
+
+  static SyncTransactionGeneratedNote fromJson(Object? value) =>
+      values.firstWhere((member) => member.wireValue == value);
+}
+
 enum SyncTransactionOrigin {
   openingBalance('openingBalance'),
   balanceAdjustment('balanceAdjustment');
@@ -704,6 +718,7 @@ final class SyncTransaction {
     required this.occurredAt,
     required this.localDate,
     this.note,
+    this.generatedNote,
     required this.includeInReports,
     required this.reportFlagOverridden,
     this.eventId,
@@ -714,6 +729,7 @@ final class SyncTransaction {
     this.createdBy,
     this.lastEditedBy,
     this.origin,
+    this.categoryMergeFromId,
   });
 
   final String walletId;
@@ -722,6 +738,7 @@ final class SyncTransaction {
   final String occurredAt;
   final String localDate;
   final String? note;
+  final SyncTransactionGeneratedNote? generatedNote;
   final bool includeInReports;
   final bool reportFlagOverridden;
   final String? eventId;
@@ -732,6 +749,7 @@ final class SyncTransaction {
   final String? createdBy;
   final String? lastEditedBy;
   final SyncTransactionOrigin? origin;
+  final String? categoryMergeFromId;
 
   factory SyncTransaction.fromJson(ApiJson json) => SyncTransaction(
     walletId: json['walletId'] as String,
@@ -740,6 +758,9 @@ final class SyncTransaction {
     occurredAt: json['occurredAt'] as String,
     localDate: json['localDate'] as String,
     note: json['note'] == null ? null : json['note'] as String,
+    generatedNote: json['generatedNote'] == null
+        ? null
+        : SyncTransactionGeneratedNote.fromJson(json['generatedNote']),
     includeInReports: json['includeInReports'] as bool,
     reportFlagOverridden: json['reportFlagOverridden'] as bool,
     eventId: json['eventId'] == null ? null : json['eventId'] as String,
@@ -762,6 +783,9 @@ final class SyncTransaction {
     origin: json['origin'] == null
         ? null
         : SyncTransactionOrigin.fromJson(json['origin']),
+    categoryMergeFromId: json['categoryMergeFromId'] == null
+        ? null
+        : json['categoryMergeFromId'] as String,
   );
 
   ApiJson toJson({bool forRequest = false}) => {
@@ -771,6 +795,7 @@ final class SyncTransaction {
     'occurredAt': occurredAt,
     'localDate': localDate,
     'note': ?note,
+    'generatedNote': ?generatedNote?.wireValue,
     'includeInReports': includeInReports,
     'reportFlagOverridden': reportFlagOverridden,
     'eventId': ?eventId,
@@ -781,6 +806,7 @@ final class SyncTransaction {
     if (!forRequest) 'createdBy': ?createdBy,
     if (!forRequest) 'lastEditedBy': ?lastEditedBy,
     'origin': ?origin?.wireValue,
+    'categoryMergeFromId': ?categoryMergeFromId,
   };
 }
 
@@ -791,6 +817,7 @@ final class SyncPreferences {
     required this.language,
     this.categoryOrder,
     this.categoryArrangement,
+    this.applyReportingSettings,
   });
 
   final Currency baseCurrency;
@@ -798,6 +825,7 @@ final class SyncPreferences {
   final SyncPreferencesLanguage language;
   final List<String>? categoryOrder;
   final CategoryArrangementRequest? categoryArrangement;
+  final bool? applyReportingSettings;
 
   factory SyncPreferences.fromJson(ApiJson json) => SyncPreferences(
     baseCurrency: json['baseCurrency'] as String,
@@ -813,6 +841,9 @@ final class SyncPreferences {
         : CategoryArrangementRequest.fromJson(
             json['categoryArrangement'] as ApiJson,
           ),
+    applyReportingSettings: json['applyReportingSettings'] == null
+        ? null
+        : json['applyReportingSettings'] as bool,
   );
 
   ApiJson toJson({bool forRequest = false}) => {
@@ -821,6 +852,7 @@ final class SyncPreferences {
     'language': language.wireValue,
     if (!forRequest) 'categoryOrder': ?categoryOrder,
     'categoryArrangement': ?categoryArrangement?.toJson(forRequest: forRequest),
+    'applyReportingSettings': ?applyReportingSettings,
   };
 }
 

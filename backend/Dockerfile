@@ -9,6 +9,7 @@ RUN dotnet restore backend/src/OurMoney.Api/OurMoney.Api.csproj --locked-mode
 
 COPY backend/src/OurMoney.Api/ backend/src/OurMoney.Api/
 COPY shared/icons/catalog.json shared/icons/catalog.json
+COPY shared/currency-minor-units.json shared/currency-minor-units.json
 COPY shared/openapi/our-money.yaml shared/openapi/our-money.yaml
 RUN dotnet publish backend/src/OurMoney.Api/OurMoney.Api.csproj --configuration Release --no-restore --output /app
 

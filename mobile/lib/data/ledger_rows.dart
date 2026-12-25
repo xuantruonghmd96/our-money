@@ -126,6 +126,7 @@ extension LedgerChange on SyncChange {
         occurredAt: DateTime.parse(data.occurredAt).toUtc(),
         localDate: data.localDate,
         note: data.note,
+        generatedNote: data.generatedNote?.wireValue,
         includeInReports: data.includeInReports,
         reportFlagOverridden: data.reportFlagOverridden,
         eventId: data.eventId,

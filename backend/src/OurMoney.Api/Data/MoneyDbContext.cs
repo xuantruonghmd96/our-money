@@ -174,6 +174,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         transactions.Property(x => x.OccurredAt).HasColumnName("occurred_at");
         transactions.Property(x => x.LocalDate).HasColumnName("local_date");
         transactions.Property(x => x.Note).HasColumnName("note");
+        transactions.Property(x => x.GeneratedNote).HasColumnName("generated_note");
         transactions.Property(x => x.IncludeInReports).HasColumnName("include_in_reports");
         transactions.Property(x => x.ReportFlagOverridden).HasColumnName("report_flag_overridden").HasDefaultValue(false);
         transactions.Property(x => x.EventId).HasColumnName("event_id");

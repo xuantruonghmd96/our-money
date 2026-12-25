@@ -18,6 +18,7 @@ public sealed partial class TransactionService
         var category = await db.Categories.Where(c => c.SystemKey == key).Select(c => c.Id).SingleAsync(ct);
         var item = Add(id, category, (long)Math.Abs(delta), request, "Balance adjustment");
         item.IncludeInReports = false;
+        item.GeneratedNote = "balanceAdjustment";
         await db.SaveChangesAsync(ct);
         var result = await GetAsync(item.Id, ct);
         await tx.CommitAsync(ct);
@@ -42,15 +43,21 @@ public sealed partial class TransactionService
         var keys = new[] { "expense.sent_money", "income.received_money", "expense.other" };
         var ids = await db.Categories.Where(c => keys.Contains(c.SystemKey)).ToDictionaryAsync(c => c.SystemKey!, c => c.Id, ct);
         var incoming = Add(to.Id, ids["income.received_money"], received, request, $"Transfer from {from.Name}");
+        incoming.GeneratedNote = "transferFrom";
+        var defaultNote = string.IsNullOrWhiteSpace(request.Note);
         var outgoing = Add(from.Id, ids["expense.sent_money"], request.AmountMinor, request,
-            string.IsNullOrWhiteSpace(request.Note) ? $"Transfer to {to.Name}" : request.Note);
+            defaultNote ? $"Transfer to {to.Name}" : request.Note);
+        if (defaultNote) outgoing.GeneratedNote = "transferTo";
         outgoing.TransferDestinationId = incoming.Id;
         outgoing.TransferRate = rate;
         SetReportFlag(incoming, request.IncludeInReports, false);
         SetReportFlag(outgoing, request.IncludeInReports, false);
         if (request.FeeMinor is long fee)
-            outgoing.TransferFeeId = Add(from.Id, ids["expense.other"], fee, request,
-                $"Transfer fee from {from.Name} to {to.Name}").Id;
+        {
+            var charge = Add(from.Id, ids["expense.other"], fee, request, $"Transfer fee from {from.Name} to {to.Name}");
+            charge.GeneratedNote = "transferFee";
+            outgoing.TransferFeeId = charge.Id;
+        }
 
         await db.SaveChangesAsync(ct);
         var result = await GetAsync(outgoing.Id, ct);
@@ -71,7 +78,11 @@ public sealed partial class TransactionService
             // A flag-only edit must preserve each side's distinct note, date and amount.
             if (same && changedAmount) pair.AmountMinor = request.AmountMinor;
             if (request.PairedAmountMinor is long amount) pair.AmountMinor = amount;
-            if (request.HasNote && item.Note != request.Note) pair.Note = request.Note;
+            if (request.HasNote && item.Note != request.Note)
+            {
+                pair.Note = request.Note;
+                pair.GeneratedNote = null;
+            }
             if (item.LocalDate != request.LocalDate || item.OccurredAt != request.OccurredAt)
             {
                 pair.OccurredAt = request.OccurredAt!.Value;
