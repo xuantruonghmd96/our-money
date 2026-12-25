@@ -1,0 +1,122 @@
+// Generated from design/tokens.css by tool/generate_tokens.dart.
+
+import 'package:material_ui/material_ui.dart';
+
+class MoneyTokens extends ThemeExtension<MoneyTokens> {
+  const MoneyTokens({
+    required this.surface,
+    required this.band,
+    required this.text,
+    required this.muted,
+    required this.divider,
+    required this.dividerStrong,
+    required this.accent,
+    required this.onAccent,
+    required this.inflow,
+    required this.outflow,
+    required this.warning,
+    required this.nav,
+    required this.navAddShadow,
+  });
+
+  final Color surface;
+  final Color band;
+  final Color text;
+  final Color muted;
+  final Color divider;
+  final Color dividerStrong;
+  final Color accent;
+  final Color onAccent;
+  final Color inflow;
+  final Color outflow;
+  final Color warning;
+  final Color nav;
+  final Color navAddShadow;
+
+  @override
+  MoneyTokens copyWith({
+    Color? surface,
+    Color? band,
+    Color? text,
+    Color? muted,
+    Color? divider,
+    Color? dividerStrong,
+    Color? accent,
+    Color? onAccent,
+    Color? inflow,
+    Color? outflow,
+    Color? warning,
+    Color? nav,
+    Color? navAddShadow,
+  }) => MoneyTokens(
+    surface: surface ?? this.surface,
+    band: band ?? this.band,
+    text: text ?? this.text,
+    muted: muted ?? this.muted,
+    divider: divider ?? this.divider,
+    dividerStrong: dividerStrong ?? this.dividerStrong,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
+    inflow: inflow ?? this.inflow,
+    outflow: outflow ?? this.outflow,
+    warning: warning ?? this.warning,
+    nav: nav ?? this.nav,
+    navAddShadow: navAddShadow ?? this.navAddShadow,
+  );
+
+  @override
+  MoneyTokens lerp(MoneyTokens? other, double t) {
+    if (other == null) return this;
+    return MoneyTokens(
+      surface: Color.lerp(surface, other.surface, t)!,
+      band: Color.lerp(band, other.band, t)!,
+      text: Color.lerp(text, other.text, t)!,
+      muted: Color.lerp(muted, other.muted, t)!,
+      divider: Color.lerp(divider, other.divider, t)!,
+      dividerStrong: Color.lerp(dividerStrong, other.dividerStrong, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      inflow: Color.lerp(inflow, other.inflow, t)!,
+      outflow: Color.lerp(outflow, other.outflow, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      nav: Color.lerp(nav, other.nav, t)!,
+      navAddShadow: Color.lerp(navAddShadow, other.navAddShadow, t)!,
+    );
+  }
+}
+
+const lightTokens = MoneyTokens(
+  surface: Color(0xFFFFFFFF),
+  band: Color(0xFFF3F3F1),
+  text: Color(0xFF15171A),
+  muted: Color(0xFF6B6F76),
+  divider: Color(0xFFF2F1ED),
+  dividerStrong: Color(0xFFE6E5E0),
+  accent: Color(0xFF12804A),
+  onAccent: Color(0xFFFFFFFF),
+  inflow: Color(0xFF1E6FD9),
+  outflow: Color(0xFFC93B3B),
+  warning: Color(0xFFC2680A),
+  nav: Color(0xFFFFFFFF),
+  navAddShadow: Color(0x4D12804A),
+);
+
+const darkTokens = MoneyTokens(
+  surface: Color(0xFF1B1D21),
+  band: Color(0xFF101113),
+  text: Color(0xFFF2F3F5),
+  muted: Color(0xFFA3A7AE),
+  divider: Color(0xFF2A2D32),
+  dividerStrong: Color(0xFF2F3237),
+  accent: Color(0xFF4CC38A),
+  onAccent: Color(0xFF0B1F15),
+  inflow: Color(0xFF6AA9FF),
+  outflow: Color(0xFFFF7A70),
+  warning: Color(0xFFFFB347),
+  nav: Color(0xFF1B1D21),
+  navAddShadow: Color(0x80000000),
+);
+
+const double navHeight = 80;
+const double navAddSize = 68;
+const double navAddRaise = 18;

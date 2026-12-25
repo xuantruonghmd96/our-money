@@ -1,0 +1,119 @@
+import 'database.dart';
+
+-- updated_at is the server's timestamp and stays null for a row created locally.
+-- Date-only values use YYYY-MM-DD and transfer rates retain their decimal string.
+CREATE TABLE wallets (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('regular', 'credit')),
+  currency TEXT NOT NULL,
+  credit_limit_minor INTEGER CHECK (credit_limit_minor >= 0),
+  icon TEXT,
+  is_archived BOOLEAN NOT NULL,
+  exclude_from_total BOOLEAN NOT NULL
+) AS WalletRow;
+
+CREATE TABLE categories (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  type TEXT NOT NULL CHECK (type IN ('income', 'expense', 'debt')),
+  name TEXT,
+  icon TEXT,
+  parent_id TEXT REFERENCES categories (id) DEFERRABLE INITIALLY DEFERRED,
+  applies_to_all_wallets BOOLEAN NOT NULL,
+  system_key TEXT UNIQUE,
+  debt_direction TEXT CHECK (debt_direction IN ('inflow', 'outflow')),
+  CHECK ((owner_id IS NULL AND system_key IS NOT NULL)
+    OR (owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL))
+) AS CategoryRow;
+
+CREATE TABLE user_category_settings (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  category_id TEXT NOT NULL REFERENCES categories (id) DEFERRABLE INITIALLY DEFERRED,
+  hidden_from_creation BOOLEAN NOT NULL,
+  restrict_system_wallets BOOLEAN NOT NULL
+) AS CategorySettingRow;
+
+CREATE TABLE category_wallets (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  category_id TEXT NOT NULL REFERENCES categories (id) DEFERRABLE INITIALLY DEFERRED,
+  wallet_id TEXT NOT NULL REFERENCES wallets (id) DEFERRABLE INITIALLY DEFERRED
+) AS CategoryWalletRow;
+
+CREATE TABLE events (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL,
+  icon TEXT NOT NULL,
+  start_date TEXT,
+  end_date TEXT,
+  note TEXT
+) AS EventRow;
+
+CREATE TABLE participants (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  name TEXT NOT NULL,
+  avatar TEXT
+) AS ParticipantRow;
+
+CREATE TABLE transactions (
+  id TEXT NOT NULL PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  wallet_id TEXT NOT NULL REFERENCES wallets (id) DEFERRABLE INITIALLY DEFERRED,
+  category_id TEXT NOT NULL REFERENCES categories (id) DEFERRABLE INITIALLY DEFERRED,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  occurred_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  local_date TEXT NOT NULL,
+  note TEXT,
+  include_in_reports BOOLEAN NOT NULL,
+  report_flag_overridden BOOLEAN NOT NULL,
+  event_id TEXT REFERENCES events (id) DEFERRABLE INITIALLY DEFERRED,
+  participant_id TEXT REFERENCES participants (id) DEFERRABLE INITIALLY DEFERRED,
+  transfer_destination_id TEXT UNIQUE REFERENCES transactions (id) DEFERRABLE INITIALLY DEFERRED,
+  transfer_fee_id TEXT UNIQUE REFERENCES transactions (id) DEFERRABLE INITIALLY DEFERRED,
+  transfer_rate TEXT,
+  created_by TEXT,
+  last_edited_by TEXT
+) AS TransactionRow;
+
+CREATE TABLE account_preferences (
+  id TEXT NOT NULL PRIMARY KEY,
+  client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
+  updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  base_currency TEXT NOT NULL,
+  week_starts_on INTEGER NOT NULL CHECK (week_starts_on BETWEEN 0 AND 6),
+  language TEXT NOT NULL CHECK (language IN ('en', 'vi'))
+) AS AccountPreferencesRow;
+
+CREATE UNIQUE INDEX live_category_settings
+  ON user_category_settings (owner_id, category_id) WHERE is_deleted = FALSE;
+CREATE UNIQUE INDEX live_category_wallets
+  ON category_wallets (owner_id, category_id, wallet_id) WHERE is_deleted = FALSE;
+CREATE INDEX transactions_wallet_date ON transactions (wallet_id, local_date);
+CREATE INDEX transactions_local_date ON transactions (local_date);

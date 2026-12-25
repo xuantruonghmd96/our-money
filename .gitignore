@@ -64,6 +64,7 @@ npm-debug.log*
 /mobile/migrate_working_dir/
 /mobile/build/
 /mobile/coverage/
+/mobile/lib/l10n/app_localizations*.dart
 app.*.symbols
 app.*.map.json
 

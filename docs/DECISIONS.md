@@ -3,7 +3,7 @@
 - FX rate provider (must cover VND; check limits and price).
 - Crash and error reporting tool (scrub amounts, notes and names; no analytics).
 - Neon Object Storage: confirm presigned URLs work with the .NET S3 client (fallback: API streams images after a permission check).
-- Flutter 3.50 vs 3.47: depends on plugin compatibility (local DB, secure storage, Google sign-in, image picking, contacts).
+- Flutter 3.50 vs 3.47: package 2.2 uses 3.50.0 for Drift and the Flutter foundation. Compatibility for secure storage, Google sign-in, image picking and contacts remains open until those packages are introduced.
 - Google sign-in on a sideloaded APK (package name and signing fingerprint). Create the release keystore early and back it up.
 - Calendar of seasonal effects (which dates trigger snow, coins, blossom) and whether the server provides it.
 - Backup and restore plan for Neon.
@@ -165,3 +165,10 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 - Sync push request and result records are server-only. Each chunk takes a row lock on its request and saves its outcomes and progress with the domain writes. The records last for the account's lifetime, so a device can replay a batch after being offline. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/18/transaction-iso.html)
 - An initial transfer push accepts full tombstones for a removed side or fee. Each side and fee retains its link, and the server derives the stored rate from both submitted amounts. Each existing leg still resolves a version conflict independently. A newer wallet snapshot can edit a deleted wallet's fields while its deletion marker stays set.
 - Sync header errors use `invalid_app_version` or `invalid_idempotency_key`. A temporary pull conflict returns `sync_pull_busy` and retains the caller's cursor. A temporary push conflict returns `sync_push_conflict`, so the caller can reuse the key and change list. Clients use these codes and per-record rejection codes for localized messages.
+
+## M2 package 2.2 — Flutter foundation
+
+- Use standalone Material UI on Flutter 3.50.0. Flutter generates app strings from English and Vietnamese ARB files. The app supplies the standalone localization delegates to work around the generated delegates on this SDK version. [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui#apps-that-use-gen-l10n)
+- The Android shell starts on Transactions and opens Settings from Account. System appearance is the default, with Light and Dark overrides. English is the default language. The device saves these selections separately from the account preferences delivered by sync. The bottom bar includes the Budget and Add controls for use by their later packages.
+- Drift v1 uses one private SQLite file per account. Server timestamps keep UTC microseconds and are null until the server supplies them. Calendar dates use ISO date text and transfer rates use decimal text. Deferred foreign keys permit an atomic snapshot to contain linked rows in API order, including retained tombstones.
+- The Dart client is generated from the shared OpenAPI contract and takes a caller-configured Dio instance. Wire date and date-time values stay as strings to preserve date-only values, timestamp precision and offsets. Explicit nulls in update requests can clear fields without changing the meaning of an omitted field.

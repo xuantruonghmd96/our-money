@@ -1,12 +1,12 @@
 # Our Money
 
-Our Money pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create Regular and Credit wallets, record income and expenses, and review monthly totals by category. The Android project is still a scaffold.
+Our Money pairs an Angular web app with an ASP.NET Core API and PostgreSQL. Sign up, create Regular and Credit wallets, record income and expenses, and review monthly totals by category. The Android foundation includes navigation, appearance and language settings, a local ledger schema, and a typed API client.
 
 | Directory | Contents |
 | --- | --- |
 | [backend](backend/) | .NET solution, API controllers, EF Core model and tests |
 | [web](web/) | Angular app, generated API client, unit and browser tests |
-| [mobile](mobile/) | Flutter app, Android project and widget test |
+| [mobile](mobile/) | Flutter Android app, Drift schema, generated API client and tests |
 | [shared](shared/) | [OpenAPI contract](shared/openapi/our-money.yaml) and [report fixtures](shared/fixtures/reports/) |
 | [docs](docs/) | [Plan](docs/PLAN.md), [design guide](docs/DESIGN.md) and [decisions](docs/DECISIONS.md) |
 | [design](design/) | [Screen gallery](design/index.html) and [design tokens](design/tokens.css) |
@@ -274,13 +274,24 @@ The live suite needs the [local PostgreSQL and EF tools](#run-the-browser-tests)
 
 ```sh
 cd mobile
-dart format --output=none --set-exit-if-changed lib test
+flutter gen-l10n
+dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze --no-pub
 flutter test --no-pub
 flutter build apk --debug --no-pub
 ```
 
 The APK is written to `mobile/build/app/outputs/flutter-apk/app-debug.apk`. Flutter analysis and widget tests also work without the Android SDK.
+
+Regenerate the Android sources after changing the API contract, design tokens, or Drift schema.
+
+```sh
+cd mobile
+dart run tool/generate_api.dart
+dart run tool/generate_tokens.dart
+dart format lib/api/client.g.dart lib/app/design_tokens.g.dart
+dart run build_runner build
+```
 
 ## Pull request review
 
