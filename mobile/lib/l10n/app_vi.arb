@@ -1,0 +1,18 @@
+{
+  "@@locale": "vi",
+  "appTitle": "Our Money",
+  "transactions": "Giao dịch",
+  "budget": "Ngân sách",
+  "debt": "Công nợ",
+  "account": "Tài khoản",
+  "addTransaction": "Thêm giao dịch",
+  "settings": "Cài đặt",
+  "theme": "Giao diện",
+  "systemTheme": "Hệ thống",
+  "lightTheme": "Sáng",
+  "darkTheme": "Tối",
+  "language": "Ngôn ngữ",
+  "english": "English",
+  "vietnamese": "Tiếng Việt",
+  "settingsSaveFailed": "Không thể lưu cài đặt."
+}

@@ -1,0 +1,73 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'database.g.dart';
+
+/// SQLite stores exact UTC microseconds as integers. Drift's default integer
+/// DateTime mapping only stores seconds.
+class UtcMicroseconds extends TypeConverter<DateTime, int> {
+  const UtcMicroseconds();
+
+  @override
+  DateTime fromSql(int fromDb) =>
+      DateTime.fromMicrosecondsSinceEpoch(fromDb, isUtc: true);
+
+  @override
+  int toSql(DateTime value) => value.microsecondsSinceEpoch;
+}
+
+@DriftDatabase(include: {'schema.drift'})
+class MoneyDatabase extends _$MoneyDatabase {
+  /// The account ID identifies the private SQLite file for that account.
+  factory MoneyDatabase.forAccount(String accountId, {Directory? directory}) {
+    final id = accountId.toLowerCase();
+    if (!_accountIdPattern.hasMatch(id)) {
+      throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
+    }
+    return MoneyDatabase._(
+      driftDatabase(
+        name: 'our_money_$id',
+        native: directory == null
+            ? null
+            : DriftNativeOptions(
+                databaseDirectory: () async => directory,
+                tempDirectoryPath: () async => directory.path,
+              ),
+      ),
+      id,
+    );
+  }
+
+  MoneyDatabase._(super.executor, this._accountId);
+
+  final String _accountId;
+
+  static final _accountIdPattern = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+  );
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) => transaction(() async {
+      await migrator.createAll();
+      await into(localAccount).insert(
+        LocalAccountCompanion.insert(
+          slot: const Value(1),
+          accountId: _accountId,
+        ),
+      );
+    }),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      final account = await select(localAccount).getSingleOrNull();
+      if (account?.accountId != _accountId) {
+        throw StateError('The ledger file does not belong to this account.');
+      }
+    },
+  );
+}

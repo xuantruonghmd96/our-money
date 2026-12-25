@@ -1,0 +1,18 @@
+{
+  "@@locale": "en",
+  "appTitle": "Our Money",
+  "transactions": "Transactions",
+  "budget": "Budget",
+  "debt": "Debt",
+  "account": "Account",
+  "addTransaction": "Add transaction",
+  "settings": "Settings",
+  "theme": "Theme",
+  "systemTheme": "System",
+  "lightTheme": "Light",
+  "darkTheme": "Dark",
+  "language": "Language",
+  "english": "English",
+  "vietnamese": "Tiếng Việt",
+  "settingsSaveFailed": "Couldn't save settings."
+}
