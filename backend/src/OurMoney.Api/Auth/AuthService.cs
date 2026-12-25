@@ -128,7 +128,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
     public async Task RequestResetAsync(string address, CancellationToken ct)
     {
         var user = await users.FindByEmailAsync(address);
-        if (user is not { EmailConfirmed: true, PasswordHash: not null }) return;
+        if (user is not { EmailConfirmed: true }) return;
         var token = await users.GeneratePasswordResetTokenAsync(user);
         await email.SendAsync(user.Email!, "Reset your Our Money password",
             $"/reset-password#userId={user.Id}&token={Uri.EscapeDataString(token)}", ct);
@@ -137,7 +137,7 @@ public sealed class AuthService(UserManager<User> users, SignInManager<User> sig
     public async Task<bool> ResetAsync(ResetRequest request, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(request.UserId.ToString());
-        if (user is not { EmailConfirmed: true, PasswordHash: not null }) return false;
+        if (user is not { EmailConfirmed: true }) return false;
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (!(await users.ResetPasswordAsync(user, request.Token, request.Password)).Succeeded) return false;
