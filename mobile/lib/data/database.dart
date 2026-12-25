@@ -23,7 +23,7 @@ class MoneyDatabase extends _$MoneyDatabase {
   /// The account ID identifies the private SQLite file for that account.
   factory MoneyDatabase.forAccount(String accountId, {Directory? directory}) {
     final id = accountId.toLowerCase();
-    if (!_accountIdPattern.hasMatch(id)) {
+    if (!isUuidV7(id)) {
       throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
     }
     return MoneyDatabase._(
@@ -44,12 +44,16 @@ class MoneyDatabase extends _$MoneyDatabase {
 
   final String _accountId;
 
+  String get accountId => _accountId;
+
   static final _accountIdPattern = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
   );
 
+  static bool isUuidV7(String id) => _accountIdPattern.hasMatch(id);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +65,13 @@ class MoneyDatabase extends _$MoneyDatabase {
           accountId: _accountId,
         ),
       );
+    }),
+    onUpgrade: (migrator, from, _) => transaction(() async {
+      if (from == 1) {
+        await migrator.createTable(syncState);
+        await migrator.createTable(pendingEdits);
+        await migrator.createTable(syncRejections);
+      }
     }),
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');

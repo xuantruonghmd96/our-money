@@ -5417,6 +5417,1086 @@ class AccountPreferencesCompanion
   }
 }
 
+class SyncState extends Table with TableInfo<SyncState, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncState(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _slotMeta = const VerificationMeta('slot');
+  late final GeneratedColumn<int> slot = GeneratedColumn<int>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (slot = 1)',
+  );
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> cursor =
+      GeneratedColumn<int>(
+        'cursor',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      ).withConverter<DateTime?>(SyncState.$convertercursorn);
+  static const VerificationMeta _batchKeyMeta = const VerificationMeta(
+    'batchKey',
+  );
+  late final GeneratedColumn<String> batchKey = GeneratedColumn<String>(
+    'batch_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _batchBodyMeta = const VerificationMeta(
+    'batchBody',
+  );
+  late final GeneratedColumn<String> batchBody = GeneratedColumn<String>(
+    'batch_body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [slot, cursor, batchKey, batchBody];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('slot')) {
+      context.handle(
+        _slotMeta,
+        slot.isAcceptableOrUnknown(data['slot']!, _slotMeta),
+      );
+    }
+    if (data.containsKey('batch_key')) {
+      context.handle(
+        _batchKeyMeta,
+        batchKey.isAcceptableOrUnknown(data['batch_key']!, _batchKeyMeta),
+      );
+    }
+    if (data.containsKey('batch_body')) {
+      context.handle(
+        _batchBodyMeta,
+        batchBody.isAcceptableOrUnknown(data['batch_body']!, _batchBodyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {slot};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      slot: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}slot'],
+      )!,
+      cursor: SyncState.$convertercursorn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}cursor'],
+        ),
+      ),
+      batchKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_key'],
+      ),
+      batchBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_body'],
+      ),
+    );
+  }
+
+  @override
+  SyncState createAlias(String alias) {
+    return SyncState(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, int> $convertercursor =
+      const UtcMicroseconds();
+  static TypeConverter<DateTime?, int?> $convertercursorn =
+      NullAwareTypeConverter.wrap($convertercursor);
+  @override
+  List<String> get customConstraints => const [
+    'CHECK ((batch_key IS NULL) = (batch_body IS NULL))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final int slot;
+  final DateTime? cursor;
+  final String? batchKey;
+  final String? batchBody;
+  const SyncStateRow({
+    required this.slot,
+    this.cursor,
+    this.batchKey,
+    this.batchBody,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['slot'] = Variable<int>(slot);
+    if (!nullToAbsent || cursor != null) {
+      map['cursor'] = Variable<int>(SyncState.$convertercursorn.toSql(cursor));
+    }
+    if (!nullToAbsent || batchKey != null) {
+      map['batch_key'] = Variable<String>(batchKey);
+    }
+    if (!nullToAbsent || batchBody != null) {
+      map['batch_body'] = Variable<String>(batchBody);
+    }
+    return map;
+  }
+
+  SyncStateCompanion toCompanion(bool nullToAbsent) {
+    return SyncStateCompanion(
+      slot: Value(slot),
+      cursor: cursor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cursor),
+      batchKey: batchKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchKey),
+      batchBody: batchBody == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchBody),
+    );
+  }
+
+  factory SyncStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      slot: serializer.fromJson<int>(json['slot']),
+      cursor: serializer.fromJson<DateTime?>(json['cursor']),
+      batchKey: serializer.fromJson<String?>(json['batch_key']),
+      batchBody: serializer.fromJson<String?>(json['batch_body']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'slot': serializer.toJson<int>(slot),
+      'cursor': serializer.toJson<DateTime?>(cursor),
+      'batch_key': serializer.toJson<String?>(batchKey),
+      'batch_body': serializer.toJson<String?>(batchBody),
+    };
+  }
+
+  SyncStateRow copyWith({
+    int? slot,
+    Value<DateTime?> cursor = const Value.absent(),
+    Value<String?> batchKey = const Value.absent(),
+    Value<String?> batchBody = const Value.absent(),
+  }) => SyncStateRow(
+    slot: slot ?? this.slot,
+    cursor: cursor.present ? cursor.value : this.cursor,
+    batchKey: batchKey.present ? batchKey.value : this.batchKey,
+    batchBody: batchBody.present ? batchBody.value : this.batchBody,
+  );
+  SyncStateRow copyWithCompanion(SyncStateCompanion data) {
+    return SyncStateRow(
+      slot: data.slot.present ? data.slot.value : this.slot,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+      batchKey: data.batchKey.present ? data.batchKey.value : this.batchKey,
+      batchBody: data.batchBody.present ? data.batchBody.value : this.batchBody,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('slot: $slot, ')
+          ..write('cursor: $cursor, ')
+          ..write('batchKey: $batchKey, ')
+          ..write('batchBody: $batchBody')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(slot, cursor, batchKey, batchBody);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow &&
+          other.slot == this.slot &&
+          other.cursor == this.cursor &&
+          other.batchKey == this.batchKey &&
+          other.batchBody == this.batchBody);
+}
+
+class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<int> slot;
+  final Value<DateTime?> cursor;
+  final Value<String?> batchKey;
+  final Value<String?> batchBody;
+  const SyncStateCompanion({
+    this.slot = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.batchKey = const Value.absent(),
+    this.batchBody = const Value.absent(),
+  });
+  SyncStateCompanion.insert({
+    this.slot = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.batchKey = const Value.absent(),
+    this.batchBody = const Value.absent(),
+  });
+  static Insertable<SyncStateRow> custom({
+    Expression<int>? slot,
+    Expression<int>? cursor,
+    Expression<String>? batchKey,
+    Expression<String>? batchBody,
+  }) {
+    return RawValuesInsertable({
+      if (slot != null) 'slot': slot,
+      if (cursor != null) 'cursor': cursor,
+      if (batchKey != null) 'batch_key': batchKey,
+      if (batchBody != null) 'batch_body': batchBody,
+    });
+  }
+
+  SyncStateCompanion copyWith({
+    Value<int>? slot,
+    Value<DateTime?>? cursor,
+    Value<String?>? batchKey,
+    Value<String?>? batchBody,
+  }) {
+    return SyncStateCompanion(
+      slot: slot ?? this.slot,
+      cursor: cursor ?? this.cursor,
+      batchKey: batchKey ?? this.batchKey,
+      batchBody: batchBody ?? this.batchBody,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (slot.present) {
+      map['slot'] = Variable<int>(slot.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<int>(
+        SyncState.$convertercursorn.toSql(cursor.value),
+      );
+    }
+    if (batchKey.present) {
+      map['batch_key'] = Variable<String>(batchKey.value);
+    }
+    if (batchBody.present) {
+      map['batch_body'] = Variable<String>(batchBody.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateCompanion(')
+          ..write('slot: $slot, ')
+          ..write('cursor: $cursor, ')
+          ..write('batchKey: $batchKey, ')
+          ..write('batchBody: $batchBody')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class PendingEdits extends Table with TableInfo<PendingEdits, PendingEditRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PendingEdits(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  static const VerificationMeta _entityMeta = const VerificationMeta('entity');
+  late final GeneratedColumn<String> entity = GeneratedColumn<String>(
+    'entity',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _recordIdMeta = const VerificationMeta(
+    'recordId',
+  );
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+    'record_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _awaitingPullMeta = const VerificationMeta(
+    'awaitingPull',
+  );
+  late final GeneratedColumn<bool> awaitingPull = GeneratedColumn<bool>(
+    'awaiting_pull',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT FALSE',
+    defaultValue: const CustomExpression('FALSE'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    revision,
+    entity,
+    recordId,
+    payload,
+    awaitingPull,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_edits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingEditRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('entity')) {
+      context.handle(
+        _entityMeta,
+        entity.isAcceptableOrUnknown(data['entity']!, _entityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityMeta);
+    }
+    if (data.containsKey('record_id')) {
+      context.handle(
+        _recordIdMeta,
+        recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordIdMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    if (data.containsKey('awaiting_pull')) {
+      context.handle(
+        _awaitingPullMeta,
+        awaitingPull.isAcceptableOrUnknown(
+          data['awaiting_pull']!,
+          _awaitingPullMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {revision};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {entity, recordId},
+  ];
+  @override
+  PendingEditRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingEditRow(
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      entity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity'],
+      )!,
+      recordId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}record_id'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+      awaitingPull: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}awaiting_pull'],
+      )!,
+    );
+  }
+
+  @override
+  PendingEdits createAlias(String alias) {
+    return PendingEdits(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['UNIQUE (entity, record_id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PendingEditRow extends DataClass implements Insertable<PendingEditRow> {
+  final int revision;
+  final String entity;
+  final String recordId;
+  final String payload;
+  final bool awaitingPull;
+  const PendingEditRow({
+    required this.revision,
+    required this.entity,
+    required this.recordId,
+    required this.payload,
+    required this.awaitingPull,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['revision'] = Variable<int>(revision);
+    map['entity'] = Variable<String>(entity);
+    map['record_id'] = Variable<String>(recordId);
+    map['payload'] = Variable<String>(payload);
+    map['awaiting_pull'] = Variable<bool>(awaitingPull);
+    return map;
+  }
+
+  PendingEditsCompanion toCompanion(bool nullToAbsent) {
+    return PendingEditsCompanion(
+      revision: Value(revision),
+      entity: Value(entity),
+      recordId: Value(recordId),
+      payload: Value(payload),
+      awaitingPull: Value(awaitingPull),
+    );
+  }
+
+  factory PendingEditRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingEditRow(
+      revision: serializer.fromJson<int>(json['revision']),
+      entity: serializer.fromJson<String>(json['entity']),
+      recordId: serializer.fromJson<String>(json['record_id']),
+      payload: serializer.fromJson<String>(json['payload']),
+      awaitingPull: serializer.fromJson<bool>(json['awaiting_pull']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'revision': serializer.toJson<int>(revision),
+      'entity': serializer.toJson<String>(entity),
+      'record_id': serializer.toJson<String>(recordId),
+      'payload': serializer.toJson<String>(payload),
+      'awaiting_pull': serializer.toJson<bool>(awaitingPull),
+    };
+  }
+
+  PendingEditRow copyWith({
+    int? revision,
+    String? entity,
+    String? recordId,
+    String? payload,
+    bool? awaitingPull,
+  }) => PendingEditRow(
+    revision: revision ?? this.revision,
+    entity: entity ?? this.entity,
+    recordId: recordId ?? this.recordId,
+    payload: payload ?? this.payload,
+    awaitingPull: awaitingPull ?? this.awaitingPull,
+  );
+  PendingEditRow copyWithCompanion(PendingEditsCompanion data) {
+    return PendingEditRow(
+      revision: data.revision.present ? data.revision.value : this.revision,
+      entity: data.entity.present ? data.entity.value : this.entity,
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      payload: data.payload.present ? data.payload.value : this.payload,
+      awaitingPull: data.awaitingPull.present
+          ? data.awaitingPull.value
+          : this.awaitingPull,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingEditRow(')
+          ..write('revision: $revision, ')
+          ..write('entity: $entity, ')
+          ..write('recordId: $recordId, ')
+          ..write('payload: $payload, ')
+          ..write('awaitingPull: $awaitingPull')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(revision, entity, recordId, payload, awaitingPull);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingEditRow &&
+          other.revision == this.revision &&
+          other.entity == this.entity &&
+          other.recordId == this.recordId &&
+          other.payload == this.payload &&
+          other.awaitingPull == this.awaitingPull);
+}
+
+class PendingEditsCompanion extends UpdateCompanion<PendingEditRow> {
+  final Value<int> revision;
+  final Value<String> entity;
+  final Value<String> recordId;
+  final Value<String> payload;
+  final Value<bool> awaitingPull;
+  const PendingEditsCompanion({
+    this.revision = const Value.absent(),
+    this.entity = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.awaitingPull = const Value.absent(),
+  });
+  PendingEditsCompanion.insert({
+    this.revision = const Value.absent(),
+    required String entity,
+    required String recordId,
+    required String payload,
+    this.awaitingPull = const Value.absent(),
+  }) : entity = Value(entity),
+       recordId = Value(recordId),
+       payload = Value(payload);
+  static Insertable<PendingEditRow> custom({
+    Expression<int>? revision,
+    Expression<String>? entity,
+    Expression<String>? recordId,
+    Expression<String>? payload,
+    Expression<bool>? awaitingPull,
+  }) {
+    return RawValuesInsertable({
+      if (revision != null) 'revision': revision,
+      if (entity != null) 'entity': entity,
+      if (recordId != null) 'record_id': recordId,
+      if (payload != null) 'payload': payload,
+      if (awaitingPull != null) 'awaiting_pull': awaitingPull,
+    });
+  }
+
+  PendingEditsCompanion copyWith({
+    Value<int>? revision,
+    Value<String>? entity,
+    Value<String>? recordId,
+    Value<String>? payload,
+    Value<bool>? awaitingPull,
+  }) {
+    return PendingEditsCompanion(
+      revision: revision ?? this.revision,
+      entity: entity ?? this.entity,
+      recordId: recordId ?? this.recordId,
+      payload: payload ?? this.payload,
+      awaitingPull: awaitingPull ?? this.awaitingPull,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (entity.present) {
+      map['entity'] = Variable<String>(entity.value);
+    }
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (awaitingPull.present) {
+      map['awaiting_pull'] = Variable<bool>(awaitingPull.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingEditsCompanion(')
+          ..write('revision: $revision, ')
+          ..write('entity: $entity, ')
+          ..write('recordId: $recordId, ')
+          ..write('payload: $payload, ')
+          ..write('awaitingPull: $awaitingPull')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class SyncRejections extends Table
+    with TableInfo<SyncRejections, SyncRejection> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncRejections(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _localDateMeta = const VerificationMeta(
+    'localDate',
+  );
+  late final GeneratedColumn<String> localDate = GeneratedColumn<String>(
+    'local_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _walletMeta = const VerificationMeta('wallet');
+  late final GeneratedColumn<String> wallet = GeneratedColumn<String>(
+    'wallet',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    reason,
+    amountMinor,
+    localDate,
+    wallet,
+    currency,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_rejections';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncRejection> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('local_date')) {
+      context.handle(
+        _localDateMeta,
+        localDate.isAcceptableOrUnknown(data['local_date']!, _localDateMeta),
+      );
+    }
+    if (data.containsKey('wallet')) {
+      context.handle(
+        _walletMeta,
+        wallet.isAcceptableOrUnknown(data['wallet']!, _walletMeta),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncRejection map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncRejection(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      ),
+      localDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_date'],
+      ),
+      wallet: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wallet'],
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      ),
+    );
+  }
+
+  @override
+  SyncRejections createAlias(String alias) {
+    return SyncRejections(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncRejection extends DataClass implements Insertable<SyncRejection> {
+  final int id;
+  final String? reason;
+  final int? amountMinor;
+  final String? localDate;
+  final String? wallet;
+  final String? currency;
+  const SyncRejection({
+    required this.id,
+    this.reason,
+    this.amountMinor,
+    this.localDate,
+    this.wallet,
+    this.currency,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    if (!nullToAbsent || amountMinor != null) {
+      map['amount_minor'] = Variable<int>(amountMinor);
+    }
+    if (!nullToAbsent || localDate != null) {
+      map['local_date'] = Variable<String>(localDate);
+    }
+    if (!nullToAbsent || wallet != null) {
+      map['wallet'] = Variable<String>(wallet);
+    }
+    if (!nullToAbsent || currency != null) {
+      map['currency'] = Variable<String>(currency);
+    }
+    return map;
+  }
+
+  SyncRejectionsCompanion toCompanion(bool nullToAbsent) {
+    return SyncRejectionsCompanion(
+      id: Value(id),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      amountMinor: amountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amountMinor),
+      localDate: localDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localDate),
+      wallet: wallet == null && nullToAbsent
+          ? const Value.absent()
+          : Value(wallet),
+      currency: currency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currency),
+    );
+  }
+
+  factory SyncRejection.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncRejection(
+      id: serializer.fromJson<int>(json['id']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      amountMinor: serializer.fromJson<int?>(json['amount_minor']),
+      localDate: serializer.fromJson<String?>(json['local_date']),
+      wallet: serializer.fromJson<String?>(json['wallet']),
+      currency: serializer.fromJson<String?>(json['currency']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'reason': serializer.toJson<String?>(reason),
+      'amount_minor': serializer.toJson<int?>(amountMinor),
+      'local_date': serializer.toJson<String?>(localDate),
+      'wallet': serializer.toJson<String?>(wallet),
+      'currency': serializer.toJson<String?>(currency),
+    };
+  }
+
+  SyncRejection copyWith({
+    int? id,
+    Value<String?> reason = const Value.absent(),
+    Value<int?> amountMinor = const Value.absent(),
+    Value<String?> localDate = const Value.absent(),
+    Value<String?> wallet = const Value.absent(),
+    Value<String?> currency = const Value.absent(),
+  }) => SyncRejection(
+    id: id ?? this.id,
+    reason: reason.present ? reason.value : this.reason,
+    amountMinor: amountMinor.present ? amountMinor.value : this.amountMinor,
+    localDate: localDate.present ? localDate.value : this.localDate,
+    wallet: wallet.present ? wallet.value : this.wallet,
+    currency: currency.present ? currency.value : this.currency,
+  );
+  SyncRejection copyWithCompanion(SyncRejectionsCompanion data) {
+    return SyncRejection(
+      id: data.id.present ? data.id.value : this.id,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      localDate: data.localDate.present ? data.localDate.value : this.localDate,
+      wallet: data.wallet.present ? data.wallet.value : this.wallet,
+      currency: data.currency.present ? data.currency.value : this.currency,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncRejection(')
+          ..write('id: $id, ')
+          ..write('reason: $reason, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('localDate: $localDate, ')
+          ..write('wallet: $wallet, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, reason, amountMinor, localDate, wallet, currency);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncRejection &&
+          other.id == this.id &&
+          other.reason == this.reason &&
+          other.amountMinor == this.amountMinor &&
+          other.localDate == this.localDate &&
+          other.wallet == this.wallet &&
+          other.currency == this.currency);
+}
+
+class SyncRejectionsCompanion extends UpdateCompanion<SyncRejection> {
+  final Value<int> id;
+  final Value<String?> reason;
+  final Value<int?> amountMinor;
+  final Value<String?> localDate;
+  final Value<String?> wallet;
+  final Value<String?> currency;
+  const SyncRejectionsCompanion({
+    this.id = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.wallet = const Value.absent(),
+    this.currency = const Value.absent(),
+  });
+  SyncRejectionsCompanion.insert({
+    this.id = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.wallet = const Value.absent(),
+    this.currency = const Value.absent(),
+  });
+  static Insertable<SyncRejection> custom({
+    Expression<int>? id,
+    Expression<String>? reason,
+    Expression<int>? amountMinor,
+    Expression<String>? localDate,
+    Expression<String>? wallet,
+    Expression<String>? currency,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reason != null) 'reason': reason,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (localDate != null) 'local_date': localDate,
+      if (wallet != null) 'wallet': wallet,
+      if (currency != null) 'currency': currency,
+    });
+  }
+
+  SyncRejectionsCompanion copyWith({
+    Value<int>? id,
+    Value<String?>? reason,
+    Value<int?>? amountMinor,
+    Value<String?>? localDate,
+    Value<String?>? wallet,
+    Value<String?>? currency,
+  }) {
+    return SyncRejectionsCompanion(
+      id: id ?? this.id,
+      reason: reason ?? this.reason,
+      amountMinor: amountMinor ?? this.amountMinor,
+      localDate: localDate ?? this.localDate,
+      wallet: wallet ?? this.wallet,
+      currency: currency ?? this.currency,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (localDate.present) {
+      map['local_date'] = Variable<String>(localDate.value);
+    }
+    if (wallet.present) {
+      map['wallet'] = Variable<String>(wallet.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncRejectionsCompanion(')
+          ..write('id: $id, ')
+          ..write('reason: $reason, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('localDate: $localDate, ')
+          ..write('wallet: $wallet, ')
+          ..write('currency: $currency')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MoneyDatabase extends GeneratedDatabase {
   _$MoneyDatabase(QueryExecutor e) : super(e);
   late final LocalAccount localAccount = LocalAccount(this);
@@ -5450,6 +6530,9 @@ abstract class _$MoneyDatabase extends GeneratedDatabase {
     'transactions_local_date',
     'CREATE INDEX transactions_local_date ON transactions (local_date)',
   );
+  late final SyncState syncState = SyncState(this);
+  late final PendingEdits pendingEdits = PendingEdits(this);
+  late final SyncRejections syncRejections = SyncRejections(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5469,5 +6552,8 @@ abstract class _$MoneyDatabase extends GeneratedDatabase {
     transactionsCategoryLive,
     transactionsWalletDate,
     transactionsLocalDate,
+    syncState,
+    pendingEdits,
+    syncRejections,
   ];
 }

@@ -1,57 +1,94 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'design_tokens.g.dart';
 import 'settings_page.dart';
+import 'sync_controls.dart';
 
 enum _Tab { transactions, debt, account }
 
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> {
   _Tab _tab = _Tab.transactions;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _syncOnOpen);
+    ref.listenManual(syncEngineProvider, (_, engine) {
+      if (engine != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ref.read(syncEngineProvider) == engine) _syncOnOpen();
+        });
+      }
+    }, fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _syncOnOpen() {
+    if (ref.read(syncEngineProvider) case final engine?) {
+      unawaited(runSync(context, engine, automatic: true));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final copy = AppLocalizations.of(context)!;
+    final engine = ref.watch(syncEngineProvider);
     final title = switch (_tab) {
       _Tab.transactions => copy.transactions,
       _Tab.debt => copy.debt,
       _Tab.account => copy.account,
     };
+    final content = switch (_tab) {
+      _Tab.account => ListView(
+        children: [
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+              leading: const Icon(Icons.settings_outlined),
+              title: Text(copy.settings),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ),
+            ),
+          ),
+        ],
+      ),
+      _Tab.transactions when engine != null => RefreshIndicator(
+        semanticsLabel: copy.syncRefresh,
+        onRefresh: () => runSync(context, engine),
+        child: ListView(physics: const AlwaysScrollableScrollPhysics()),
+      ),
+      _ => const SizedBox.expand(),
+    };
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: Semantics(
-          header: true,
-          label: title,
-          child: _tab == _Tab.account
-              ? ListView(
-                  children: [
-                    Material(
-                      color: Theme.of(context).colorScheme.surface,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                        ),
-                        leading: const Icon(Icons.settings_outlined),
-                        title: Text(copy.settings),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => const SettingsPage(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : const SizedBox.expand(),
+        child: Column(
+          children: [
+            const SyncRejectionNotice(),
+            Expanded(
+              child: Semantics(header: true, label: title, child: content),
+            ),
+          ],
         ),
       ),
       bottomNavigationBar: _MainNavigation(

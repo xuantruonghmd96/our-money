@@ -1,0 +1,313 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../api/client.g.dart';
+import 'database.dart';
+import 'ledger_rows.dart';
+
+class SyncStore {
+  SyncStore(this._db);
+
+  final MoneyDatabase _db;
+
+  Future<void> saveEdits(List<SyncChange> changes) => _db.transaction(() async {
+    for (final change in changes) {
+      final (id, _, _) = change.identity;
+      _checkScope(
+        change,
+        change is SyncPreferencesChange ? null : _db.accountId,
+      );
+      // The revision of an in-flight edit must never identify a later edit.
+      await (_db.delete(_db.pendingEdits)..where(
+            (row) => row.entity.equals(change.entity) & row.recordId.equals(id),
+          ))
+          .go();
+      await _db
+          .into(_db.pendingEdits)
+          .insert(
+            PendingEditsCompanion.insert(
+              entity: change.entity,
+              recordId: id,
+              payload: jsonEncode(change.toJson()),
+            ),
+          );
+    }
+  });
+
+  /// Reads confirmed rows with their pending local versions, including tombstones.
+  /// This view is the read path for offline editors and transaction screens.
+  Stream<List<T>> watchRows<T extends DataClass>(
+    TableInfo<Table, T> table,
+    String Function(T) rowId,
+  ) {
+    final entity = switch (table.actualTableName) {
+      'wallets' => 'wallet',
+      'categories' => 'category',
+      'user_category_settings' => 'categorySetting',
+      'category_wallets' => 'categoryWallet',
+      'events' => 'event',
+      'participants' => 'participant',
+      'transactions' => 'transaction',
+      'account_preferences' => 'preferences',
+      _ => throw ArgumentError('Expected a synced table'),
+    };
+    return _db
+        .customSelect(
+          'SELECT ?',
+          variables: [Variable.withString(entity)],
+          readsFrom: {table, _db.pendingEdits},
+        )
+        .watch()
+        .asyncMap(
+          (_) => _db.transaction(() async {
+            final confirmed = await _db.select(table).get();
+            final rows = {for (final row in confirmed) rowId(row): row};
+            final pending = await (_db.select(
+              _db.pendingEdits,
+            )..where((row) => row.entity.equals(entity))).get();
+            for (final edit in pending) {
+              final change = SyncChange.fromJson(
+                jsonDecode(edit.payload) as ApiJson,
+              );
+              rows[edit.recordId] =
+                  change.toLedgerRow(_db.accountId, null) as T;
+            }
+            return rows.values.toList();
+          }),
+        );
+  }
+
+  Stream<SyncRejection?> watchRejection() =>
+      (_db.select(_db.syncRejections)
+            ..orderBy([(row) => OrderingTerm.asc(row.id)])
+            ..limit(1))
+          .watchSingleOrNull();
+
+  Future<void> dismissRejection(int id) =>
+      (_db.delete(_db.syncRejections)..where((row) => row.id.equals(id))).go();
+
+  Future<DateTime?> readCursor() async =>
+      (await _db.select(_db.syncState).getSingleOrNull())?.cursor;
+
+  Future<StoredPush?> nextPush() => _db.transaction(() async {
+    final state = await _db.select(_db.syncState).getSingleOrNull();
+    if (state?.batchKey case final key?) {
+      return StoredPush._decode(key, state!.batchBody!);
+    }
+
+    final edits =
+        await (_db.select(_db.pendingEdits)
+              ..where((row) => row.awaitingPull.equals(false))
+              ..orderBy([(row) => OrderingTerm.asc(row.revision)]))
+            .get();
+    if (edits.isEmpty) return null;
+
+    final push = StoredPush._(const Uuid().v7(), [
+      for (final edit in edits)
+        (
+          revision: edit.revision,
+          change: SyncChange.fromJson(jsonDecode(edit.payload) as ApiJson),
+        ),
+    ]);
+    await _db
+        .into(_db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion(
+            slot: const Value(1),
+            batchKey: Value(push.key),
+            batchBody: Value(push.encode()),
+          ),
+        );
+    return push;
+  });
+
+  Future<void> completePush(StoredPush push, SyncPushResult response) async {
+    if (response.results.length != push._edits.length) {
+      throw const FormatException('Incomplete sync push response');
+    }
+    for (final (index, result) in response.results.indexed) {
+      final (id, _, _) = push._edits[index].change.identity;
+      if (result.index != index || result.id != id) {
+        throw const FormatException('Mismatched sync push response');
+      }
+    }
+
+    await _db.transaction(() async {
+      final state = await _db.select(_db.syncState).getSingleOrNull();
+      if (state?.batchKey != push.key) return;
+
+      for (final (index, result) in response.results.indexed) {
+        final edit = push._edits[index];
+        if (result.status == SyncResultStatus.rejected) {
+          await _recordRejection(push, edit.change, result);
+          await (_db.delete(
+            _db.pendingEdits,
+          )..where((row) => row.revision.equals(edit.revision))).go();
+        } else {
+          await (_db.update(_db.pendingEdits)
+                ..where((row) => row.revision.equals(edit.revision)))
+              .write(const PendingEditsCompanion(awaitingPull: Value(true)));
+        }
+      }
+      await _db
+          .update(_db.syncState)
+          .write(
+            const SyncStateCompanion(
+              batchKey: Value(null),
+              batchBody: Value(null),
+            ),
+          );
+    });
+  }
+
+  Future<void> applySnapshot(SyncSnapshot snapshot, {required bool full}) =>
+      _db.transaction(() async {
+        DateTime? latest;
+        final live = <DataClass>[];
+        final deleted = <DataClass>[];
+
+        for (final row in snapshot.rows) {
+          _checkScope(row.change, row.ownerId);
+          final stamp = DateTime.parse(row.updatedAt).toUtc();
+          if (latest == null || stamp.isAfter(latest)) latest = stamp;
+
+          final localRow = row.change.toLedgerRow(row.ownerId, stamp);
+          final (_, _, isDeleted) = row.change.identity;
+          (isDeleted ? deleted : live).add(localRow);
+        }
+
+        if (full) {
+          await _db.batch((batch) {
+            batch.deleteAll(_db.transactions);
+            batch.deleteAll(_db.categoryWallets);
+            batch.deleteAll(_db.userCategorySettings);
+            batch.deleteAll(_db.categories);
+            batch.deleteAll(_db.wallets);
+            batch.deleteAll(_db.events);
+            batch.deleteAll(_db.participants);
+            batch.deleteAll(_db.accountPreferences);
+          });
+        }
+
+        await _db.batch((batch) {
+          // A snapshot can move a unique transfer reference between rows.
+          if (!full) {
+            for (final row in snapshot.rows) {
+              if (row.change case SyncTransactionChange(:final id)) {
+                batch.update(
+                  _db.transactions,
+                  const TransactionsCompanion(
+                    transferDestinationId: Value(null),
+                    transferFeeId: Value(null),
+                  ),
+                  where: (table) => table.id.equals(id),
+                );
+              }
+            }
+          }
+          // Release the partial unique indexes before inserting replacement settings
+          // and wallet assignments. Foreign keys are checked at commit.
+          for (final row in deleted) {
+            batch.upsertLedgerRow(_db, row);
+          }
+          for (final row in live) {
+            batch.upsertLedgerRow(_db, row);
+          }
+        });
+
+        await (_db.delete(
+          _db.pendingEdits,
+        )..where((row) => row.awaitingPull.equals(true))).go();
+        if (latest != null || full) {
+          await _db
+              .into(_db.syncState)
+              .insertOnConflictUpdate(
+                SyncStateCompanion(slot: const Value(1), cursor: Value(latest)),
+              );
+        }
+      });
+
+  void _checkScope(SyncChange change, String? owner) {
+    final (id, timestamp, _) = change.identity;
+    final validOwner = switch (change) {
+      SyncPreferencesChange() => owner == null && id == _db.accountId,
+      SyncCategoryChange(:final data) when data.systemKey != null =>
+        owner == null,
+      _ => owner == _db.accountId,
+    };
+    if (!MoneyDatabase.isUuidV7(id) ||
+        !validOwner ||
+        !DateTime.parse(timestamp).isUtc) {
+      throw const FormatException('Invalid sync row identity');
+    }
+  }
+
+  Future<void> _recordRejection(
+    StoredPush push,
+    SyncChange change,
+    SyncResult result,
+  ) async {
+    final transaction = change is SyncTransactionChange ? change.data : null;
+    final walletId = result.walletId ?? transaction?.walletId;
+    final wallet = walletId == null
+        ? null
+        : await _findSubmittedWallet(push, walletId);
+    await _db
+        .into(_db.syncRejections)
+        .insert(
+          SyncRejectionsCompanion(
+            reason: Value(result.reason?.wireValue),
+            amountMinor: Value(result.amountMinor ?? transaction?.amountMinor),
+            localDate: Value(result.localDate ?? transaction?.localDate),
+            wallet: Value(wallet?.$1 ?? walletId),
+            currency: Value(wallet?.$2),
+          ),
+        );
+  }
+
+  Future<(String, String)?> _findSubmittedWallet(
+    StoredPush push,
+    String walletId,
+  ) async {
+    for (final edit in push._edits) {
+      if (edit.change case SyncWalletChange(:final id, :final data)
+          when id == walletId) {
+        return (data.name, data.currency);
+      }
+    }
+    final wallet = await (_db.select(
+      _db.wallets,
+    )..where((row) => row.id.equals(walletId))).getSingleOrNull();
+    return wallet == null ? null : (wallet.name, wallet.currency);
+  }
+}
+
+typedef _SubmittedEdit = ({int revision, SyncChange change});
+
+class StoredPush {
+  const StoredPush._(this.key, this._edits);
+
+  final String key;
+  final List<_SubmittedEdit> _edits;
+
+  SyncPush get body =>
+      SyncPush(changes: [for (final edit in _edits) edit.change]);
+
+  String encode() => jsonEncode([
+    for (final edit in _edits)
+      {
+        'revision': edit.revision,
+        'change': edit.change.toJson(forRequest: true),
+      },
+  ]);
+
+  factory StoredPush._decode(String key, String value) => StoredPush._(key, [
+    for (final edit in jsonDecode(value) as List<dynamic>)
+      (
+        revision: edit['revision'] as int,
+        change: SyncChange.fromJson(edit['change'] as ApiJson),
+      ),
+  ]);
+}
