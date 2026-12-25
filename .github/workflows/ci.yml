@@ -105,6 +105,10 @@ jobs:
         with:
           channel: stable
           flutter-version: ${{ steps.flutter.outputs.version }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: false
       - run: flutter pub get --enforce-lockfile
       - run: flutter gen-l10n
       - name: Verify generated Android sources
@@ -118,4 +122,21 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
-      - run: flutter build apk --debug --no-pub
+      - name: Build debug APK
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/our-money-gradle-build.log"
+          for delay in 30 60; do
+            if flutter build apk --debug --no-pub 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+
+            if ! grep -Fq 'Received status code 429' "$log"; then
+              exit "$status"
+            fi
+            echo "::warning::Gradle dependency download was rate limited. Retrying in ${delay}s."
+            sleep "$delay"
+          done
+          flutter build apk --debug --no-pub

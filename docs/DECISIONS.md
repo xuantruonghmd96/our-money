@@ -174,6 +174,7 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 - The SQLite file stores its account UUIDv7 and verifies it on open. Owned rows reference that account. Shared categories retain a null owner, and a private category can have a private or shared parent of an allowed type. A deferred reference requires a live category for every live transaction, including transactions in deleted wallets. Deleting both rows in one transaction preserves their original link.
 - The Dart client is generated from the shared OpenAPI contract and takes a caller-configured Dio instance. Wire date and date-time values stay as strings to preserve date-only values, timestamp precision and offsets. Explicit nulls in update requests can clear fields without changing the meaning of an omitted field.
 - Android CI downloads the pinned Linux x64 Temurin 17.0.21.1+2 archive from GitHub Releases and verifies its pre-incident SHA-256 before extraction. This keeps Gradle on the same JDK when the Adoptium version API is unavailable. [Published archive checksum](https://hub.docker.com/layers/library/eclipse-temurin/17.0.21.1_2-jdk-ubi9-minimal/images/sha256-e2f93949fea8bd68a7b4252fb5929abdc4036a254c33ad2abe961d859af131bb)
+- Android CI caches Gradle dependencies for runs of the same pull request. The APK build backs off and retries when Gradle reports HTTP 429 from a dependency repository. [Maven Central rate limits](https://central.sonatype.org/faq/429-error/)
 
 ## M2 package 2.3 — Flutter sync engine
 
