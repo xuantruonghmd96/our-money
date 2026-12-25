@@ -20,6 +20,7 @@ const lunch = '00000000-0000-7000-8000-000000000005';
 const snacks = '00000000-0000-7000-8000-000000000006';
 const parking = '00000000-0000-7000-8000-000000000007';
 const wallet = '00000000-0000-7000-8000-000000000008';
+const takeout = '00000000-0000-7000-8000-000000000009';
 
 final timestamp = DateTime.utc(2026, 12, 24);
 
@@ -48,6 +49,7 @@ final foods = [
   category(lunch, 'Lunch', parent: food),
   category(snacks, 'Snacks', parent: food),
   category(parking, 'Parking', parent: food),
+  category(takeout, 'Takeout', parent: food),
 ];
 
 void main() {
@@ -169,6 +171,10 @@ void main() {
   testWidgets(
     'Android management and the wallet-filtered picker use expandable branches',
     (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final catalog = CategoryCatalog((
         categories: foods,
         settings: [
@@ -202,7 +208,8 @@ void main() {
       await tester.tap(find.text('Categories'));
       await tester.pumpAndSettle();
       expect(find.text('Show more...'), findsOneWidget);
-      expect(find.text('Parking'), findsNothing);
+      expect(find.text('Parking'), findsOneWidget);
+      expect(find.text('Snacks'), findsNothing);
 
       await tester.tap(find.text('Reorder categories'));
       await tester.pumpAndSettle();
@@ -234,12 +241,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Food'), findsOneWidget);
       expect(find.text('Parking'), findsNothing);
-      expect(find.text('Snacks'), findsNothing);
+      expect(find.text('Snacks'), findsOneWidget);
+      expect(find.text('Takeout'), findsNothing);
       await tester.tap(find.text('Show more...'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Snacks'));
+      await tester.tap(find.text('Takeout'));
       await tester.pumpAndSettle();
-      expect((await selection)?.id, snacks);
+      expect((await selection)?.id, takeout);
     },
   );
 }

@@ -7,13 +7,13 @@
       <ng-container [ngTemplateOutlet]="row"
         [ngTemplateOutletContext]="{category: parent, selectable: branch.selectable}" />
       @if (branch.children.length) {
-        @let hasMore = branch.children.length > 2 && !reordering();
+        @let hasMore = branch.children.length > previewLimit && !reordering();
         @let expanded = open().has(parent.id);
         <ul class="children" role="list" [id]="'branch-' + parent.id">
           @for (child of branch.children; track child.id; let i = $index, last = $last) {
             <li [attr.data-category]="child.id" [attr.data-drop]="dropPosition(child.id)"
                 [class.moving]="moving(child.id)" [class.last]="last && !hasMore"
-                [hidden]="hasMore && !expanded && i >= 2">
+                [hidden]="hasMore && !expanded && i >= previewLimit">
               <ng-container [ngTemplateOutlet]="row"
                 [ngTemplateOutletContext]="{category: child, selectable: true}" />
             </li>

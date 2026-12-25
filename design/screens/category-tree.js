@@ -23,6 +23,7 @@ const labels = {
 };
 const strings = (pair) => pair[vietnamese ? 1 : 0];
 const t = (key) => strings(labels[key]);
+const previewLimit = 3;
 const category = (id, en, vi, icon, options = {}) => ({ id, name: strings([en, vi]), icon, ...options });
 const samples = {
   expense: [
@@ -30,6 +31,7 @@ const samples = {
       category('meals', 'Meals', 'Bữa ăn', 'soup', { system: true }),
       category('snacks', 'Snacks', 'Đồ ăn vặt', 'utensils', { system: true }),
       category('groceries', 'Groceries', 'Thực phẩm và hàng tạp hóa', 'shopping-bag'),
+      category('takeout', 'Takeout', 'Đồ ăn mang đi', 'soup'),
     ] }),
     category('transport', 'Transport', 'Đi lại', 'car', { system: true, children: [
       category('taxi', 'Taxi', 'Taxi', 'car-taxi-front', { system: true }),
@@ -134,7 +136,7 @@ function row(item) {
 function branch(parent) {
   const children = groupItems(parent.id);
   if (!children.length) return '';
-  const hasMore = children.length > 2;
+  const hasMore = children.length > previewLimit;
   const open = reordering || expanded.has(parent.id);
   const disclosure = hasMore && !reordering ? `<li data-last-visible>
     <button class="category-action category-disclosure" type="button" data-disclose="${parent.id}"
@@ -142,8 +144,8 @@ function branch(parent) {
       ${t(open ? 'less' : 'more')}${symbol('down', 16)}
     </button></li>` : '';
   const rows = children.map((item, index) => `<li data-item="${item.id}"
-    ${index >= 2 && disclosure ? 'data-extra' : ''}
-    ${index >= 2 && !open ? 'hidden' : ''}
+    ${index >= previewLimit && disclosure ? 'data-extra' : ''}
+    ${index >= previewLimit && !open ? 'hidden' : ''}
     ${!disclosure && index === children.length - 1 ? 'data-last-visible' : ''}>${row(item)}</li>`);
   return `<ul class="category-children" id="branch-${parent.id}" role="list" data-group="${parent.id}">${rows.join('')}${disclosure}</ul>`;
 }

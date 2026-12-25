@@ -34,6 +34,7 @@ class CategoryTree extends StatefulWidget {
 }
 
 class _CategoryTreeState extends State<CategoryTree> {
+  static const _previewLimit = 3;
   final _open = <String>{};
   final _scroll = ScrollController();
   final _listKey = GlobalKey();
@@ -98,10 +99,10 @@ class _CategoryTreeState extends State<CategoryTree> {
     bool reordering,
     MoneyTokens colors,
   ) {
-    final hasMore = !reordering && branch.children.length > 2;
+    final hasMore = !reordering && branch.children.length > _previewLimit;
     final expanded = _open.contains(branch.parent.id);
     final visible = hasMore && !expanded
-        ? branch.children.take(2).toList()
+        ? branch.children.take(_previewLimit).toList()
         : branch.children;
     return [
       for (final (index, child) in visible.indexed)

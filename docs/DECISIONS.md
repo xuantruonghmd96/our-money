@@ -187,7 +187,7 @@ The [approved Transactions and Report design](REPORTS-SUMMARY-PLAN.md) records t
 
 ## Category tree and personal order
 
-- Category management and the transaction picker use a connector line and show the first two children in each branch. “Show more...” reveals the rest of that branch. The picker applies its existing wallet and visibility rules before counting the children.
+- Category management and the transaction picker use a connector line and show up to three children in each branch. “Show more...” reveals the rest of that branch. The picker applies its existing wallet and visibility rules before counting the children.
 - “Reorder categories” reveals every child and adds drag handles. Drop between rows to reorder. Moving a parent carries its branch. To change the parent of a custom category without children, drop it onto a root of the same type. Dropping it on an insertion line between roots moves it to the top level. System categories can be reordered within their existing group. Keyboard users can move a focused handle with the up and down arrows. Done saves both changes, and Cancel discards them.
 - PostgreSQL stores the account’s ranked category IDs on its preferences row. The clients apply the ranks within each sibling group and keep the existing order for unranked categories. The versioned category endpoint saves rank and custom parent changes in one transaction. Android queues the same operation in the existing preferences sync record. Ordinary preferences edits retain the category order.
 - Android adds Categories under Account and keeps the wallet-filtered transaction picker ready for the later Android transaction editor. The picker reads the same local categories and pending order as management.

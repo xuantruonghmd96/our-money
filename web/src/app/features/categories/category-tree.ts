@@ -22,6 +22,7 @@ export class CategoryTree {
   readonly move = output<CategoryDrop>();
   readonly t = en;
   readonly name = categoryName;
+  readonly previewLimit = 3;
   readonly open = signal(new Set<string>());
   readonly picked = signal<string | null>(null);
   private readonly hovered = signal<CategoryDrop | null>(null);
@@ -44,7 +45,8 @@ export class CategoryTree {
     this.open.set(open);
     if (expanded) {
       const list = (event.currentTarget as HTMLElement).closest('.children');
-      afterNextRender(() => list?.querySelector<HTMLButtonElement>('li:nth-child(3) button')?.focus(), { injector: this.injector });
+      afterNextRender(() => list?.querySelector<HTMLButtonElement>(`li:nth-child(${this.previewLimit + 1}) button`)?.focus(),
+        { injector: this.injector });
     }
   }
 
