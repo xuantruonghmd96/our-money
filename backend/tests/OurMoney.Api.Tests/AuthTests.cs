@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OurMoney.Api.Auth;
+using OurMoney.Api.Core;
+using OurMoney.Api.Data;
 using Xunit;
 
 namespace OurMoney.Api.Tests;
@@ -170,6 +172,32 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task RecoverySendsNoEmailForUnknownUnconfirmedOrDeletedAccounts()
+    {
+        using var client = api.Factory.CreateClient(Options);
+        using var scope = api.Factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var unknown = Credentials().Email;
+        var unconfirmed = new User { Email = Credentials().Email };
+        var deleted = new User { Email = Credentials().Email, EmailConfirmed = true };
+        foreach (var user in new[] { unconfirmed, deleted })
+        {
+            user.UserName = user.Email;
+            user.ClientUpdatedAt = DateTime.UtcNow;
+            Assert.True((await users.CreateAsync(user, "a test password")).Succeeded);
+        }
+
+        deleted.IsDeleted = true;
+        Assert.True((await users.UpdateAsync(deleted)).Succeeded);
+
+        foreach (var address in new[] { unknown, unconfirmed.Email!, deleted.Email! })
+        {
+            await Post(client, "forgot-password", new { email = address });
+            Assert.False(api.Mail.HasMailFor(address));
+        }
+    }
+
+    [Fact]
     public async Task DeletedAccountCannotRefresh()
     {
         using var client = api.Factory.CreateClient(Options);
@@ -315,6 +343,42 @@ public class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Post(client, "google", new { idToken = Guid.NewGuid().ToString() }, HttpStatusCode.OK);
         await Post(client, "verify-email", new { token, account.Password }, HttpStatusCode.BadRequest);
         await Post(client, "login", account, HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task RecoverySetsTheFirstPasswordForAnExistingGoogleAccount()
+    {
+        var account = Credentials();
+        await using var host = GoogleHost(account.Email);
+        using var client = host.CreateClient(Options);
+        var google = new { idToken = Guid.NewGuid().ToString() };
+        var signUp = await Post(client, "google", google, HttpStatusCode.OK);
+        var original = (await signUp.Content.ReadFromJsonAsync<SessionResponse>())!;
+        const string wallets = "/api/v1/wallets";
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", original.AccessToken);
+        var wallet = Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(wallets))!);
+        client.DefaultRequestHeaders.Authorization = null;
+        await Post(client, "login", account, HttpStatusCode.Unauthorized);
+
+        await Post(client, "forgot-password", new { account.Email });
+        Assert.True(api.Mail.HasMailFor(account.Email), "Password recovery should send a link to the Google account's email.");
+        Assert.StartsWith("/reset-password#", api.Mail.PathFor(account.Email));
+        var link = api.Mail.Link(account.Email);
+        Assert.Equal(original.UserId, link.UserId);
+        var reset = new { link.UserId, link.Token, account.Password };
+        await Post(client, "reset-password", reset);
+        await Post(client, "reset-password", reset, HttpStatusCode.BadRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await WithCookie(client, Cookie(signUp))).StatusCode);
+
+        var passwordSignIn = await Post(client, "login", account, HttpStatusCode.OK);
+        var googleSignIn = await Post(client, "google", google, HttpStatusCode.OK);
+        foreach (var response in new[] { passwordSignIn, googleSignIn })
+        {
+            var session = (await response.Content.ReadFromJsonAsync<SessionResponse>())!;
+            Assert.Equal(original.UserId, session.UserId);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            Assert.Equal(wallet, Assert.Single((await client.GetFromJsonAsync<WalletResponse[]>(wallets))!));
+        }
     }
 
     [Fact]

@@ -140,6 +140,8 @@ public sealed class TestMailbox : IAuthEmail
         return Task.CompletedTask;
     }
 
+    public bool HasMailFor(string address) => links.ContainsKey(address);
+
     public string PathFor(string address) => links[address];
 
     public string SignupToken(string address) => QueryHelpers.ParseQuery(PathFor(address).Split('#')[1])["token"].ToString();
