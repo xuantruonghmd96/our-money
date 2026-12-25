@@ -84,10 +84,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '17.0.21+100000002'
+      - name: Install pinned Temurin JDK
+        shell: bash
+        run: |
+          archive="$RUNNER_TEMP/our-money-temurin-17.tar.gz"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --output "$archive" \
+            'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz'
+          printf '%s  %s\n' '0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4' "$archive" | sha256sum -c -
+
+          jdk_dir="$(mktemp -d "$RUNNER_TEMP/our-money-jdk.XXXXXX")"
+          tar -xzf "$archive" --strip-components=1 -C "$jdk_dir"
+          "$jdk_dir/bin/java" -version
+          printf 'JAVA_HOME=%s\n' "$jdk_dir" >> "$GITHUB_ENV"
+          printf '%s\n' "$jdk_dir/bin" >> "$GITHUB_PATH"
       - name: Read pinned Flutter SDK
         id: flutter
         run: echo "version=$(cat ../.flutter-version)" >> "$GITHUB_OUTPUT"
