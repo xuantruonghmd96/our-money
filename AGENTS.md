@@ -56,7 +56,10 @@ Read this file first. Then read docs/PLAN.md (implementation plan), docs/DESIGN.
 
 ## Quality bar
 - Backend: unit tests for rules and integration tests on real PostgreSQL (Testcontainers). Shared report fixtures in /shared run against server, mobile and web. Sync tests simulate offline, conflicts, tombstones, clock skew and interrupted pushes. Every bug in balances, sync or permissions gets a regression test first.
-- Run build, tests and lint before you finish a task. Keep changes small.
+- Before finishing a task, run lint, build, and tests for Backend, Web, and Android using the commands below, even when the change touches only one project. Fix failures caused by the change and rerun the affected checks. If a check is blocked, report the exact check and blocker in the final handoff.
+- Use the pinned SDKs and Playwright's bundled Chromium for the completion run. Run both web E2E suites. Use real PostgreSQL with a disposable database for backend integration and live browser tests, and build the Android debug APK.
+- Report local results and GitHub Actions results separately. Verify a hosted run for the same revision before reporting that CI passed. If CI fails after local checks pass, inspect the failing job and reproduce its environment where practical.
+- Keep changes small.
 - Only the user may stage or commit changes on any branch. Never run `git add`, `git commit`, or equivalent operations. Leave the staging area untouched.
 - Never commit secrets (Neon connection strings, keys). Use environment variables and a git-ignored .env; Google client IDs are not secrets.
 - Do not guess open items: see docs/DECISIONS.md and ask.
@@ -67,7 +70,7 @@ Run each row from the named directory. See [README.md](README.md) for SDK pins a
 | Directory | Install | Run | Lint | Build | Test |
 | --- | --- | --- | --- | --- | --- |
 | `backend/` | `dotnet restore --locked-mode` | `dotnet run --project src/OurMoney.Api -- --urls http://localhost:5080` | `dotnet format --verify-no-changes --no-restore` | `dotnet build -c Release --no-restore` | `dotnet test -c Release --no-build` |
-| `web/` | `npm ci` | `npm start` | `npm run lint` | `npm run build` | `npm test` |
-| `mobile/` | `flutter pub get --enforce-lockfile` | `flutter run` | `dart format --output=none --set-exit-if-changed lib test` and `flutter analyze` | `flutter build apk --debug` | `flutter test` |
+| `web/` | `npm ci` | `npm start` | `npm run lint` | `npm run build` | `npm test`, `npm run test:e2e`, and `npm run test:e2e:live` |
+| `mobile/` | `flutter pub get --enforce-lockfile` | `flutter run` | `dart format --output=none --set-exit-if-changed lib test tool` and `flutter analyze --no-pub` | `flutter build apk --debug --no-pub` | `flutter test --no-pub` |
 
-Build the backend before using `--no-build`. Add the migration command when the first database migration exists.
+Build the backend before using `--no-build`. See [Run the browser tests](README.md#run-the-browser-tests) for Chromium, PostgreSQL, and EF tool setup.
