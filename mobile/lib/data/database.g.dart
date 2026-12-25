@@ -3,6 +3,209 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class LocalAccount extends Table
+    with TableInfo<LocalAccount, LocalLedgerAccount> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  LocalAccount(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _slotMeta = const VerificationMeta('slot');
+  late final GeneratedColumn<int> slot = GeneratedColumn<int>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (slot = 1)',
+  );
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL UNIQUE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [slot, accountId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_account';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalLedgerAccount> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('slot')) {
+      context.handle(
+        _slotMeta,
+        slot.isAcceptableOrUnknown(data['slot']!, _slotMeta),
+      );
+    }
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {slot};
+  @override
+  LocalLedgerAccount map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalLedgerAccount(
+      slot: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}slot'],
+      )!,
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+    );
+  }
+
+  @override
+  LocalAccount createAlias(String alias) {
+    return LocalAccount(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class LocalLedgerAccount extends DataClass
+    implements Insertable<LocalLedgerAccount> {
+  final int slot;
+  final String accountId;
+  const LocalLedgerAccount({required this.slot, required this.accountId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['slot'] = Variable<int>(slot);
+    map['account_id'] = Variable<String>(accountId);
+    return map;
+  }
+
+  LocalAccountCompanion toCompanion(bool nullToAbsent) {
+    return LocalAccountCompanion(
+      slot: Value(slot),
+      accountId: Value(accountId),
+    );
+  }
+
+  factory LocalLedgerAccount.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalLedgerAccount(
+      slot: serializer.fromJson<int>(json['slot']),
+      accountId: serializer.fromJson<String>(json['account_id']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'slot': serializer.toJson<int>(slot),
+      'account_id': serializer.toJson<String>(accountId),
+    };
+  }
+
+  LocalLedgerAccount copyWith({int? slot, String? accountId}) =>
+      LocalLedgerAccount(
+        slot: slot ?? this.slot,
+        accountId: accountId ?? this.accountId,
+      );
+  LocalLedgerAccount copyWithCompanion(LocalAccountCompanion data) {
+    return LocalLedgerAccount(
+      slot: data.slot.present ? data.slot.value : this.slot,
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalLedgerAccount(')
+          ..write('slot: $slot, ')
+          ..write('accountId: $accountId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(slot, accountId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalLedgerAccount &&
+          other.slot == this.slot &&
+          other.accountId == this.accountId);
+}
+
+class LocalAccountCompanion extends UpdateCompanion<LocalLedgerAccount> {
+  final Value<int> slot;
+  final Value<String> accountId;
+  const LocalAccountCompanion({
+    this.slot = const Value.absent(),
+    this.accountId = const Value.absent(),
+  });
+  LocalAccountCompanion.insert({
+    this.slot = const Value.absent(),
+    required String accountId,
+  }) : accountId = Value(accountId);
+  static Insertable<LocalLedgerAccount> custom({
+    Expression<int>? slot,
+    Expression<String>? accountId,
+  }) {
+    return RawValuesInsertable({
+      if (slot != null) 'slot': slot,
+      if (accountId != null) 'account_id': accountId,
+    });
+  }
+
+  LocalAccountCompanion copyWith({Value<int>? slot, Value<String>? accountId}) {
+    return LocalAccountCompanion(
+      slot: slot ?? this.slot,
+      accountId: accountId ?? this.accountId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (slot.present) {
+      map['slot'] = Variable<int>(slot.value);
+    }
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalAccountCompanion(')
+          ..write('slot: $slot, ')
+          ..write('accountId: $accountId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Wallets extends Table with TableInfo<Wallets, WalletRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -15,7 +218,7 @@ class Wallets extends Table with TableInfo<Wallets, WalletRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -26,7 +229,7 @@ class Wallets extends Table with TableInfo<Wallets, WalletRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -732,7 +935,7 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -743,7 +946,7 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    $customConstraints: '',
+    $customConstraints: 'REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -847,6 +1050,21 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
     requiredDuringInsert: false,
     $customConstraints: 'CHECK (debt_direction IN (\'inflow\', \'outflow\'))',
   );
+  static const VerificationMeta _sharedScopeMeta = const VerificationMeta(
+    'sharedScope',
+  );
+  late final GeneratedColumn<bool> sharedScope = GeneratedColumn<bool>(
+    'shared_scope',
+    aliasedName,
+    true,
+    generatedAs: GeneratedAs(
+      const CustomExpression('CASE WHEN owner_id IS NULL THEN TRUE END'),
+      false,
+    ),
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'GENERATED ALWAYS AS (CASE WHEN owner_id IS NULL THEN TRUE END) VIRTUAL',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -861,6 +1079,7 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
     appliesToAllWallets,
     systemKey,
     debtDirection,
+    sharedScope,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -943,11 +1162,25 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
         ),
       );
     }
+    if (data.containsKey('shared_scope')) {
+      context.handle(
+        _sharedScopeMeta,
+        sharedScope.isAcceptableOrUnknown(
+          data['shared_scope']!,
+          _sharedScopeMeta,
+        ),
+      );
+    }
     return context;
   }
 
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {id, sharedScope},
+    {id, isDeleted},
+  ];
   @override
   CategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -1004,6 +1237,10 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
         DriftSqlType.string,
         data['${effectivePrefix}debt_direction'],
       ),
+      sharedScope: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}shared_scope'],
+      ),
     );
   }
 
@@ -1020,7 +1257,10 @@ class Categories extends Table with TableInfo<Categories, CategoryRow> {
       NullAwareTypeConverter.wrap($converterupdatedAt);
   @override
   List<String> get customConstraints => const [
-    'CHECK ((owner_id IS NULL AND system_key IS NOT NULL) OR (owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL))',
+    'UNIQUE (id, shared_scope)',
+    'UNIQUE (id, is_deleted)',
+    'FOREIGN KEY (parent_id, shared_scope) REFERENCES categories(id, shared_scope) DEFERRABLE INITIALLY DEFERRED',
+    'CHECK ((owner_id IS NULL AND system_key IS NOT NULL AND NOT is_deleted) OR (owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL))',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -1039,6 +1279,9 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
   final bool appliesToAllWallets;
   final String? systemKey;
   final String? debtDirection;
+
+  /// Private children skip the shared-parent check and still need a parent by ID.
+  final bool? sharedScope;
   const CategoryRow({
     required this.id,
     this.ownerId,
@@ -1052,6 +1295,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     required this.appliesToAllWallets,
     this.systemKey,
     this.debtDirection,
+    this.sharedScope,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1138,6 +1382,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       ),
       systemKey: serializer.fromJson<String?>(json['system_key']),
       debtDirection: serializer.fromJson<String?>(json['debt_direction']),
+      sharedScope: serializer.fromJson<bool?>(json['shared_scope']),
     );
   }
   @override
@@ -1156,6 +1401,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
       'applies_to_all_wallets': serializer.toJson<bool>(appliesToAllWallets),
       'system_key': serializer.toJson<String?>(systemKey),
       'debt_direction': serializer.toJson<String?>(debtDirection),
+      'shared_scope': serializer.toJson<bool?>(sharedScope),
     };
   }
 
@@ -1172,6 +1418,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     bool? appliesToAllWallets,
     Value<String?> systemKey = const Value.absent(),
     Value<String?> debtDirection = const Value.absent(),
+    Value<bool?> sharedScope = const Value.absent(),
   }) => CategoryRow(
     id: id ?? this.id,
     ownerId: ownerId.present ? ownerId.value : this.ownerId,
@@ -1187,30 +1434,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     debtDirection: debtDirection.present
         ? debtDirection.value
         : this.debtDirection,
+    sharedScope: sharedScope.present ? sharedScope.value : this.sharedScope,
   );
-  CategoryRow copyWithCompanion(CategoriesCompanion data) {
-    return CategoryRow(
-      id: data.id.present ? data.id.value : this.id,
-      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
-      clientUpdatedAt: data.clientUpdatedAt.present
-          ? data.clientUpdatedAt.value
-          : this.clientUpdatedAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
-      type: data.type.present ? data.type.value : this.type,
-      name: data.name.present ? data.name.value : this.name,
-      icon: data.icon.present ? data.icon.value : this.icon,
-      parentId: data.parentId.present ? data.parentId.value : this.parentId,
-      appliesToAllWallets: data.appliesToAllWallets.present
-          ? data.appliesToAllWallets.value
-          : this.appliesToAllWallets,
-      systemKey: data.systemKey.present ? data.systemKey.value : this.systemKey,
-      debtDirection: data.debtDirection.present
-          ? data.debtDirection.value
-          : this.debtDirection,
-    );
-  }
-
   @override
   String toString() {
     return (StringBuffer('CategoryRow(')
@@ -1225,7 +1450,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           ..write('parentId: $parentId, ')
           ..write('appliesToAllWallets: $appliesToAllWallets, ')
           ..write('systemKey: $systemKey, ')
-          ..write('debtDirection: $debtDirection')
+          ..write('debtDirection: $debtDirection, ')
+          ..write('sharedScope: $sharedScope')
           ..write(')'))
         .toString();
   }
@@ -1244,6 +1470,7 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
     appliesToAllWallets,
     systemKey,
     debtDirection,
+    sharedScope,
   );
   @override
   bool operator ==(Object other) =>
@@ -1260,7 +1487,8 @@ class CategoryRow extends DataClass implements Insertable<CategoryRow> {
           other.parentId == this.parentId &&
           other.appliesToAllWallets == this.appliesToAllWallets &&
           other.systemKey == this.systemKey &&
-          other.debtDirection == this.debtDirection);
+          other.debtDirection == this.debtDirection &&
+          other.sharedScope == this.sharedScope);
 }
 
 class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
@@ -1458,7 +1686,7 @@ class UserCategorySettings extends Table
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -1469,7 +1697,7 @@ class UserCategorySettings extends Table
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -2001,7 +2229,7 @@ class CategoryWallets extends Table
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -2012,7 +2240,7 @@ class CategoryWallets extends Table
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -2475,7 +2703,7 @@ class Events extends Table with TableInfo<Events, EventRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -2486,7 +2714,7 @@ class Events extends Table with TableInfo<Events, EventRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -3083,7 +3311,7 @@ class Participants extends Table with TableInfo<Participants, ParticipantRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -3094,7 +3322,7 @@ class Participants extends Table with TableInfo<Participants, ParticipantRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -3549,7 +3777,7 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   static const VerificationMeta _ownerIdMeta = const VerificationMeta(
     'ownerId',
@@ -3560,7 +3788,7 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    $customConstraints: 'NOT NULL REFERENCES local_account(account_id)',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -3757,6 +3985,22 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _requiredCategoryIsDeletedMeta =
+      const VerificationMeta('requiredCategoryIsDeleted');
+  late final GeneratedColumn<bool>
+  requiredCategoryIsDeleted = GeneratedColumn<bool>(
+    'required_category_is_deleted',
+    aliasedName,
+    true,
+    generatedAs: GeneratedAs(
+      const CustomExpression('CASE WHEN NOT is_deleted THEN FALSE END'),
+      false,
+    ),
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'GENERATED ALWAYS AS (CASE WHEN NOT is_deleted THEN FALSE END) VIRTUAL',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3779,6 +4023,7 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
     transferRate,
     createdBy,
     lastEditedBy,
+    requiredCategoryIsDeleted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3931,6 +4176,15 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
         ),
       );
     }
+    if (data.containsKey('required_category_is_deleted')) {
+      context.handle(
+        _requiredCategoryIsDeletedMeta,
+        requiredCategoryIsDeleted.isAcceptableOrUnknown(
+          data['required_category_is_deleted']!,
+          _requiredCategoryIsDeletedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4026,6 +4280,10 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
         DriftSqlType.string,
         data['${effectivePrefix}last_edited_by'],
       ),
+      requiredCategoryIsDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}required_category_is_deleted'],
+      ),
     );
   }
 
@@ -4042,6 +4300,10 @@ class Transactions extends Table with TableInfo<Transactions, TransactionRow> {
       NullAwareTypeConverter.wrap($converterupdatedAt);
   static TypeConverter<DateTime, int> $converteroccurredAt =
       const UtcMicroseconds();
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (category_id, required_category_is_deleted) REFERENCES categories(id, is_deleted) DEFERRABLE INITIALLY DEFERRED',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -4067,6 +4329,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
   final String? transferRate;
   final String? createdBy;
   final String? lastEditedBy;
+
+  /// Deleted transactions keep the ordinary category reference for history.
+  final bool? requiredCategoryIsDeleted;
   const TransactionRow({
     required this.id,
     required this.ownerId,
@@ -4088,6 +4353,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     this.transferRate,
     this.createdBy,
     this.lastEditedBy,
+    this.requiredCategoryIsDeleted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4214,6 +4480,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       transferRate: serializer.fromJson<String?>(json['transfer_rate']),
       createdBy: serializer.fromJson<String?>(json['created_by']),
       lastEditedBy: serializer.fromJson<String?>(json['last_edited_by']),
+      requiredCategoryIsDeleted: serializer.fromJson<bool?>(
+        json['required_category_is_deleted'],
+      ),
     );
   }
   @override
@@ -4242,6 +4511,9 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
       'transfer_rate': serializer.toJson<String?>(transferRate),
       'created_by': serializer.toJson<String?>(createdBy),
       'last_edited_by': serializer.toJson<String?>(lastEditedBy),
+      'required_category_is_deleted': serializer.toJson<bool?>(
+        requiredCategoryIsDeleted,
+      ),
     };
   }
 
@@ -4266,6 +4538,7 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     Value<String?> transferRate = const Value.absent(),
     Value<String?> createdBy = const Value.absent(),
     Value<String?> lastEditedBy = const Value.absent(),
+    Value<bool?> requiredCategoryIsDeleted = const Value.absent(),
   }) => TransactionRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -4293,54 +4566,10 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     transferRate: transferRate.present ? transferRate.value : this.transferRate,
     createdBy: createdBy.present ? createdBy.value : this.createdBy,
     lastEditedBy: lastEditedBy.present ? lastEditedBy.value : this.lastEditedBy,
+    requiredCategoryIsDeleted: requiredCategoryIsDeleted.present
+        ? requiredCategoryIsDeleted.value
+        : this.requiredCategoryIsDeleted,
   );
-  TransactionRow copyWithCompanion(TransactionsCompanion data) {
-    return TransactionRow(
-      id: data.id.present ? data.id.value : this.id,
-      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
-      clientUpdatedAt: data.clientUpdatedAt.present
-          ? data.clientUpdatedAt.value
-          : this.clientUpdatedAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
-      walletId: data.walletId.present ? data.walletId.value : this.walletId,
-      categoryId: data.categoryId.present
-          ? data.categoryId.value
-          : this.categoryId,
-      amountMinor: data.amountMinor.present
-          ? data.amountMinor.value
-          : this.amountMinor,
-      occurredAt: data.occurredAt.present
-          ? data.occurredAt.value
-          : this.occurredAt,
-      localDate: data.localDate.present ? data.localDate.value : this.localDate,
-      note: data.note.present ? data.note.value : this.note,
-      includeInReports: data.includeInReports.present
-          ? data.includeInReports.value
-          : this.includeInReports,
-      reportFlagOverridden: data.reportFlagOverridden.present
-          ? data.reportFlagOverridden.value
-          : this.reportFlagOverridden,
-      eventId: data.eventId.present ? data.eventId.value : this.eventId,
-      participantId: data.participantId.present
-          ? data.participantId.value
-          : this.participantId,
-      transferDestinationId: data.transferDestinationId.present
-          ? data.transferDestinationId.value
-          : this.transferDestinationId,
-      transferFeeId: data.transferFeeId.present
-          ? data.transferFeeId.value
-          : this.transferFeeId,
-      transferRate: data.transferRate.present
-          ? data.transferRate.value
-          : this.transferRate,
-      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
-      lastEditedBy: data.lastEditedBy.present
-          ? data.lastEditedBy.value
-          : this.lastEditedBy,
-    );
-  }
-
   @override
   String toString() {
     return (StringBuffer('TransactionRow(')
@@ -4363,13 +4592,14 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           ..write('transferFeeId: $transferFeeId, ')
           ..write('transferRate: $transferRate, ')
           ..write('createdBy: $createdBy, ')
-          ..write('lastEditedBy: $lastEditedBy')
+          ..write('lastEditedBy: $lastEditedBy, ')
+          ..write('requiredCategoryIsDeleted: $requiredCategoryIsDeleted')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     ownerId,
     clientUpdatedAt,
@@ -4390,7 +4620,8 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
     transferRate,
     createdBy,
     lastEditedBy,
-  );
+    requiredCategoryIsDeleted,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4414,7 +4645,8 @@ class TransactionRow extends DataClass implements Insertable<TransactionRow> {
           other.transferFeeId == this.transferFeeId &&
           other.transferRate == this.transferRate &&
           other.createdBy == this.createdBy &&
-          other.lastEditedBy == this.lastEditedBy);
+          other.lastEditedBy == this.lastEditedBy &&
+          other.requiredCategoryIsDeleted == this.requiredCategoryIsDeleted);
 }
 
 class TransactionsCompanion extends UpdateCompanion<TransactionRow> {
@@ -4714,7 +4946,7 @@ class AccountPreferences extends Table
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
+    $customConstraints: 'NOT NULL PRIMARY KEY REFERENCES local_account(account_id) CHECK (length(CAST(id AS BLOB)) = 36 AND id GLOB \'????????-????-7???-[89ab]???-????????????\' AND length("replace"(id, \'-\', \'\')) = 32 AND "replace"(id, \'-\', \'\') NOT GLOB \'*[^0-9a-f]*\')',
   );
   late final GeneratedColumnWithTypeConverter<DateTime, int> clientUpdatedAt =
       GeneratedColumn<int>(
@@ -5187,6 +5419,7 @@ class AccountPreferencesCompanion
 
 abstract class _$MoneyDatabase extends GeneratedDatabase {
   _$MoneyDatabase(QueryExecutor e) : super(e);
+  late final LocalAccount localAccount = LocalAccount(this);
   late final Wallets wallets = Wallets(this);
   late final Categories categories = Categories(this);
   late final UserCategorySettings userCategorySettings = UserCategorySettings(
@@ -5205,6 +5438,10 @@ abstract class _$MoneyDatabase extends GeneratedDatabase {
     'live_category_wallets',
     'CREATE UNIQUE INDEX live_category_wallets ON category_wallets (owner_id, category_id, wallet_id) WHERE is_deleted = FALSE',
   );
+  late final Index transactionsCategoryLive = Index(
+    'transactions_category_live',
+    'CREATE INDEX transactions_category_live ON transactions (category_id, required_category_is_deleted)',
+  );
   late final Index transactionsWalletDate = Index(
     'transactions_wallet_date',
     'CREATE INDEX transactions_wallet_date ON transactions (wallet_id, local_date)',
@@ -5218,6 +5455,7 @@ abstract class _$MoneyDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    localAccount,
     wallets,
     categories,
     userCategorySettings,
@@ -5228,6 +5466,7 @@ abstract class _$MoneyDatabase extends GeneratedDatabase {
     accountPreferences,
     liveCategorySettings,
     liveCategoryWallets,
+    transactionsCategoryLive,
     transactionsWalletDate,
     transactionsLocalDate,
   ];

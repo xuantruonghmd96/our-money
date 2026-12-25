@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:our_money/data/database.dart';
 
@@ -12,17 +11,244 @@ const _transaction = '01942abe-0000-7000-8000-000000000004';
 const _destination = '01942abe-0000-7000-8000-000000000005';
 const _event = '01942abe-0000-7000-8000-000000000006';
 const _participant = '01942abe-0000-7000-8000-000000000007';
+const _otherAccount = '01942abe-0000-7000-8000-000000000008';
+const _customCategory = '01942abe-0000-7000-8000-000000000009';
+const _childCategory = '01942abe-0000-7000-8000-00000000000a';
+const _uuidV4 = '01942abe-0000-4000-8000-000000000001';
+
+final _instant = DateTime.utc(2026, 12, 25);
+final _constraintViolation = isA<Exception>().having(
+  (error) => error.toString(),
+  'SQLite constraint error',
+  contains('constraint failed'),
+);
 
 void main() {
   test(
+    'account opener persists data in a separate file for each account',
+    () async {
+      final directory = await _temporaryDirectory();
+      final first = MoneyDatabase.forAccount(_account, directory: directory);
+      try {
+        await first.into(first.wallets).insert(_walletRow());
+      } finally {
+        await first.close();
+      }
+
+      final second = MoneyDatabase.forAccount(
+        _otherAccount,
+        directory: directory,
+      );
+      try {
+        expect(await second.select(second.wallets).get(), isEmpty);
+        await second
+            .into(second.wallets)
+            .insert(_walletRow(ownerId: _otherAccount));
+      } finally {
+        await second.close();
+      }
+
+      final reopened = MoneyDatabase.forAccount(
+        _account.toUpperCase(),
+        directory: directory,
+      );
+      addTearDown(reopened.close);
+      expect(
+        (await reopened.select(reopened.wallets).getSingle()).ownerId,
+        _account,
+      );
+      expect(
+        directory.listSync().whereType<File>().map(
+          (file) => file.uri.pathSegments.last,
+        ),
+        unorderedEquals([
+          'our_money_$_account.sqlite',
+          'our_money_$_otherAccount.sqlite',
+        ]),
+      );
+    },
+  );
+
+  test(
+    'account opener refuses a database file belonging to another account',
+    () async {
+      final directory = await _temporaryDirectory();
+      final first = MoneyDatabase.forAccount(_account, directory: directory);
+      try {
+        await first.into(first.wallets).insert(_walletRow());
+      } finally {
+        await first.close();
+      }
+      await File('${directory.path}/our_money_$_account.sqlite')
+          .copy('${directory.path}/our_money_$_otherAccount.sqlite');
+
+      final misplaced = MoneyDatabase.forAccount(
+        _otherAccount,
+        directory: directory,
+      );
+      addTearDown(misplaced.close);
+      await expectLater(
+        misplaced.select(misplaced.wallets).get(),
+        throwsA(
+          isA<Exception>().having(
+            (error) => error.toString(),
+            'database ownership error',
+            contains('The ledger file does not belong to this account.'),
+          ),
+        ),
+      );
+    },
+  );
+
+  test('account opener rejects IDs outside UUIDv7', () {
+    for (final id in [
+      'invalid-id',
+      _uuidV4,
+      _account.replaceFirst('-8000-', '-0000-'),
+    ]) {
+      expect(() => MoneyDatabase.forAccount(id), throwsArgumentError);
+    }
+  });
+
+  test('synced rows reject invalid UUIDv7 IDs', () async {
+    final database = await _openTestDatabase();
+
+    for (final id in ['invalid-id', _uuidV4, '$_wallet\u0000extra']) {
+      await expectLater(
+        database.into(database.wallets).insert(_walletRow(id: id)),
+        throwsA(_constraintViolation),
+      );
+    }
+    expect(await database.select(database.wallets).get(), isEmpty);
+  });
+
+  test('a transaction cannot link a wallet using a different owner', () async {
+    final database = await _openTestDatabase();
+    await database.into(database.wallets).insert(_walletRow());
+    await database
+        .into(database.categories)
+        .insert(_categoryRow(_category, systemKey: 'expense.other'));
+
+    await expectLater(
+      database.transaction(() async {
+        await database
+            .into(database.transactions)
+            .insert(_transactionRow(ownerId: _otherAccount));
+      }),
+      throwsA(_constraintViolation),
+    );
+    expect(await database.select(database.transactions).get(), isEmpty);
+    expect(
+      (await database.select(database.wallets).getSingle()).ownerId,
+      _account,
+    );
+  });
+
+  test('a user category can have a private or shared parent', () async {
+    final database = await _openTestDatabase();
+
+    // The child may arrive before its parent in a snapshot.
+    await database.transaction(() async {
+      await database
+          .into(database.categories)
+          .insert(
+            _categoryRow(
+              _childCategory,
+              ownerId: _account,
+              parentId: _customCategory,
+            ),
+          );
+      await database
+          .into(database.categories)
+          .insert(_categoryRow(_customCategory, ownerId: _account));
+    });
+    await database
+        .into(database.categories)
+        .insert(_categoryRow(_category, systemKey: 'expense.other'));
+    await (database.update(database.categories)
+          ..where((row) => row.id.equals(_childCategory)))
+        .write(const CategoriesCompanion(parentId: Value(_category)));
+    expect(await database.select(database.categories).get(), hasLength(3));
+  });
+
+  test('a shared category cannot have a private parent', () async {
+    final database = await _openTestDatabase();
+
+    await expectLater(
+      database.transaction(() async {
+        await database
+            .into(database.categories)
+            .insert(
+              _categoryRow(
+                _childCategory,
+                systemKey: 'expense.other',
+                parentId: _customCategory,
+              ),
+            );
+        await database
+            .into(database.categories)
+            .insert(_categoryRow(_customCategory, ownerId: _account));
+      }),
+      throwsA(_constraintViolation),
+    );
+    expect(await database.select(database.categories).get(), isEmpty);
+  });
+
+  test('live transactions block category tombstones even in a deleted wallet', () async {
+    final database = await _openTestDatabase();
+    await database
+        .into(database.wallets)
+        .insert(_walletRow().copyWith(isDeleted: const Value(true)));
+    await database
+        .into(database.categories)
+        .insert(_categoryRow(_category, ownerId: _account));
+    await database.into(database.transactions).insert(_transactionRow());
+
+    Future<int> deleteCategory() =>
+        (database.update(database.categories)
+              ..where((row) => row.id.equals(_category)))
+            .write(const CategoriesCompanion(isDeleted: Value(true)));
+    await expectLater(deleteCategory(), throwsA(_constraintViolation));
+    expect(
+      (await database.select(database.categories).getSingle()).isDeleted,
+      isFalse,
+    );
+
+    // A pull may apply the category tombstone before the transaction tombstone.
+    await database.transaction(() async {
+      await deleteCategory();
+      await (database.update(database.transactions)
+            ..where((row) => row.id.equals(_transaction)))
+          .write(const TransactionsCompanion(isDeleted: Value(true)));
+    });
+    final category = await database.select(database.categories).getSingle();
+    final transaction = await database
+        .select(database.transactions)
+        .getSingle();
+    expect(category.isDeleted, isTrue);
+    expect(transaction.isDeleted, isTrue);
+    expect(transaction.categoryId, _category);
+  });
+
+  test('a shared category cannot be soft deleted', () async {
+    final database = await _openTestDatabase();
+    await database
+        .into(database.categories)
+        .insert(_categoryRow(_category, systemKey: 'expense.other'));
+
+    await expectLater(
+      (database.update(database.categories)
+            ..where((row) => row.id.equals(_category)))
+          .write(const CategoriesCompanion(isDeleted: Value(true))),
+      throwsA(_constraintViolation),
+    );
+  });
+
+  test(
     'schema v1 persists exact values, references and complete tombstones',
     () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'our-money-test-',
-      );
-      addTearDown(() => directory.delete(recursive: true));
-      final file = File('${directory.path}/ledger.sqlite');
-      final original = MoneyDatabase(NativeDatabase(file));
+      final directory = await _temporaryDirectory();
+      final original = MoneyDatabase.forAccount(_account, directory: directory);
       final updated = DateTime.parse('2026-12-26T16:55:02.654321Z');
       final occurred = DateTime.parse('2026-12-24T21:06:07.123456Z');
       const amount = 9223372036854775807;
@@ -137,7 +363,7 @@ void main() {
         await original.close();
       }
 
-      final reopened = MoneyDatabase(NativeDatabase(file));
+      final reopened = MoneyDatabase.forAccount(_account, directory: directory);
       addTearDown(reopened.close);
       expect(
         (await reopened.customSelect('PRAGMA user_version').getSingle()).data,
@@ -150,6 +376,7 @@ void main() {
           'categories',
           'category_wallets',
           'events',
+          'local_account',
           'participants',
           'transactions',
           'user_category_settings',
@@ -201,3 +428,60 @@ void main() {
     },
   );
 }
+
+Future<Directory> _temporaryDirectory() async {
+  final directory = await Directory.systemTemp.createTemp('our-money-test-');
+  addTearDown(() => directory.delete(recursive: true));
+  return directory;
+}
+
+Future<MoneyDatabase> _openTestDatabase() async {
+  final database = MoneyDatabase.forAccount(
+    _account,
+    directory: await _temporaryDirectory(),
+  );
+  addTearDown(database.close);
+  return database;
+}
+
+WalletsCompanion _walletRow({String id = _wallet, String ownerId = _account}) =>
+    WalletsCompanion.insert(
+      id: id,
+      ownerId: ownerId,
+      clientUpdatedAt: _instant,
+      name: 'Cash',
+      type: 'regular',
+      currency: 'VND',
+      isArchived: false,
+      excludeFromTotal: false,
+    );
+
+CategoriesCompanion _categoryRow(
+  String id, {
+  String? ownerId,
+  String? systemKey,
+  String? parentId,
+}) => CategoriesCompanion.insert(
+  id: id,
+  ownerId: Value(ownerId),
+  clientUpdatedAt: _instant,
+  type: 'expense',
+  name: Value(ownerId == null ? null : 'Custom category'),
+  parentId: Value(parentId),
+  appliesToAllWallets: true,
+  systemKey: Value(systemKey),
+);
+
+TransactionsCompanion _transactionRow({String ownerId = _account}) =>
+    TransactionsCompanion.insert(
+      id: _transaction,
+      ownerId: ownerId,
+      clientUpdatedAt: _instant,
+      walletId: _wallet,
+      categoryId: _category,
+      amountMinor: 1,
+      occurredAt: _instant,
+      localDate: '2026-12-25',
+      includeInReports: true,
+      reportFlagOverridden: false,
+    );

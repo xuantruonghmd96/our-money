@@ -2,9 +2,20 @@ import 'database.dart';
 
 -- updated_at is the server's timestamp and stays null for a row created locally.
 -- Date-only values use YYYY-MM-DD and transfer rates retain their decimal string.
+-- One account owns all private rows in this file.
+CREATE TABLE local_account (
+  slot INTEGER NOT NULL PRIMARY KEY CHECK (slot = 1),
+  account_id TEXT NOT NULL UNIQUE
+) AS LocalLedgerAccount;
+
 CREATE TABLE wallets (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -18,8 +29,13 @@ CREATE TABLE wallets (
 ) AS WalletRow;
 
 CREATE TABLE categories (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -30,13 +46,24 @@ CREATE TABLE categories (
   applies_to_all_wallets BOOLEAN NOT NULL,
   system_key TEXT UNIQUE,
   debt_direction TEXT CHECK (debt_direction IN ('inflow', 'outflow')),
-  CHECK ((owner_id IS NULL AND system_key IS NOT NULL)
+  -- Private children skip the shared-parent check and still need a parent by ID.
+  shared_scope BOOLEAN GENERATED ALWAYS AS (CASE WHEN owner_id IS NULL THEN TRUE END) VIRTUAL,
+  UNIQUE (id, shared_scope),
+  UNIQUE (id, is_deleted),
+  FOREIGN KEY (parent_id, shared_scope)
+    REFERENCES categories (id, shared_scope) DEFERRABLE INITIALLY DEFERRED,
+  CHECK ((owner_id IS NULL AND system_key IS NOT NULL AND NOT is_deleted)
     OR (owner_id IS NOT NULL AND system_key IS NULL AND name IS NOT NULL))
 ) AS CategoryRow;
 
 CREATE TABLE user_category_settings (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -46,8 +73,13 @@ CREATE TABLE user_category_settings (
 ) AS CategorySettingRow;
 
 CREATE TABLE category_wallets (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -56,8 +88,13 @@ CREATE TABLE category_wallets (
 ) AS CategoryWalletRow;
 
 CREATE TABLE events (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -69,8 +106,13 @@ CREATE TABLE events (
 ) AS EventRow;
 
 CREATE TABLE participants (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -79,8 +121,13 @@ CREATE TABLE participants (
 ) AS ParticipantRow;
 
 CREATE TABLE transactions (
-  id TEXT NOT NULL PRIMARY KEY,
-  owner_id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
+  owner_id TEXT NOT NULL REFERENCES local_account (account_id),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -98,11 +145,21 @@ CREATE TABLE transactions (
   transfer_fee_id TEXT UNIQUE REFERENCES transactions (id) DEFERRABLE INITIALLY DEFERRED,
   transfer_rate TEXT,
   created_by TEXT,
-  last_edited_by TEXT
+  last_edited_by TEXT,
+  -- Deleted transactions keep the ordinary category reference for history.
+  required_category_is_deleted BOOLEAN
+    GENERATED ALWAYS AS (CASE WHEN NOT is_deleted THEN FALSE END) VIRTUAL,
+  FOREIGN KEY (category_id, required_category_is_deleted)
+    REFERENCES categories (id, is_deleted) DEFERRABLE INITIALLY DEFERRED
 ) AS TransactionRow;
 
 CREATE TABLE account_preferences (
-  id TEXT NOT NULL PRIMARY KEY,
+  id TEXT NOT NULL PRIMARY KEY REFERENCES local_account (account_id) CHECK (
+    length(CAST(id AS BLOB)) = 36
+    AND id GLOB '????????-????-7???-[89ab]???-????????????'
+    AND length("replace"(id, '-', '')) = 32
+    AND "replace"(id, '-', '') NOT GLOB '*[^0-9a-f]*'
+  ),
   client_updated_at INTEGER NOT NULL MAPPED BY `const UtcMicroseconds()`,
   updated_at INTEGER MAPPED BY `const UtcMicroseconds()`,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -115,5 +172,6 @@ CREATE UNIQUE INDEX live_category_settings
   ON user_category_settings (owner_id, category_id) WHERE is_deleted = FALSE;
 CREATE UNIQUE INDEX live_category_wallets
   ON category_wallets (owner_id, category_id, wallet_id) WHERE is_deleted = FALSE;
+CREATE INDEX transactions_category_live ON transactions (category_id, required_category_is_deleted);
 CREATE INDEX transactions_wallet_date ON transactions (wallet_id, local_date);
 CREATE INDEX transactions_local_date ON transactions (local_date);

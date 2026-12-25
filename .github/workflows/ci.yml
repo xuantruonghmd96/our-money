@@ -99,6 +99,7 @@ jobs:
       - run: flutter gen-l10n
       - name: Verify generated Android sources
         run: |
+          git ls-files --error-unmatch -- lib/api/client.g.dart lib/app/design_tokens.g.dart lib/data/database.g.dart > /dev/null
           dart run tool/generate_api.dart
           dart run tool/generate_tokens.dart
           dart format lib/api/client.g.dart lib/app/design_tokens.g.dart
