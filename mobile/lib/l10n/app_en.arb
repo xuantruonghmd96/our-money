@@ -5,6 +5,30 @@
   "budget": "Budget",
   "debt": "Debt",
   "account": "Account",
+  "signInGoogle": "Sign in with Google",
+  "signInOnline": "Connect to the internet to sign in and open your ledger.",
+  "signInOffline": "Couldn't connect. Check your internet connection and try again.",
+  "signInUnavailable": "Google sign-in is unavailable. Try again later.",
+  "signInEmailProof": "Open the confirmation link in your email. Finish signing in with the same Google account in your browser, then try again here.",
+  "signInRegistrationClosed": "New account registration is closed.",
+  "signInAccountConflict": "Verify your Our Money email on the web before linking this Google account.",
+  "signInSameAccount": "Choose the Google account you use with this ledger to resume sync.",
+  "signInFailed": "Couldn't sign in with Google. Try again.",
+  "sessionLoading": "Opening your account",
+  "sessionRetry": "Try again",
+  "sessionStorageFailed": "Couldn't open the account saved on this device. Try again.",
+  "signOut": "Sign out",
+  "signingOut": "Signing out",
+  "signOutWipe": "Signing out removes your ledger from this device. You’ll need an internet connection to sign in again.",
+  "signOutUnsynced": "{count, plural, one{1 unsynced change will be lost.} other{{count} unsynced changes will be lost.}}",
+  "@signOutUnsynced": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "signOutFailed": "Couldn't finish signing out. Try again.",
   "addTransaction": "Add transaction",
   "settings": "Settings",
   "theme": "Theme",

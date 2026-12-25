@@ -9,6 +9,8 @@ const colorTokens = {
   'dividerStrong': 'divider-strong',
   'accent': 'accent',
   'onAccent': 'on-accent',
+  'selected': 'selected',
+  'onSelected': 'on-selected',
   'inflow': 'inflow',
   'outflow': 'outflow',
   'warning': 'warning',
@@ -25,15 +27,17 @@ const dimensions = {
 void main() {
   final css = File('../design/tokens.css').readAsStringSync();
   Map<String, String> readTheme(String theme) {
-    final selector = RegExp.escape('[data-theme="$theme"]');
-    final block = RegExp('$selector\\s*\\{([^}]+)\\}').firstMatch(css);
-    if (block == null) throw FormatException('Missing theme $theme');
-    return {
-      for (final token in RegExp(
-        r'--([\w-]+):\s*([^;]+)',
-      ).allMatches(block[1]!))
-        token[1]!: token[2]!.trim(),
+    final selector = '[data-theme="$theme"]';
+    final tokens = {
+      for (final block in RegExp(r'([^{}]+)\{([^}]+)\}').allMatches(css))
+        if (block[1]!.contains(selector))
+          for (final token in RegExp(
+            r'--([\w-]+):\s*([^;]+)',
+          ).allMatches(block[2]!))
+            token[1]!: token[2]!.trim(),
     };
+    if (tokens.isEmpty) throw FormatException('Missing theme $theme');
+    return tokens;
   }
 
   final light = readTheme('light');

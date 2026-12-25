@@ -12,6 +12,8 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
     required this.dividerStrong,
     required this.accent,
     required this.onAccent,
+    required this.selected,
+    required this.onSelected,
     required this.inflow,
     required this.outflow,
     required this.warning,
@@ -27,6 +29,8 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
   final Color dividerStrong;
   final Color accent;
   final Color onAccent;
+  final Color selected;
+  final Color onSelected;
   final Color inflow;
   final Color outflow;
   final Color warning;
@@ -43,6 +47,8 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
     Color? dividerStrong,
     Color? accent,
     Color? onAccent,
+    Color? selected,
+    Color? onSelected,
     Color? inflow,
     Color? outflow,
     Color? warning,
@@ -57,6 +63,8 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
     dividerStrong: dividerStrong ?? this.dividerStrong,
     accent: accent ?? this.accent,
     onAccent: onAccent ?? this.onAccent,
+    selected: selected ?? this.selected,
+    onSelected: onSelected ?? this.onSelected,
     inflow: inflow ?? this.inflow,
     outflow: outflow ?? this.outflow,
     warning: warning ?? this.warning,
@@ -76,6 +84,8 @@ class MoneyTokens extends ThemeExtension<MoneyTokens> {
       dividerStrong: Color.lerp(dividerStrong, other.dividerStrong, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      selected: Color.lerp(selected, other.selected, t)!,
+      onSelected: Color.lerp(onSelected, other.onSelected, t)!,
       inflow: Color.lerp(inflow, other.inflow, t)!,
       outflow: Color.lerp(outflow, other.outflow, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
@@ -94,6 +104,8 @@ const lightTokens = MoneyTokens(
   dividerStrong: Color(0xFFE6E5E0),
   accent: Color(0xFF12804A),
   onAccent: Color(0xFFFFFFFF),
+  selected: Color(0xFFE6F2EB),
+  onSelected: Color(0xFF117B47),
   inflow: Color(0xFF1E6FD9),
   outflow: Color(0xFFC93B3B),
   warning: Color(0xFFC2680A),
@@ -110,6 +122,8 @@ const darkTokens = MoneyTokens(
   dividerStrong: Color(0xFF2F3237),
   accent: Color(0xFF4CC38A),
   onAccent: Color(0xFF0B1F15),
+  selected: Color(0x294CC38A),
+  onSelected: Color(0xFF4CC38A),
   inflow: Color(0xFF6AA9FF),
   outflow: Color(0xFFFF7A70),
   warning: Color(0xFFFFB347),
