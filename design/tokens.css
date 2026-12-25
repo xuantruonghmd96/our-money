@@ -5,7 +5,7 @@
   --muted-on-pill:#686C73; --on-selected:#117B47;
   --accent:#12804A; --on-accent:#FFFFFF; --inflow:#1E6FD9; --outflow:#C93B3B; --warning:#C2680A;
   --nav:#FFFFFF; --font:Inter,system-ui,sans-serif;
-  --nav-height:80px; --nav-add-size:68px; --nav-add-raise:18px;
+  --nav-height:56px; --nav-add-size:56px; --nav-add-raise:8px;
   --motion-fade:180ms; --motion-slide:220ms; --motion-ease:cubic-bezier(.2,0,0,1);
   --nav-add-shadow:color-mix(in srgb,var(--accent) 30%,transparent); --nav-blur:none;
 }

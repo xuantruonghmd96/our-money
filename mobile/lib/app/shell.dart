@@ -118,58 +118,55 @@ class _MainNavigation extends StatelessWidget {
         top: false,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: navHeight),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              children: [
-                _destination(
-                  copy.transactions,
-                  _NavGlyph.transactions,
-                  _Tab.transactions,
-                  colors,
-                ),
-                _destination(copy.budget, _NavGlyph.budget, null, colors),
-                Transform.translate(
-                  offset: const Offset(0, -navAddRaise),
-                  child: Semantics(
-                    label: copy.addTransaction,
-                    button: true,
-                    enabled: false,
-                    child: ExcludeSemantics(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.accent,
-                          boxShadow: [
-                            BoxShadow(
-                              color: colors.navAddShadow,
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: SizedBox.square(
-                          dimension: navAddSize,
-                          child: Center(
-                            child: CustomPaint(
-                              size: const Size.square(32),
-                              painter: _NavIcon(_NavGlyph.add, colors.onAccent),
-                            ),
+          child: Row(
+            children: [
+              _destination(
+                copy.transactions,
+                _NavGlyph.transactions,
+                _Tab.transactions,
+                colors,
+              ),
+              _destination(copy.budget, _NavGlyph.budget, null, colors),
+              Transform.translate(
+                offset: const Offset(0, -navAddRaise),
+                child: Semantics(
+                  label: copy.addTransaction,
+                  button: true,
+                  enabled: false,
+                  child: ExcludeSemantics(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.accent,
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.navAddShadow,
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: SizedBox.square(
+                        dimension: navAddSize,
+                        child: Center(
+                          child: CustomPaint(
+                            size: const Size.square(32),
+                            painter: _NavIcon(_NavGlyph.add, colors.onAccent),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                _destination(copy.debt, _NavGlyph.debt, _Tab.debt, colors),
-                _destination(
-                  copy.account,
-                  _NavGlyph.account,
-                  _Tab.account,
-                  colors,
-                ),
-              ],
-            ),
+              ),
+              _destination(copy.debt, _NavGlyph.debt, _Tab.debt, colors),
+              _destination(
+                copy.account,
+                _NavGlyph.account,
+                _Tab.account,
+                colors,
+              ),
+            ],
           ),
         ),
       ),

@@ -117,6 +117,6 @@ const darkTokens = MoneyTokens(
   navAddShadow: Color(0x80000000),
 );
 
-const double navHeight = 80;
-const double navAddSize = 68;
-const double navAddRaise = 18;
+const double navHeight = 56;
+const double navAddSize = 56;
+const double navAddRaise = 8;
