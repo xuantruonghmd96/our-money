@@ -14,5 +14,77 @@
   "language": "Language",
   "english": "English",
   "vietnamese": "Tiếng Việt",
-  "settingsSaveFailed": "Couldn't save settings."
+  "settingsSaveFailed": "Couldn't save settings.",
+  "fullResync": "Full resync",
+  "fullResyncComplete": "Full resync complete.",
+  "syncRefresh": "Sync transactions",
+  "syncOffline": "Couldn't connect. Your edits are saved on this device.",
+  "syncBusy": "Sync is busy. Try again shortly.",
+  "syncUpdateRequired": "Update Our Money to continue syncing.",
+  "syncSignInRequired": "Sign in to continue syncing.",
+  "syncFailed": "Couldn't finish syncing. Try again.",
+  "syncRejectedTitle": "A change could not be synced",
+  "syncRejectedAmount": "Amount: {amount}",
+  "@syncRejectedAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRejectedAmountMinor": "Amount in minor units: {amount}",
+  "@syncRejectedAmountMinor": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRejectedDate": "Date: {date}",
+  "@syncRejectedDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRejectedWallet": "Wallet: {wallet}",
+  "@syncRejectedWallet": {
+    "placeholders": {
+      "wallet": {
+        "type": "String"
+      }
+    }
+  },
+  "syncRejectedReason": "Reason: {reason}",
+  "@syncRejectedReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "syncDismiss": "Dismiss",
+  "syncReasonCategoryInUse": "The category still has transactions.",
+  "syncReasonCategoryLocked": "This system category is locked.",
+  "syncReasonCategoryUnavailable": "The category is unavailable.",
+  "syncReasonDependencyRejected": "A related change was rejected.",
+  "syncReasonDuplicate": "This change duplicates another record.",
+  "syncReasonIcon": "The icon is unavailable.",
+  "syncReasonAssignment": "The wallet assignment is invalid.",
+  "syncReasonAvatar": "The avatar cannot be changed.",
+  "syncReasonCategoryParent": "The category relationship is invalid.",
+  "syncReasonCategoryType": "The category type cannot be changed.",
+  "syncReasonWalletFields": "The wallet type or currency cannot be changed.",
+  "syncReasonAutomaticEntry": "The automatic entry is invalid.",
+  "syncReasonCategory": "The category is invalid.",
+  "syncReasonReference": "A related record is unavailable or invalid.",
+  "syncReasonEvent": "The event is invalid.",
+  "syncReasonParticipant": "The participant is invalid.",
+  "syncReasonPreferences": "The account preferences are invalid.",
+  "syncReasonRecord": "The change is invalid.",
+  "syncReasonTransaction": "The transaction is invalid.",
+  "syncReasonTransfer": "The transfer is invalid.",
+  "syncReasonWallet": "The wallet is invalid.",
+  "syncReasonConflict": "The change conflicts with another record."
 }

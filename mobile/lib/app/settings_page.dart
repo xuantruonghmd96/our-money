@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'device_settings.dart';
+import 'sync_controls.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -17,6 +18,7 @@ class SettingsPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(top: 8),
         children: [
+          const SyncRejectionNotice(),
           Material(
             color: Theme.of(context).colorScheme.surface,
             child: Column(
@@ -46,7 +48,54 @@ class SettingsPage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          const _FullResyncRow(),
         ],
+      ),
+    );
+  }
+}
+
+class _FullResyncRow extends ConsumerStatefulWidget {
+  const _FullResyncRow();
+
+  @override
+  ConsumerState<_FullResyncRow> createState() => _FullResyncRowState();
+}
+
+class _FullResyncRowState extends ConsumerState<_FullResyncRow> {
+  bool _running = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final engine = ref.watch(syncEngineProvider);
+    final copy = AppLocalizations.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        leading: const Icon(Icons.sync),
+        title: Text(copy.fullResync),
+        trailing: _running
+            ? SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  semanticsLabel: copy.syncRefresh,
+                ),
+              )
+            : const Icon(Icons.chevron_right, size: 18),
+        onTap: engine == null || _running
+            ? null
+            : () async {
+                setState(() => _running = true);
+                try {
+                  await runSync(context, engine, full: true);
+                } finally {
+                  if (mounted) setState(() => _running = false);
+                }
+              },
       ),
     );
   }

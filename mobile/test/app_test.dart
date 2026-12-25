@@ -1,8 +1,17 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:our_money/api/client.g.dart';
 import 'package:our_money/app/design_tokens.g.dart';
 import 'package:our_money/app/device_settings.dart';
+import 'package:our_money/app/sync_controls.dart';
+import 'package:our_money/data/database.dart';
+import 'package:our_money/data/sync_engine.dart';
+import 'package:our_money/data/sync_store.dart';
 import 'package:our_money/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +121,179 @@ void main() {
     expect(find.text('Ngân sách'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('open, resume, pull to refresh and full resync start sync', (
+    tester,
+  ) async {
+    final engine = _SyncEngine();
+    addTearDown(engine.store.close);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [syncEngineProvider.overrideWithValue(engine)],
+        child: const OurMoneyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(engine.fullRequests, [false]);
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(engine.fullRequests, [false, false]);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 360));
+    await tester.pumpAndSettle();
+    expect(engine.fullRequests, [false, false, false]);
+
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Full resync'));
+    await tester.pumpAndSettle();
+    expect(engine.fullRequests, [false, false, false, true]);
+    expect(find.text('Full resync complete.'), findsOneWidget);
+  });
+
+  testWidgets('a supplied session syncs on open', (tester) async {
+    final database = MoneyDatabase.forAccount(
+      _sessionAccount,
+      executor: NativeDatabase.memory(),
+    );
+    final api = _SessionApi();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          syncSessionProvider.overrideWithValue((
+            database: database,
+            api: api,
+            appVersion: 7,
+          )),
+        ],
+        child: const OurMoneyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.cursors, [null]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    final closed = database.close();
+    await tester.pump(const Duration(seconds: 1));
+    await closed;
+  });
+
+  testWidgets('rejection notice displays exact money and can be dismissed', (
+    tester,
+  ) async {
+    final engine = _SyncEngine();
+    addTearDown(engine.store.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [syncEngineProvider.overrideWithValue(engine)],
+        child: const OurMoneyApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    engine.store.rejections.add(
+      const SyncRejection(
+        id: 12,
+        amountMinor: 9223372036854775807,
+        currency: 'VND',
+        localDate: '2026-12-25',
+        wallet: 'Cash',
+        reason: 'invalid_transaction',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('A change could not be synced'), findsOneWidget);
+    expect(find.text('Amount: 9,223,372,036,854,775,807 VND'), findsOneWidget);
+    expect(find.text('Date: Dec 25, 2026'), findsOneWidget);
+    expect(find.text('Wallet: Cash'), findsOneWidget);
+    expect(find.text('Reason: The transaction is invalid.'), findsOneWidget);
+
+    await tester.tap(find.text('Dismiss'));
+    await tester.pumpAndSettle();
+    expect(engine.store.dismissed, [12]);
+    expect(find.text('A change could not be synced'), findsNothing);
+
+    engine.store.rejections.add(
+      const SyncRejection(id: 13, amountMinor: 123, currency: 'USD'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Amount: 1.23 USD'), findsOneWidget);
+
+    engine.store.rejections.add(const SyncRejection(id: 14, amountMinor: 123));
+    await tester.pumpAndSettle();
+    expect(find.text('Amount in minor units: 123'), findsOneWidget);
+  });
+}
+
+const _sessionAccount = '01942abe-0000-7000-8000-000000000001';
+
+class _SessionApi extends OurMoneyApi {
+  _SessionApi() : super(Dio());
+
+  final cursors = <String?>[];
+
+  @override
+  Future<SyncSnapshot> pullSync({
+    required int xAppVersion,
+    String? cursor,
+  }) async {
+    expect(xAppVersion, 7);
+    cursors.add(cursor);
+    throw DioException.connectionError(
+      requestOptions: RequestOptions(),
+      reason: 'Offline',
+    );
+  }
+}
+
+class _SyncEngine implements SyncEngine {
+  @override
+  final _NoticeStore store = _NoticeStore();
+
+  final fullRequests = <bool>[];
+
+  @override
+  Future<SyncFailure?> sync({bool full = false}) async {
+    fullRequests.add(full);
+    return null;
+  }
+
+  @override
+  Future<void> saveEdits(List<SyncChange> changes) =>
+      throw UnsupportedError('The shell has no ledger editor');
+}
+
+class _NoticeStore implements SyncStore {
+  final rejections = StreamController<SyncRejection?>.broadcast();
+  final dismissed = <int>[];
+
+  @override
+  Stream<SyncRejection?> watchRejection() => rejections.stream;
+
+  @override
+  Future<void> dismissRejection(int id) async {
+    dismissed.add(id);
+    rejections.add(null);
+  }
+
+  Future<void> close() => rejections.close();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _MemoryPreferences implements SharedPreferencesAsync {

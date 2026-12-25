@@ -21,21 +21,26 @@ class UtcMicroseconds extends TypeConverter<DateTime, int> {
 @DriftDatabase(include: {'schema.drift'})
 class MoneyDatabase extends _$MoneyDatabase {
   /// The account ID identifies the private SQLite file for that account.
-  factory MoneyDatabase.forAccount(String accountId, {Directory? directory}) {
+  factory MoneyDatabase.forAccount(
+    String accountId, {
+    Directory? directory,
+    QueryExecutor? executor,
+  }) {
     final id = accountId.toLowerCase();
-    if (!_accountIdPattern.hasMatch(id)) {
+    if (!isUuidV7(id)) {
       throw ArgumentError.value(accountId, 'accountId', 'Expected a UUIDv7');
     }
     return MoneyDatabase._(
-      driftDatabase(
-        name: 'our_money_$id',
-        native: directory == null
-            ? null
-            : DriftNativeOptions(
-                databaseDirectory: () async => directory,
-                tempDirectoryPath: () async => directory.path,
-              ),
-      ),
+      executor ??
+          driftDatabase(
+            name: 'our_money_$id',
+            native: directory == null
+                ? null
+                : DriftNativeOptions(
+                    databaseDirectory: () async => directory,
+                    tempDirectoryPath: () async => directory.path,
+                  ),
+          ),
       id,
     );
   }
@@ -44,12 +49,16 @@ class MoneyDatabase extends _$MoneyDatabase {
 
   final String _accountId;
 
+  String get accountId => _accountId;
+
   static final _accountIdPattern = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
   );
 
+  static bool isUuidV7(String id) => _accountIdPattern.hasMatch(id);
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +70,15 @@ class MoneyDatabase extends _$MoneyDatabase {
           accountId: _accountId,
         ),
       );
+    }),
+    onUpgrade: (migrator, from, _) => transaction(() async {
+      if (from == 1) {
+        await migrator.createTable(syncState);
+        await migrator.createTable(pendingEdits);
+        await migrator.createTable(syncRejections);
+      } else if (from == 2) {
+        await migrator.addColumn(syncState, syncState.generation);
+      }
     }),
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');

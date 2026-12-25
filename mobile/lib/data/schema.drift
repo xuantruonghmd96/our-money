@@ -175,3 +175,31 @@ CREATE UNIQUE INDEX live_category_wallets
 CREATE INDEX transactions_category_live ON transactions (category_id, required_category_is_deleted);
 CREATE INDEX transactions_wallet_date ON transactions (wallet_id, local_date);
 CREATE INDEX transactions_local_date ON transactions (local_date);
+
+CREATE TABLE sync_state (
+  slot INTEGER NOT NULL PRIMARY KEY CHECK (slot = 1),
+  cursor INTEGER MAPPED BY `const UtcMicroseconds()`,
+  batch_key TEXT,
+  batch_body TEXT,
+  generation INTEGER NOT NULL DEFAULT 0,
+  CHECK ((batch_key IS NULL) = (batch_body IS NULL))
+) AS SyncStateRow;
+
+-- Each replacement gets a new revision, even when its client timestamp ties.
+CREATE TABLE pending_edits (
+  revision INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  entity TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  awaiting_pull BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE (entity, record_id)
+) AS PendingEditRow;
+
+CREATE TABLE sync_rejections (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  reason TEXT,
+  amount_minor INTEGER,
+  local_date TEXT,
+  wallet TEXT,
+  currency TEXT
+) AS SyncRejection;
