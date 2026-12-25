@@ -24,6 +24,7 @@ public sealed class User : IdentityUser<Guid>, IBaseRow
     public string BaseCurrency { get; set; } = "VND";
     public DayOfWeek WeekStartsOn { get; set; } = DayOfWeek.Monday;
     public string Language { get; set; } = "en";
+    public Guid[]? CategoryOrder { get; set; }
     public DateTime ClientUpdatedAt { get; set; }
     public DateTime UpdatedAt { get; private set; }
     public bool IsDeleted { get; set; }

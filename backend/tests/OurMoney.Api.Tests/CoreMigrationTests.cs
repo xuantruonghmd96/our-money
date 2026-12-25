@@ -34,15 +34,7 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         var owner = Guid.CreateVersion7();
         await using var db = api.OpenDatabase(owner);
         const string email = "upgrade@example.com";
-        var account = new User
-        {
-            Id = owner,
-            Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
-            UserName = email,
-            NormalizedUserName = email.ToUpperInvariant(),
-            ClientUpdatedAt = DateTime.UnixEpoch
-        };
+        var normalized = email.ToUpperInvariant();
         var wallet = new Wallet
         {
             Id = Guid.CreateVersion7(),
@@ -54,8 +46,11 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         var original = await db.Categories.OrderBy(c => c.SystemKey)
             .Select(c => new { c.Id, c.SystemKey, c.UpdatedAt }).ToListAsync();
         Assert.Equal(8, original.Count);
-        db.Add(account);
-        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO users (id, email, normalized_email, user_name, normalized_user_name, client_updated_at,
+                is_deleted, email_confirmed, phone_number_confirmed, two_factor_enabled, lockout_enabled, access_failed_count)
+            VALUES ({owner}, {email}, {normalized}, {email}, {normalized}, {DateTime.UnixEpoch}, false, false, false, false, false, 0)
+            """);
         // Insert with the historical column list before the exclusion setting exists.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO wallets (id, owner_id, name, type, currency, client_updated_at, is_deleted)
@@ -120,6 +115,7 @@ public class CoreMigrationTests(CoreMigrationFixture api) : IClassFixture<CoreMi
         Assert.False(saved.IncludeInReports);
         Assert.True(saved.ReportFlagOverridden);
         Assert.False((await db.Wallets.SingleAsync(w => w.Id == wallet.Id)).ExcludeFromTotal);
+        Assert.Null((await db.Users.SingleAsync(u => u.Id == owner)).CategoryOrder);
 
         var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
             setup.Database.MigrateAsync(CoreMigrationFixture.PreviousSchema));

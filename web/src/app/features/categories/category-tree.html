@@ -1,0 +1,73 @@
+<ul class="roots" role="list" (pointermove)="trackPointer($event)" (pointerup)="releasePointer($event)" (pointercancel)="cancelPointer()"
+    (click)="chooseInsertion($event)" (keydown.escape)="clearSelection()">
+  @for (branch of branches(); track branch.parent.id) {
+    @let parent = branch.parent;
+    <li [attr.data-category]="parent.id" [attr.data-drop]="dropPosition(parent.id)"
+        [class.moving]="moving(parent.id)" [class.has-children]="branch.children.length > 0">
+      <ng-container [ngTemplateOutlet]="row"
+        [ngTemplateOutletContext]="{category: parent, selectable: branch.selectable}" />
+      @if (branch.children.length) {
+        @let hasMore = branch.children.length > 2 && !reordering();
+        @let expanded = open().has(parent.id);
+        <ul class="children" role="list" [id]="'branch-' + parent.id">
+          @for (child of branch.children; track child.id; let i = $index, last = $last) {
+            <li [attr.data-category]="child.id" [attr.data-drop]="dropPosition(child.id)"
+                [class.moving]="moving(child.id)" [class.last]="last && !hasMore"
+                [hidden]="hasMore && !expanded && i >= 2">
+              <ng-container [ngTemplateOutlet]="row"
+                [ngTemplateOutletContext]="{category: child, selectable: true}" />
+            </li>
+          }
+          @if (hasMore) {
+            <li class="last">
+              <button type="button" class="row link disclosure" [attr.aria-expanded]="expanded"
+                [attr.aria-label]="t.categoryDisclosure(expanded, name(parent))" [attr.aria-controls]="'branch-' + parent.id"
+                (click)="toggle(parent.id, $event)">
+                {{ expanded ? t.showFewerCategories : t.showMoreCategories }}
+                <app-icon name="down" [size]="16" [class.flipped]="expanded" />
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </li>
+  }
+</ul>
+
+<ng-template #row let-category="category" let-selectable="selectable">
+  <div class="category-entry">
+    @if (selectable && !reordering()) {
+      <button type="button" class="row category-label" (click)="choose.emit(category)" [attr.aria-pressed]="picker() ? category.id === selectedId() : null">
+        <ng-container [ngTemplateOutlet]="contents" [ngTemplateOutletContext]="{category}" />
+      </button>
+    } @else {
+      <div class="row category-label" [class.muted]="!selectable">
+        <ng-container [ngTemplateOutlet]="contents" [ngTemplateOutletContext]="{category}" />
+      </div>
+    }
+    @if (reordering()) {
+      <button type="button" class="icon handle" [disabled]="disabled()" [attr.aria-label]="t.moveCategory(name(category))"
+        [attr.aria-pressed]="picked() === category.id" [attr.aria-description]="t.categoryMoveKeys"
+        (pointerdown)="startPointer($event, category.id)" (lostpointercapture)="cancelPointer()"
+        (click)="chooseHandle(category.id)" (keydown)="onHandleKey($event, category.id)">
+        <app-icon name="grip" [size]="24" />
+      </button>
+      @if (dropPosition(category.id) === 'inside') {
+        <span class="parent-label" aria-hidden="true">{{ t.categoryNewParent }}</span>
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #contents let-category="category">
+  <app-avatar [category]="category" [small]="!!category.parentId" />
+  <span class="grow">{{ name(category) }}</span>
+  @if (category.hiddenFromCreation && !picker()) {
+    <span class="sr">{{ t.hiddenCategory }}</span><app-icon name="hidden" class="muted" [size]="18" />
+  }
+  @if (category.systemKey && !picker()) {
+    <span class="sr">{{ t.systemCategory }}</span>
+    @if (!reordering()) { <app-icon name="right" class="muted" [size]="18" /> }
+  }
+  @if (picker() && category.id === selectedId()) { <app-icon name="check" class="link" [size]="20" /> }
+</ng-template>

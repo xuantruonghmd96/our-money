@@ -165,7 +165,9 @@ CREATE TABLE account_preferences (
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
   base_currency TEXT NOT NULL,
   week_starts_on INTEGER NOT NULL CHECK (week_starts_on BETWEEN 0 AND 6),
-  language TEXT NOT NULL CHECK (language IN ('en', 'vi'))
+  language TEXT NOT NULL CHECK (language IN ('en', 'vi')),
+  category_order_json TEXT,
+  category_arrangement_json TEXT
 ) AS AccountPreferencesRow;
 
 CREATE UNIQUE INDEX live_category_settings

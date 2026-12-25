@@ -41,6 +41,7 @@ public sealed partial class MoneyDbContext(DbContextOptions<MoneyDbContext> opti
         users.Property(u => u.WeekStartsOn).HasColumnName("week_starts_on")
             .HasDefaultValue(DayOfWeek.Monday).HasSentinel(DayOfWeek.Monday);
         users.Property(u => u.Language).HasColumnName("language").HasDefaultValue("en");
+        users.Property(u => u.CategoryOrder).HasColumnName("category_order");
         users.ToTable(t =>
         {
             t.HasCheckConstraint("ck_users_base_currency", "base_currency ~ '^[A-Z]{3}$'");

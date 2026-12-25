@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../api/client.g.dart';
@@ -142,6 +144,12 @@ extension LedgerChange on SyncChange {
         baseCurrency: data.baseCurrency,
         weekStartsOn: data.weekStartsOn,
         language: data.language.wireValue,
+        categoryOrderJson: data.categoryOrder == null
+            ? null
+            : jsonEncode(data.categoryOrder),
+        categoryArrangementJson: data.categoryArrangement == null
+            ? null
+            : jsonEncode(data.categoryArrangement!.toJson()),
       ),
     };
   }

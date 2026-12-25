@@ -58,7 +58,7 @@ class MoneyDatabase extends _$MoneyDatabase {
   static bool isUuidV7(String id) => _accountIdPattern.hasMatch(id);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -78,6 +78,16 @@ class MoneyDatabase extends _$MoneyDatabase {
         await migrator.createTable(syncRejections);
       } else if (from == 2) {
         await migrator.addColumn(syncState, syncState.generation);
+      }
+      if (from < 4) {
+        await migrator.addColumn(
+          accountPreferences,
+          accountPreferences.categoryOrderJson,
+        );
+        await migrator.addColumn(
+          accountPreferences,
+          accountPreferences.categoryArrangementJson,
+        );
       }
     }),
     beforeOpen: (_) async {

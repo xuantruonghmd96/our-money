@@ -789,22 +789,38 @@ final class SyncPreferences {
     required this.baseCurrency,
     required this.weekStartsOn,
     required this.language,
+    this.categoryOrder,
+    this.categoryArrangement,
   });
 
   final Currency baseCurrency;
   final int weekStartsOn;
   final SyncPreferencesLanguage language;
+  final List<String>? categoryOrder;
+  final CategoryArrangementRequest? categoryArrangement;
 
   factory SyncPreferences.fromJson(ApiJson json) => SyncPreferences(
     baseCurrency: json['baseCurrency'] as String,
     weekStartsOn: json['weekStartsOn'] as int,
     language: SyncPreferencesLanguage.fromJson(json['language']),
+    categoryOrder: json['categoryOrder'] == null
+        ? null
+        : (json['categoryOrder'] as List)
+              .map((item) => item as String)
+              .toList(),
+    categoryArrangement: json['categoryArrangement'] == null
+        ? null
+        : CategoryArrangementRequest.fromJson(
+            json['categoryArrangement'] as ApiJson,
+          ),
   );
 
   ApiJson toJson({bool forRequest = false}) => {
     'baseCurrency': baseCurrency,
     'weekStartsOn': weekStartsOn,
     'language': language.wireValue,
+    if (!forRequest) 'categoryOrder': ?categoryOrder,
+    'categoryArrangement': ?categoryArrangement?.toJson(forRequest: forRequest),
   };
 }
 
@@ -1171,6 +1187,7 @@ final class Category {
     required this.systemKey,
     required this.icon,
     required this.hiddenFromCreation,
+    this.sortOrder,
     required this.parentId,
     required this.walletIds,
   });
@@ -1181,6 +1198,7 @@ final class Category {
   final String? systemKey;
   final String? icon;
   final bool hiddenFromCreation;
+  final int? sortOrder;
   final String? parentId;
   final List<String>? walletIds;
 
@@ -1191,6 +1209,7 @@ final class Category {
     systemKey: json['systemKey'] == null ? null : json['systemKey'] as String,
     icon: json['icon'] == null ? null : json['icon'] as String,
     hiddenFromCreation: json['hiddenFromCreation'] as bool,
+    sortOrder: json['sortOrder'] == null ? null : json['sortOrder'] as int,
     parentId: json['parentId'] == null ? null : json['parentId'] as String,
     walletIds: json['walletIds'] == null
         ? null
@@ -1204,8 +1223,56 @@ final class Category {
     'systemKey': systemKey,
     'icon': icon,
     'hiddenFromCreation': hiddenFromCreation,
+    'sortOrder': ?sortOrder,
     'parentId': parentId,
     'walletIds': walletIds,
+  };
+}
+
+final class CategoryArrangementRequest {
+  const CategoryArrangementRequest({
+    required this.orderedIds,
+    required this.parentChanges,
+  });
+
+  final List<String> orderedIds;
+  final List<CategoryParentChange> parentChanges;
+
+  factory CategoryArrangementRequest.fromJson(ApiJson json) =>
+      CategoryArrangementRequest(
+        orderedIds: (json['orderedIds'] as List)
+            .map((item) => item as String)
+            .toList(),
+        parentChanges: (json['parentChanges'] as List)
+            .map((item) => CategoryParentChange.fromJson(item as ApiJson))
+            .toList(),
+      );
+
+  ApiJson toJson({bool forRequest = false}) => {
+    'orderedIds': orderedIds,
+    'parentChanges': parentChanges
+        .map((item) => item.toJson(forRequest: forRequest))
+        .toList(),
+  };
+}
+
+final class CategoryParentChange {
+  const CategoryParentChange({
+    required this.categoryId,
+    required this.parentId,
+  });
+
+  final String categoryId;
+  final String? parentId;
+
+  factory CategoryParentChange.fromJson(ApiJson json) => CategoryParentChange(
+    categoryId: json['categoryId'] as String,
+    parentId: json['parentId'] == null ? null : json['parentId'] as String,
+  );
+
+  ApiJson toJson({bool forRequest = false}) => {
+    'categoryId': categoryId,
+    'parentId': parentId,
   };
 }
 
@@ -2333,6 +2400,17 @@ class OurMoneyApi {
       options: Options(method: 'POST'),
     );
     return Category.fromJson(response.data as ApiJson);
+  }
+
+  Future<void> arrangeCategories({
+    required CategoryArrangementRequest body,
+  }) async {
+    await _dio.request<Object?>(
+      '/api/v1/categories/order',
+      data: body.toJson(forRequest: true),
+
+      options: Options(method: 'PUT'),
+    );
   }
 
   Future<Category> getCategory({required String id}) async {

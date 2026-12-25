@@ -16,7 +16,6 @@ input.grow { width: 100%; padding: 0; height: 44px; }
 section .error, .warning { padding: 0 20px 10px; }
 footer { margin-top: auto; padding: 12px 16px 24px; border-top: 1px solid var(--divider-strong); }
 footer .error { margin-bottom: 12px; }
-.row.child { padding-left: 44px; }
 .side { width: 44px; }
 .entry.adjust { min-height: 84px; padding-block: 4px; }
 .entry.secondary { padding-block: 6px; }

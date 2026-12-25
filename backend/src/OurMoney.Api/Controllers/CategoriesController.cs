@@ -26,6 +26,10 @@ public sealed class CategoriesController(CategoryService categories) : MoneyCont
     public async Task<IActionResult> Update(Guid id, UpdateCategoryRequest request, CancellationToken ct) =>
         Result(await categories.SaveAsync(id, request, ct));
 
+    [HttpPut("order")]
+    public async Task<IActionResult> Arrange(CategoryArrangementRequest request, CancellationToken ct) =>
+        Result(await categories.ArrangeAsync(request, ct));
+
     [HttpPost("{id:guid}/merge")]
     public async Task<IActionResult> Merge(Guid id, MergeCategoryRequest request, CancellationToken ct) =>
         Result(await categories.MergeAsync(id, request.DestinationId!.Value, ct));
@@ -44,6 +48,7 @@ public sealed class CategoriesController(CategoryService categories) : MoneyCont
             {
                 "name" => "Enter a category name.",
                 "parentId" => "Choose a root of the same type without creating a third level.",
+                "orderedIds" => "Choose available categories without duplicates.",
                 "walletIds" => "Choose available wallets.",
                 "icon" => "Choose an available icon.",
                 _ => "Choose another category of the same type available in every affected wallet."

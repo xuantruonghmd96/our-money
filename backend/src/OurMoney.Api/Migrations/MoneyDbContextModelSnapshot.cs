@@ -594,6 +594,10 @@ namespace OurMoney.Api.Migrations
                         .HasDefaultValue("VND")
                         .HasColumnName("base_currency");
 
+                    b.PrimitiveCollection<Guid[]>("CategoryOrder")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("category_order");
+
                     b.Property<DateTime>("ClientUpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("client_updated_at");

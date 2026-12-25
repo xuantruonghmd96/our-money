@@ -35,6 +35,8 @@ const paths = {
   bag: 'M5 8h14l2 13H3L5 8Zm4 1V6a3 3 0 1 1 6 0v3',
   merge: 'M5 4v3c0 4 7 3 7 8v5M19 4v3c0 4-7 3-7 8M8 16l4 4 4-4',
   tree: 'M5 4v13h5M5 7h5M10 4h10v6H10zM10 14h10v6H10z',
+  reorder: 'M8 20V4m-4 4 4-4 4 4m4-4v16m-4-4 4 4 4-4',
+  grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   tag: 'M3 3h9l10 10-9 9L3 12ZM7 7h.1',
   car: 'M4 11l2-6h12l2 6M3 11h18v7H3zM5 19v2m14-2v2M7 14h.1M17 14h.1',
   bolt: 'M14 2 4 14h7l-1 8 10-13h-7z',
@@ -49,7 +51,7 @@ export type IconName = keyof typeof paths;
   selector: 'app-icon',
   host: { 'aria-hidden': 'true' },
   template: `<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" [attr.stroke-width]="name() === 'more' ? 3.4 : 1.8" stroke-linecap="round" stroke-linejoin="round">
+    stroke="currentColor" [attr.stroke-width]="name() === 'more' || name() === 'grip' ? 3.4 : 1.8" stroke-linecap="round" stroke-linejoin="round">
     <path [attr.d]="paths[name()]" /></svg>`,
 })
 export class Icon {

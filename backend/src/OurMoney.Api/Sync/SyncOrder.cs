@@ -131,6 +131,12 @@ internal static class SyncOrder
         };
         foreach (var (entity, field) in fields)
             if (SyncInput.Id(input.RawData, field) is Guid id) yield return new(entity, id);
+        if (input.Data is PreferencesData { CategoryArrangement: { } arrangement })
+        {
+            foreach (var id in arrangement.OrderedIds ?? []) yield return new("category", id);
+            foreach (var move in arrangement.ParentChanges ?? [])
+                if (move?.ParentId is Guid id) yield return new("category", id);
+        }
     }
 
     private static int Priority(SyncInput input) => input.Key.Entity switch

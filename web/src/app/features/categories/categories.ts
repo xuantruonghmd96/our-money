@@ -1,45 +1,56 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Category } from '../../core/api/client';
+import { firstValueFrom } from 'rxjs';
+import { ApiClient, Category } from '../../core/api/client';
+import { errorMessage } from '../../core/auth/session';
 import { Ledger } from '../../core/ledger';
-import { Avatar } from '../../shared/avatar';
-import { categoryName, en } from '../../shared/english';
+import { en } from '../../shared/english';
 import { Icon } from '../../shared/icon';
 import { CategoryForm } from './category-form';
-import { categoryTree } from './tree';
+import { CategoryTree } from './category-tree';
+import { categoryArrangement, categoryBranches, CategoryDrop, categoryTypes, moveCategory } from './tree';
 
 @Component({
   selector: 'app-categories',
-  imports: [Avatar, CategoryForm, Icon, RouterLink],
+  imports: [CategoryForm, CategoryTree, Icon, RouterLink],
   template: `
     <main class="page">
       <header class="top list-header">
         <a class="icon" routerLink="/account" [attr.aria-label]="t.back"><app-icon name="back" /></a>
         <h1>{{ t.categories }}</h1>
-        @if (type() !== 'debt') {
+        @if (type() !== 'debt' && !draft()) {
           <button class="icon add" [attr.aria-label]="t.addCategory" (click)="editor.open(type())"><app-icon name="plus" [size]="24" /></button>
         }
       </header>
       <section class="card">
         <div role="group" class="segments" [attr.aria-label]="t.categoryType">
           @for (key of types; track key) {
-            <button [attr.aria-pressed]="type() === key" (click)="type.set(key)">{{ t[key] }}</button>
+            <button [attr.aria-pressed]="type() === key" [disabled]="saving()" (click)="selectType(key)">{{ t[key] }}</button>
           }
         </div>
       </section>
-      @for (group of groups(); track $index) {
+      <section class="card">
+        @if (draft()) {
+          <div class="order-controls">
+            <strong>{{ t.reorderCategories }}</strong>
+            <p>{{ t.categoryOrderHelp }}</p>
+            @if (type() !== 'debt') { <p>{{ t.categoryParentHelp }}</p> }
+            <div class="order-actions">
+              <button type="button" class="link" [disabled]="saving()" (click)="stop()">{{ t.cancel }}</button>
+              <button type="button" class="link done" [disabled]="saving()" (click)="save()">{{ saving() ? t.saving : t.categoryOrderDone }}</button>
+            </div>
+          </div>
+        } @else {
+          <button type="button" class="row link reorder" [disabled]="!branches().length" (click)="start()">
+            <app-icon name="reorder" [size]="20" />{{ t.reorderCategories }}
+          </button>
+        }
+        @if (error()) { <p class="error order-controls" role="alert">{{ error() }}</p> }
+      </section>
+      @if (branches().length) {
         <section class="card">
-          @for (c of group; track c.id) {
-            <button class="row label" [class.child]="c.parentId" (click)="editor.open(c.type, c)">
-              <app-avatar [category]="c" [small]="!!c.parentId" /><span class="grow">{{ name(c) }}</span>
-              @if (c.hiddenFromCreation) {
-                <span class="sr">{{ t.hiddenCategory }}</span><app-icon name="hidden" class="muted" [size]="18" />
-              }
-              @if (c.systemKey) {
-                <span class="sr">{{ t.systemCategory }}</span><app-icon name="right" class="muted" [size]="18" />
-              }
-            </button>
-          }
+          <app-category-tree [branches]="branches()" [reordering]="draft() !== null" [disabled]="saving()"
+            (choose)="editor.open($event.type, $event)" (move)="move($event)" />
         </section>
       }
     </main>
@@ -47,19 +58,73 @@ import { categoryTree } from './tree';
   `,
   styles: `
     .segments { margin-block: 8px; }
-    .row.child { padding-left: 44px; }
+    .reorder { justify-content: flex-start; gap: 8px; min-height: 48px; }
+    .order-controls { padding: 12px 16px 8px 20px; }
+    .order-controls p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .order-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .order-actions button { min-height: 48px; padding-inline: 16px; }
+    .done { border-radius: 12px; background: var(--selected); color: var(--on-selected); }
   `,
 })
 export class Categories {
   readonly ledger = inject(Ledger);
+  private readonly api = inject(ApiClient);
+  private readonly tree = viewChild(CategoryTree);
   readonly t = en;
-  readonly name = categoryName;
-  readonly types = ['expense', 'income', 'debt'] as const;
+  readonly types = categoryTypes;
   readonly type = signal<Category['type']>('expense');
-  readonly groups = computed(() => categoryTree(this.ledger.view().categories, this.type()));
+  readonly draft = signal<Category[] | null>(null);
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly branches = computed(() => categoryBranches(this.draft() ?? this.ledger.view().categories, this.type()));
+  private original: Category[] = [];
+
+  selectType(type: Category['type']) {
+    this.type.set(type);
+    this.tree()?.reset();
+  }
+
+  start() {
+    this.original = this.ledger.view().categories;
+    this.draft.set(this.original);
+  }
+
+  stop() {
+    this.draft.set(null);
+    this.tree()?.reset();
+    this.error.set('');
+  }
+
+  move(drop: CategoryDrop) {
+    this.draft.update(rows => rows && moveCategory(rows, drop));
+  }
+
+  async save() {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+    const request = categoryArrangement(this.original, draft);
+    if (!request.orderedIds.length) {
+      this.stop();
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      await firstValueFrom(this.api.arrangeCategories(request));
+      this.ledger.data.update(state => state && ({
+        ...state, categories: draft, categoryById: new Map(draft.map(category => [category.id, category])),
+      }));
+      this.stop();
+      this.ledger.refresh();
+    } catch (error) {
+      this.error.set(errorMessage(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
 
   refresh(category: Category | null) {
-    if (category) this.type.set(category.type);
+    if (category) this.selectType(category.type);
     this.ledger.refresh();
   }
 }

@@ -7,10 +7,95 @@ import '../api/client.g.dart';
 import 'database.dart';
 import 'ledger_rows.dart';
 
+typedef CategorySnapshot = ({
+  List<CategoryRow> categories,
+  List<CategorySettingRow> settings,
+  List<CategoryWalletRow> assignments,
+  AccountPreferencesRow? preferences,
+});
+
 class SyncStore {
   SyncStore(this._db);
 
   final MoneyDatabase _db;
+
+  Stream<CategorySnapshot> watchCategories() => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {
+          _db.categories,
+          _db.userCategorySettings,
+          _db.categoryWallets,
+          _db.accountPreferences,
+          _db.pendingEdits,
+        },
+      )
+      .watch()
+      .asyncMap(
+        (_) => _db.transaction(
+          () async => (
+            categories: (await _readRows(
+              _db.categories,
+              'category',
+              (row) => row.id,
+            )).where((row) => !row.isDeleted).toList(),
+            settings: (await _readRows(
+              _db.userCategorySettings,
+              'categorySetting',
+              (row) => row.id,
+            )).where((row) => !row.isDeleted).toList(),
+            assignments: (await _readRows(
+              _db.categoryWallets,
+              'categoryWallet',
+              (row) => row.id,
+            )).where((row) => !row.isDeleted).toList(),
+            preferences: (await _readRows(
+              _db.accountPreferences,
+              'preferences',
+              (row) => row.id,
+            )).singleOrNull,
+          ),
+        ),
+      );
+
+  Future<void> saveCategoryArrangement(CategoryArrangementRequest request) =>
+      _db.transaction(() async {
+        final preferences = (await _readRows(
+          _db.accountPreferences,
+          'preferences',
+          (row) => row.id,
+        )).single;
+        final confirmed = await _db.select(_db.accountPreferences).getSingle();
+        final previous = preferences.categoryArrangement;
+        final ids = {...request.orderedIds, ...?previous?.orderedIds};
+        final moves = {
+          for (final move
+              in previous?.parentChanges ?? <CategoryParentChange>[])
+            move.categoryId: move,
+          for (final move in request.parentChanges) move.categoryId: move,
+        };
+        final now = DateTime.now().toUtc();
+        final time = now.isAfter(preferences.clientUpdatedAt)
+            ? now
+            : preferences.clientUpdatedAt.add(const Duration(microseconds: 1));
+        await saveEdits([
+          SyncPreferencesChange(
+            id: _db.accountId,
+            clientUpdatedAt: time.toIso8601String(),
+            isDeleted: false,
+            data: SyncPreferences(
+              baseCurrency: preferences.baseCurrency,
+              weekStartsOn: preferences.weekStartsOn,
+              language: SyncPreferencesLanguage.fromJson(preferences.language),
+              categoryOrder: confirmed.categoryOrder,
+              categoryArrangement: CategoryArrangementRequest(
+                orderedIds: ids.toList(),
+                parentChanges: moves.values.toList(),
+              ),
+            ),
+          ),
+        ]);
+      });
 
   Future<void> saveEdits(List<SyncChange> changes) => _db.transaction(() async {
     for (final change in changes) {
@@ -361,6 +446,18 @@ class SyncStore {
     )..where((row) => row.id.equals(walletId))).getSingleOrNull();
     return wallet == null ? null : (wallet.name, wallet.currency);
   }
+}
+
+extension CategoryPreferences on AccountPreferencesRow {
+  List<String> get categoryOrder =>
+      (jsonDecode(categoryOrderJson ?? '[]') as List).cast<String>();
+
+  CategoryArrangementRequest? get categoryArrangement =>
+      categoryArrangementJson == null
+      ? null
+      : CategoryArrangementRequest.fromJson(
+          jsonDecode(categoryArrangementJson!) as ApiJson,
+        );
 }
 
 class SyncPullRequest {
